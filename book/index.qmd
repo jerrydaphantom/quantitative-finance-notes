@@ -2,16 +2,21 @@
 title: "Quantitative Finance Course Notes"
 ---
 
-An online edition of the mathematical course notes, organised by unit and chapter.
-
-::: {.semantic-box .qf-reminder}
-**Website prototype v0.1.** This test contains the Unit I overview and the complete Chapter 1 reading material from v15_03. Chapters 2–3, the appendices and supplementary exercises are not part of this deployment test.
-:::
+An online edition of mathematical course notes, organised by unit and chapter.
 
 ## Contents
 
-[Unit I — Linear Regression and Statistical Inference](unit-01/overview.qmd)
+### [Unit I — Linear Regression and Statistical Inference](unit-01/overview.qmd)
 
-[Chapter 1 — Regression Foundations and Least Squares](unit-01/chapter-01.qmd)
+- [Chapter 1 — Regression Foundations and Least Squares](unit-01/chapter-01.qmd)
+- [Chapter 2 — Classical Inference and Hypothesis Tests](unit-01/chapter-02.qmd)
+- [Chapter 3 — Multicollinearity, Robust Inference and Diagnostics](unit-01/chapter-03.qmd)
+
+### Appendices
+
+- [Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem](appendices/appendix-a.qmd)
+- [Appendix B — Numerical Linear Algebra: QR and SVD](appendices/appendix-b.qmd)
+
+The remaining units and supplementary exercises will be added following editorial review.
 
 [Repository and project introduction](https://github.com/jerrydaphantom/quantitative-finance-notes)

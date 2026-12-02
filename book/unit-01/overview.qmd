@@ -9,8 +9,8 @@ title: "Unit I — Linear Regression and Statistical Inference"
 | **Chapter** | **Topic** | **Guiding question** |
 | --- | --- | --- |
 | [1](chapter-01.qmd) | Regression foundations and least squares | How are regression coefficients estimated, and how is their sampling uncertainty derived? |
-| 2 (not in prototype) | Classical inference and hypothesis tests | How do sampling distributions lead to confidence intervals and tests of individual and joint restrictions? |
-| 3 (not in prototype) | Multicollinearity, robust inference and diagnostics | What changes when classical assumptions fail, and how can a fitted model be diagnosed? |
+| [2](chapter-02.qmd) | Classical inference and hypothesis tests | How do sampling distributions lead to confidence intervals and tests of individual and joint restrictions? |
+| [3](chapter-03.qmd) | Multicollinearity, robust inference and diagnostics | What changes when classical assumptions fail, and how can a fitted model be diagnosed? |
 
 **Learning objectives.** By the end of this unit, the reader should be able to:
 
@@ -26,7 +26,7 @@ title: "Unit I — Linear Regression and Statistical Inference"
 
 ## Companion appendices
 
-- Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem (not in prototype)
-- Appendix B — Numerical Linear Algebra: QR and SVD (not in prototype)
+- [Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem](../appendices/appendix-a.qmd)
+- [Appendix B — Numerical Linear Algebra: QR and SVD](../appendices/appendix-b.qmd)
 
 End-of-unit exercises, worked solutions and the formula sheet will be added after their separate editorial review.
