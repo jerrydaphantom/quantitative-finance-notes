@@ -8,18 +8,24 @@ This is a personal project of mine, strengthening what I have learnt in Cambridg
 
 ## Topics
 
-- Probability and statistical inference
-- Regression and statistical learning
-- OLS, logistic regression, tree models and gradient boosting
-- Markov chains and stochastic processes
-- Time-series analysis and forecasting
-- Brownian motion and stochastic calculus
-- Mathematical finance and option pricing
+| Unit | Topic | Chapters | Publication status |
+| --- | --- | --- | --- |
+| I | [Linear Regression and Statistical Inference](unit-01/README.md) | 1–3 | Chapter material available |
+| II | Statistical Learning | 4–10 | Forthcoming |
+| III | Markov Chains and Stochastic Processes | 11–15 | Forthcoming |
+| IV | Time-Series Analysis | 16–19 | Forthcoming |
+| V | Stochastic Calculus and Mathematical Finance | 20–24 | Forthcoming |
+| VI | Numerical Methods and Algorithms | 25 onward | Planned |
 
-## Status
+## Unit I — Start reading
 
-**Work in progress — 2026–present**
+- [Chapter 1 — Regression Foundations and Least Squares](unit-01/chapter-01.md)
+- [Chapter 2 — Classical Inference and Hypothesis Tests](unit-01/chapter-02.md)
+- [Chapter 3 — Multicollinearity, Robust Inference and Diagnostics](unit-01/chapter-03.md)
 
-Completed and reviewed chapters will be published incrementally, together with their LaTeX source files and compiled PDFs.
+## Appendices
 
-The repository currently serves as an index for the ongoing project.
+- [Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem](appendices/appendix-a.md)
+- [Appendix B — Numerical Linear Algebra: QR and SVD](appendices/appendix-b.md)
+
+[Appendix contents](appendices/README.md)
