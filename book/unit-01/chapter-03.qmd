@@ -219,7 +219,7 @@ This example distinguishes three different objects: $P_Zx_j$ is explained by the
 
 <a id="section-3-1-5"></a>
 
-### 3.1.5 Why ``scalar OLS'' and $R^2$ have these forms
+### 3.1.5 Why “scalar OLS” and $R^2$ have these forms
 
 If $u,v\in\mathbb{R}^n$ and a scalar $b$ is fitted without an intercept, expansion gives
 
