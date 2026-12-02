@@ -1,0 +1,17 @@
+---
+title: "Quantitative Finance Course Notes"
+---
+
+An online edition of the mathematical course notes, organised by unit and chapter.
+
+::: {.semantic-box .qf-reminder}
+**Website prototype v0.1.** This test contains the Unit I overview and the complete Chapter 1 reading material from v15_03. Chapters 2–3, the appendices and supplementary exercises are not part of this deployment test.
+:::
+
+## Contents
+
+[Unit I — Linear Regression and Statistical Inference](unit-01/overview.qmd)
+
+[Chapter 1 — Regression Foundations and Least Squares](unit-01/chapter-01.qmd)
+
+[Repository and project introduction](https://github.com/jerrydaphantom/quantitative-finance-notes)

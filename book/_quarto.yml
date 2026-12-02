@@ -1,0 +1,39 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+    - index.qmd
+    - unit-01/overview.qmd
+    - unit-01/chapter-01.qmd
+
+website:
+  title: "Quantitative Finance Course Notes"
+  site-url: https://jerrydaphantom.github.io/quantitative-finance-notes/
+  repo-url: https://github.com/jerrydaphantom/quantitative-finance-notes
+  search: true
+  page-navigation: true
+  sidebar:
+    style: docked
+    contents:
+      - href: index.qmd
+        text: Home
+      - section: "Unit I — Linear regression"
+        contents:
+          - href: unit-01/overview.qmd
+            text: Unit overview
+          - href: unit-01/chapter-01.qmd
+            text: "1. Regression foundations and least squares"
+
+format:
+  html:
+    theme: [cosmo, styles.scss]
+    html-math-method: mathjax
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    anchor-sections: true
+    fontsize: 1rem
+    linestretch: 1.6
+
+execute:
+  enabled: false
