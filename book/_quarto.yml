@@ -10,7 +10,7 @@ project:
   - appendices/appendix-a.qmd
   - appendices/appendix-b.qmd
 website:
-  title: Quantitative Finance Course Notes
+  title: Quantitative Finance Notes
   site-url: https://jerrydaphantom.github.io/quantitative-finance-notes/
   repo-url: https://github.com/jerrydaphantom/quantitative-finance-notes
   search: true
