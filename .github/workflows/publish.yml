@@ -1,0 +1,44 @@
+name: Quarto textbook preview
+
+on:
+  push:
+    branches: ['publish/unit-01']
+    paths:
+      - 'book/**'
+      - '.github/workflows/publish.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quarto-pages-preview
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: quarto-dev/quarto-actions/setup@v2
+      - uses: actions/configure-pages@v5
+      - name: Render textbook
+        run: quarto render book
+      - name: Check site entry point
+        run: test -f book/_site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: book/_site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy textbook
+        id: deployment
+        uses: actions/deploy-pages@v4
