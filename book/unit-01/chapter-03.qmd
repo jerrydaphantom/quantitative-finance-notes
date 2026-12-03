@@ -15,6 +15,8 @@ title: "Chapter 3 — Multicollinearity, Robust Inference\\  Diagnostics"
 | 3.2 | Robust covariance estimation: the sandwich formula, leverage and HC0--HC3 corrections. |
 | 3.3 | Regression diagnostics: residual patterns, heteroskedasticity and serial correlation, leverage and Cook's distance. |
 
+: {tbl-colwidths="[15,85]"}
+
 **Notation and conventions.** As in Chapters 1–2, $X\in\mathbb{R}^{n\times p}$ has full column rank, $n>p$, and $y=X\beta+\varepsilon$. We condition on $X$ and retain $\mathbb{E}[\varepsilon\mid X]=0$ when discussing unbiasedness. Write $\Omega=\operatorname{Cov}(\varepsilon\mid X)$, $G=X^\top X$, $H=XG^{-1}X^\top$, $M=I_n-H$, $e=y-X\hat\beta$, and $s^2=e^\top e/(n-p)$. The symbol $x_j$ in partial regression denotes a predictor column; $x_i$ in observation-wise formulas denotes the transpose of row $i$ of $X$. The diagonal entry $h_{ii}$ of $H$ is leverage. We use $Z$ for the remaining predictor columns, $P_Z$ for their orthogonal projector, and $M_Z=I_n-P_Z$. The classical covariance restriction is $\Omega=\sigma^2 I_n$; neither this restriction nor Gaussianity is assumed throughout the chapter. The exact finite-sample tests of Chapter 2 require their stated assumptions.
 
 <a id="sec-vif"></a>
