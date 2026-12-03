@@ -8,18 +8,28 @@ This is a personal project of mine, strengthening what I have learnt in Cambridg
 
 ## Topics
 
-- Probability and statistical inference
-- Regression and statistical learning
-- OLS, logistic regression, tree models and gradient boosting
-- Markov chains and stochastic processes
-- Time-series analysis and forecasting
-- Brownian motion and stochastic calculus
-- Mathematical finance and option pricing
+[Read the Quantitative Finance Notes](https://jerrydaphantom.github.io/quantitative-finance-notes/)
 
-## Status
+The online edition includes mathematical typesetting, interactive navigation, figures and searchable chapter content.
 
-**Work in progress — 2026–present**
+## Topics
 
-Completed and reviewed chapters will be published incrementally, together with their LaTeX source files and compiled PDFs.
+| Unit | Topic | Chapters | Publication status |
+| --- | --- | --- | --- |
+| I | [Linear Regression and Statistical Inference](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-01/overview.html) | 1–3 | Available |
+| II | Statistical Learning | 4–10 | Forthcoming |
+| III | Markov Chains and Stochastic Processes | 11–15 | Forthcoming |
+| IV | Time-Series Analysis | 16–19 | Forthcoming |
+| V | Stochastic Calculus and Mathematical Finance | 20–24 | Forthcoming |
+| VI | Numerical Methods and Algorithms | 25 onward | Planned |
 
-The repository currently serves as an index for the ongoing project.
+## Unit I — Start reading
+
+- [Chapter 1 — Regression Foundations and Least Squares](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-01/chapter-01.html)
+- [Chapter 2 — Classical Inference and Hypothesis Tests](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-01/chapter-02.html)
+- [Chapter 3 — Multicollinearity, Robust Inference and Diagnostics](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-01/chapter-03.html)
+
+## Appendices
+
+- [Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem](https://jerrydaphantom.github.io/quantitative-finance-notes/appendices/appendix-a.html)
+- [Appendix B — Numerical Linear Algebra: QR and SVD](https://jerrydaphantom.github.io/quantitative-finance-notes/appendices/appendix-b.html)

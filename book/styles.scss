@@ -1,0 +1,24 @@
+/*-- scss:defaults --*/
+$body-color: #17263C;
+$primary: #183D5D;
+$link-color: #177C83;
+$headings-color: #183D5D;
+$font-family-sans-serif: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+/*-- scss:rules --*/
+.semantic-box {
+  border: 1px solid #d9e3e9;
+  border-left: 4px solid var(--qf-accent);
+  background-color: var(--qf-fill);
+  border-radius: 6px;
+  padding: 1rem 1.15rem;
+  margin: 1.2rem 0;
+  overflow-x: auto;
+}
+.semantic-box > :last-child { margin-bottom: 0; }
+.qf-definition { --qf-accent: #177C83; --qf-fill: #F3F7FA; }
+.qf-result { --qf-accent: #183D5D; --qf-fill: #F1F5FB; }
+.qf-example { --qf-accent: #56805A; --qf-fill: #F2F7EF; }
+.qf-warning { --qf-accent: #CC6600; --qf-fill: #FFF8EB; }
+.qf-reminder { --qf-accent: #78838D; --qf-fill: #F4F5F6; }
+mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 0.3rem 0; }

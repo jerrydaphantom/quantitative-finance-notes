@@ -1,0 +1,52 @@
+project:
+  type: website
+  output-dir: _site
+  render:
+  - index.qmd
+  - unit-01/overview.qmd
+  - unit-01/chapter-01.qmd
+  - unit-01/chapter-02.qmd
+  - unit-01/chapter-03.qmd
+  - appendices/appendix-a.qmd
+  - appendices/appendix-b.qmd
+website:
+  title: Quantitative Finance Notes
+  site-url: https://jerrydaphantom.github.io/quantitative-finance-notes/
+  repo-url: https://github.com/jerrydaphantom/quantitative-finance-notes
+  search: true
+  page-navigation: true
+  sidebar:
+    style: docked
+    contents:
+    - href: index.qmd
+      text: Home
+    - section: Unit I — Linear regression and statistical inference
+      contents:
+      - href: unit-01/overview.qmd
+        text: Unit overview
+      - href: unit-01/chapter-01.qmd
+        text: 1. Regression foundations and least squares
+      - href: unit-01/chapter-02.qmd
+        text: 2. Classical inference and hypothesis tests
+      - href: unit-01/chapter-03.qmd
+        text: 3. Multicollinearity, robust inference and diagnostics
+    - section: Appendices
+      contents:
+      - href: appendices/appendix-a.qmd
+        text: A. Compact self-adjoint spectral theorem
+      - href: appendices/appendix-b.qmd
+        text: B. QR and SVD
+format:
+  html:
+    theme:
+    - cosmo
+    - styles.scss
+    html-math-method: mathjax
+    toc: true
+    toc-depth: 3
+    number-sections: false
+    anchor-sections: true
+    fontsize: 1rem
+    linestretch: 1.6
+execute:
+  enabled: false
