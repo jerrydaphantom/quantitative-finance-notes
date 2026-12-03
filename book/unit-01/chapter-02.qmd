@@ -20,6 +20,8 @@ title: "Chapter 2 — Classical Inference and Hypothesis Tests"
 | 2.7 | Wald statistics: exact linear tests, nonlinear restrictions and asymptotic calibration. |
 | 2.8 | Restricted least squares: constrained optimisation and equivalence of the two $F$-test formulations. |
 
+: {tbl-colwidths="[15,85]"}
+
 **Notation and conventions.** We retain Chapter 1's notation: $n$ observations, $p$ coefficients (including the intercept when present), $X$ of full column rank, $n>p$, and $s^2=\operatorname{SSE}/(n-p)$. Unless otherwise stated, exact finite-sample regression inference is conditional on $X$ and assumes $\varepsilon\mid X\sim N_n(0,\sigma^2 I_n)$ with $\sigma^2>0$. The true coefficient vector $\beta$ is fixed; $\hat\beta$ and $s^2$ are random before observing the sample. The residual degrees of freedom are $\nu=n-p$ in regression; $\nu$ also denotes generic degrees of freedom in distribution definitions.
 
 We use $H_0$ and $H_1$ for the null and alternative, $\alpha$ for the significance level, and $t_{a,\nu}$ for the $a$-quantile of Student's $t_\nu$. For the $F$ distribution, $F_{a;q,\nu}$ denotes its $a$-quantile. The contrast vector is $c\in\mathbb{R}^p$; $R\in\mathbb{R}^{q\times p}$ has full row rank for $q$ independent linear restrictions $R\beta=r$. We use $S=R(X^\top X)^{-1}R^\top$ for their design-covariance shape, not their estimated covariance. Nonlinear Wald calibration requires separate asymptotic regularity conditions.
