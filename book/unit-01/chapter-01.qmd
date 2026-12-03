@@ -18,6 +18,8 @@ title: "Chapter 1 — Regression Foundations and Least Squares"
 | 1.5 | Sampling properties: unbiasedness, coefficient covariance and Gaussian sampling distributions. |
 | 1.6 | Noise variance: projection matrices, residual degrees of freedom and unbiased variance estimation. |
 
+: {tbl-colwidths="[15,85]"}
+
 **Notation and conventions.** Throughout this chapter, $n$ denotes the number of observations and $p$ the total number of regression coefficients, including an intercept when present. We write $X\in\mathbb{R}^{n\times p}$ for the design matrix, $y\in\mathbb{R}^n$ for the response vector, $\beta\in\mathbb{R}^p$ for the fixed true coefficient vector, and $\varepsilon\in\mathbb{R}^n$ for the unobserved error vector. Vectors are columns unless stated otherwise; $x_i^\top$ is row $i$ of $X$. With an intercept and two slopes, the coefficient order is $(\beta_0,\beta_1,\beta_2)$.
 
 The random estimator is $\hat\beta$, the fitted response is $\hat y=X\hat\beta$, and the residual vector is $e=y-\hat y$. Conditional finite-sample calculations treat $X$ as given. The common conditional error variance, when assumed, is $\sigma^2$; its residual-based estimate is $s^2$. The $m\times m$ identity is denoted by $I_m$. Full column rank and $n>p$ are invoked where needed; Gaussianity is an additional assumption, not a standing convention.
