@@ -1,0 +1,2144 @@
+---
+title: "Chapter 7 — Logistic Regression, Classification and Probability Calibration"
+number-sections: false
+---
+
+<span id="chap-logistic"></span>
+
+**Motivation.** Chapter 6 developed procedures for selecting and evaluating predictive models without information leakage. We now specialise to binary outcomes, where the task is to estimate conditional event probabilities and to distinguish probability accuracy from ranking and decision quality.
+
+**Scope.** We derive the logistic model, Bernoulli likelihood, optimisation and statistical inference, extend the model through regularisation, and develop classification metrics, proper scoring rules and calibration. The chapter concludes with a leakage-aware modelling workflow.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 7.1 | Binary outcomes, logit link, derivatives and decisions. |
+| 7.2 | Bernoulli likelihood, cross-entropy and the gradient. |
+| 7.3 | Hessian, rank, convexity and separation. |
+| 7.4 | Lipschitz gradients, descent, Newton and IRLS. |
+| 7.5 | Limit theorems, Fisher information and inference. |
+| 7.6 | Ridge, Lasso, Elastic Net and proximal updates. |
+| 7.7 | Confusion matrix, ROC and AUC. |
+| 7.8 | Log loss, Brier score and proper scoring rules. |
+| 7.9 | Calibration diagnostics and recalibration. |
+| 7.10 | Leakage-aware modelling and evaluation. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Observed predictors are column vectors $x_i\in\mathbb{R}^p$ and responses are $y_i\in\{0,1\}$; $X$ is the design matrix, $\beta$ the coefficient vector, $\eta_i=x_i^\top\beta$ the linear score and $p_i=\sigma(\eta_i)$ the fitted probability at a specified coefficient vector. The symbol $p$ also denotes a scalar reported probability where the context is scoring or calibration. We use $q$ for a true event probability in scoring-rule calculations. Likelihood calculations condition on the design; conditional independence is stated where needed. Penalty scaling is specified locally.
+
+## 7.1 Binary classification and the logistic model {#sec-logistic-model}
+
+### 7.1.1 Inputs, observed outcomes, and fitted functions
+
+For $n$ paired observations $(x_i,y_i)$, let $x_i\in\mathbb{R}^p$ be a *column vector of observed predictor values*, possibly including a leading intercept coordinate of $1$, while $y_i$ is the observed response. The regression function is $f_\beta(x)=x^\top\beta$; it is not $x_i$ itself. Once training data have produced $\hat\beta$, a new input $x$ yields $\hat f(x)=x^\top\hat\beta$. Arrange the row vectors into the design matrix $X=(x_1,\ldots,x_n)^\top\in\mathbb{R}^{n\times p}$. In the random-design formulation uppercase $X_i$ denotes a random vector and lowercase $x_i$ its observed realisation. We condition on the design below.
+
+For ordinary linear regression $\mathbb{E}[Y_i\mid x_i]=x_i^\top\beta$ under a zero conditional-mean error assumption. For binary $Y_i\in\{0,1\}$, the expectation equals the probability $p_i=P(Y_i=1\mid x_i)$: $\mathbb{E}[Y_i\mid x_i]=0(1-p_i)+1p_i=p_i$. A direct linear probability model $p_i=x_i^\top\beta$ can predict values outside $[0,1]$, has Bernoulli conditional variance $p_i(1-p_i)$ (generally heteroskedastic), and assumes constant probability effects. Heteroskedasticity by itself does not invalidate a correctly specified OLS mean estimator; the more fundamental limitations concern the range and functional specification of probabilities.
+
+### 7.1.2 Bernoulli distribution and conditional variation
+
+For $Y\sim\mathrm{Bernoulli}(p)$, $P(Y=y)=p^y(1-p)^{1-y}$ for $y=0,1$. Because $Y^2=Y$,
+
+$$
+\mathbb{E}[Y]=p,\qquad \operatorname{Var}(Y)=\mathbb{E}[Y^2]-\mathbb{E}[Y]^2=p(1-p).
+$$
+
+The variance is largest at $p=1/2$ and vanishes toward the probability boundaries. For the conditional model, $\operatorname{Var}(Y_i\mid x_i)=p_i(1-p_i)$.
+
+### 7.1.3 Odds, log-odds, and the logistic link
+
+For $p\in(0,1)$ define the *odds* $O=p/(1-p)>0$ and *log-odds* $\log O\in\mathbb{R}$. Logistic regression assumes *linearity of log-odds*, not linearity of probability:
+
+<span id="eq-ch7-logit"></span>
+
+$$
+\log\frac{p_i}{1-p_i}=\eta_i=x_i^\top\beta.\tag{7.1}
+$$
+
+Exponentiating and solving, $p_i/(1-p_i)=e^{\eta_i}$, so $p_i=e^{\eta_i}(1-p_i)$, $p_i(1+e^{\eta_i})=e^{\eta_i}$, and hence
+
+::: {.semantic-box .qf-definition #stmt-ch7-link}
+
+**Definition 7.1.1 — Logistic link.**
+
+<span id="eq-ch7-model"></span>
+
+$$
+p_i=\sigma(\eta_i),\qquad \sigma(z)=\frac{1}{1+e^{-z}},\qquad \eta_i=x_i^\top\beta.\tag{7.2}
+$$
+
+A finite linear score always yields $0<p_i<1$. Choosing linear log-odds is a model assumption, not a theorem imposed by the Bernoulli distribution.
+
+:::
+
+For a one-unit increase of a predictor $x_j$, holding other predictors constant, the new-to-old odds ratio equals $e^{\beta_j}$. This is *not* the probability ratio. For example, doubling odds from $1/4$ to $1/2$ changes probability from $1/5$ to $1/3$, not $2/5$.
+
+### 7.1.4 First and second derivatives
+
+Using the chain rule,
+
+$$
+\begin{aligned}
+\sigma'(z)&=-(1+e^{-z})^{-2}(-e^{-z})=\frac{e^{-z}}{(1+e^{-z})^2}\\
+&=\sigma(z)(1-\sigma(z)),\\
+\sigma''(z)&=\sigma'(z)(1-2\sigma(z))=\sigma(z)(1-\sigma(z))(1-2\sigma(z)).
+\end{aligned}
+$$
+
+Because $0<\sigma(z)<1$, the sigmoid is strictly increasing and $0<\sigma'(z)\le1/4$; the upper bound follows from $p(1-p)=\tfrac14-(p-\tfrac12)^2$. The graph is convex for $z<0$, concave for $z>0$, and has an inflection at $z=0$. Note the *sigmoid is not globally convex*; the *negative logistic log-likelihood is convex* in $\beta$.
+
+### 7.1.5 Marginal probability effects and coefficient interpretations
+
+With an intercept and $p-1$ non-intercept predictors, let $\eta(x)=\beta_0+\sum_j\beta_jx_j$. Then
+
+$$
+\frac{\partial p(x)}{\partial x_j}
+ =\sigma'(\eta(x))\beta_j
+ =\beta_jp(x)(1-p(x)).
+$$
+
+Unlike in OLS, $\beta_j$ is not a constant marginal change in probability. A *finite* increase $\Delta$ has exact effect $\sigma(\eta+\beta_j\Delta)-\sigma(\eta)$, whereas it multiplies odds by $e^{\beta_j\Delta}$. Also,
+
+$$
+\nabla_\beta p_i=p_i(1-p_i)x_i,\quad
+ \nabla_\beta\log p_i=(1-p_i)x_i,\quad
+ \nabla_\beta\log(1-p_i)=-p_ix_i.
+$$
+
+### 7.1.6 Classification threshold and geometry
+
+A classification rule requires a threshold $\tau\in(0,1)$ independently of probability estimation. Since $\sigma$ is strictly increasing,
+
+$$
+p(x)\ge\tau\quad\Longleftrightarrow\quad
+ \beta_0+\sum_j\beta_jx_j\ge\log\frac{\tau}{1-\tau}.
+$$
+
+At $\tau=1/2$, the boundary is the affine hyperplane $\beta_0+\sum_j\beta_jx_j=0$. Logistic probabilities are nonlinear but the boundary is linear in the *given* predictors; engineered nonlinear predictors such as $x_1x_2$ can generate nonlinear boundaries in original coordinates.
+
+## 7.2 Maximum likelihood estimation {#sec-logistic-mle}
+
+### 7.2.1 The likelihood assumption and its logarithm
+
+Conditional on the fixed design $X$, assume responses are independent Bernoulli variables with probabilities $p_i(\beta)=\sigma(x_i^\top\beta)$. Their joint likelihood is
+
+$$
+L(\beta)=\prod_{i=1}^n p_i(\beta)^{y_i}(1-p_i(\beta))^{1-y_i}.
+$$
+
+The factorization requires conditional independence; separate marginal Bernoulli specifications alone do not justify it. Treat the realised $y_i,x_i$ as fixed and vary $\beta$. Taking logarithms,
+
+$$
+\ell(\beta)=\sum_i\{y_i\log p_i+(1-y_i)\log(1-p_i)\}.
+$$
+
+Because $\log p_i=\eta_i-\log(1+e^{\eta_i})$ and $\log(1-p_i)=-\log(1+e^{\eta_i})$, we obtain
+
+::: {.semantic-box .qf-definition #stmt-ch7-likelihood}
+
+**Definition 7.2.1 — Bernoulli log-likelihood.**
+
+<span id="eq-ch7-loglik"></span>
+
+$$
+\ell(\beta)=\sum_i\{y_ix_i^\top\beta-\log(1+e^{x_i^\top\beta})\},\qquad
+ \mathcal L(\beta)=-\ell(\beta).\tag{7.3}
+$$
+
+Equivalently, $\mathcal L=-\sum_i[y_i\log p_i+(1-y_i)\log(1-p_i)]$, called binary cross-entropy or negative Bernoulli log-likelihood. Minimising $\mathcal L/n$ or $\mathcal L$ has the same unpenalised optimum, but penalty weights must be rescaled consistently once regularisation is added.
+
+:::
+
+For $y_i=1$, $\mathcal L_i=-\log p_i$; for $y_i=0$, $\mathcal L_i=-\log(1-p_i)$. It sharply penalises assigning very small probability to a realised outcome. Log loss is derived from likelihood; squared-error loss for probabilities (Brier score) is another legitimate objective but not the Bernoulli negative log-likelihood.
+
+### 7.2.2 A complete intercept-only MLE example
+
+::: {.semantic-box .qf-example #ex-ch7-intercept-only-maximum-likelihood}
+
+**Example 7.2.1 — Intercept-only maximum likelihood.**
+
+For $y=(1,0,1,1)$ and common $p=\sigma(\beta_0)$, the likelihood is $L(p)=p^3(1-p)$. Therefore
+
+$$
+\ell(p)=3\log p+\log(1-p),\quad
+ \ell'(p)=\frac3p-\frac1{1-p},\quad
+ \ell''(p)=-\frac3{p^2}-\frac1{(1-p)^2}<0.
+$$
+
+Solving $3(1-p)=p$ gives $\hat p=3/4$ and $\hat\beta_0=\log 3$. Generally $\hat p=s/n$ and $\hat\beta_0=\log\{s/(n-s)\}$ for $0<s<n$ successes. If all labels agree, the intercept diverges rather than attaining a finite maximum.
+
+:::
+
+### 7.2.3 Gradient and the first-order condition
+
+For $\eta_i=x_i^\top\beta$,
+
+$$
+\nabla_\beta\mathcal L_i
+ =\left(\frac{e^{\eta_i}}{1+e^{\eta_i}}-y_i\right)x_i=(p_i-y_i)x_i.
+$$
+
+Stacking rows $x_i^\top$ into $X$ gives
+
+::: {.semantic-box .qf-result #stmt-ch7-gradient}
+
+**Proposition 7.2.2 — Gradient and first-order condition.**
+
+<span id="eq-ch7-gradient"></span>
+
+$$
+\nabla_\beta\mathcal L(\beta)=\sum_i(p_i-y_i)x_i=X^\top(p(\beta)-y).\tag{7.4}
+$$
+
+A finite interior MLE satisfies $X^\top(p(\hat\beta)-y)=0$. This is nonlinear in $\beta$, unlike the OLS equations $X^\top(X\beta-y)=0$.
+
+:::
+
+For stable numerical evaluation use $\log(1+e^\eta)=\max(0,\eta)+\log(1+e^{-|\eta|})$, avoiding overflow from very large positive $\eta$.
+
+## 7.3 Convexity and existence of the MLE {#sec-logistic-convexity}
+
+### 7.3.1 From scalar partial derivatives to an outer product
+
+::: {.semantic-box .qf-result #stmt-ch7-hessian}
+
+**Proposition 7.3.1 — Hessian of logistic loss.**
+
+For finite coefficients, $W=\operatorname{diag}(p_i(1-p_i))$ and
+
+<span id="eq-ch7-hessian"></span>
+
+$$
+\nabla^2\mathcal L(\beta)=X^\top WX.\tag{7.5}
+$$
+
+:::
+
+**Proof.** For a fixed observation $i$, $x_i=(x_{i1},\ldots,x_{ip})^\top$ and the $j$-th gradient component is $(p_i-y_i)x_{ij}$. Differentiating with respect to $\beta_k$,
+
+$$
+\frac{\partial^2\mathcal L_i}{\partial\beta_k\partial\beta_j}
+ =x_{ij}\frac{\partial p_i}{\partial\beta_k}
+ =p_i(1-p_i)x_{ij}x_{ik}.
+$$
+
+The outer product is the $p\times p$ matrix
+
+$$
+x_ix_i^\top=
+ \begin{pmatrix}x_{i1}^2&x_{i1}x_{i2}&\cdots\\ x_{i2}x_{i1}&x_{i2}^2&\cdots\\ \vdots&\vdots&\ddots\end{pmatrix},
+ \qquad (x_ix_i^\top)_{jk}=x_{ij}x_{ik}.
+$$
+
+This is a statement about an *entry* of the matrix, not equality of a scalar and matrix. Thus
+
+$$
+\nabla_\beta^2\mathcal L_i=p_i(1-p_i)x_ix_i^\top,
+ \quad \nabla_\beta^2\mathcal L=\sum_i p_i(1-p_i)x_ix_i^\top=X^\top WX,
+$$
+
+with $W=\operatorname{diag}(p_i(1-p_i))$. Dimensions are $X^\top:p\times n$, $W:n\times n$, $X:n\times p$. ∎
+
+### 7.3.2 Convexity and strict convexity
+
+::: {.semantic-box .qf-result #stmt-ch7-convex}
+
+**Proposition 7.3.2 — Convexity and uniqueness.**
+
+The logistic loss is convex, and strictly convex if $X$ has full column rank. In the latter case a finite minimiser, if it exists, is unique.
+
+:::
+
+**Proof.** For any $v\in\mathbb{R}^p$,
+
+$$
+v^\top\nabla^2\mathcal L(\beta)v=(Xv)^\top W(Xv)
+ =\sum_i p_i(1-p_i)(x_i^\top v)^2\ge0.
+$$
+
+Therefore the Hessian is positive semidefinite and $\mathcal L$ is convex. When $X$ has full column rank and $v\ne0$, $Xv\ne0$ and all weights are positive for finite $\beta$, hence the quadratic form is strictly positive. So $\nabla^2\mathcal L(\beta)\succ0$, which implies strict convexity.
+
+For strict convexity, given distinct $a,b\in\mathbb{R}^p$, write $f=\mathcal L$ and restrict $f$ to their segment $g(t)=f(a+t(b-a))$, $0\le t\le1$. Twice applying the chain rule,
+
+$$
+g''(t)=(b-a)^\top\nabla^2f(a+t(b-a))(b-a)>0.
+$$
+
+Hence $g$ is strictly convex on every segment, which is the multivariate definition.
+
+For uniqueness, if distinct $a,b$ both minimised $f$ at value $m$, strict convexity would give
+
+$$
+f\left(\frac{a+b}{2}\right)<\frac12f(a)+\frac12f(b)=m,
+$$
+
+a contradiction. This establishes uniqueness whenever a finite minimiser exists; it does not establish existence. ∎
+
+If $X$ is rank-deficient, a nonzero $v\in\ker X$ makes $\mathcal L(\beta+tv)=\mathcal L(\beta)$ for every $t$; coefficients are not identifiable without constraints or regularisation.
+
+### 7.3.3 Complete separation: full example and general proof
+
+::: {.semantic-box .qf-definition #def-ch7-separation}
+
+**Definition 7.3.3 — Complete and quasi-complete separation.**
+
+Write $s_i=2y_i-1$. Complete separation means there exists $b$ such that $s_i x_i^\top b>0$ for every $i$. Quasi-complete separation means complete separation does not hold but there is a direction with all margins nonnegative, at least one strictly positive and at least one zero.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch7-a-separated-two-observation-sample}
+
+**Example 7.3.1 — A separated two-observation sample.**
+
+For two observations with scalar predictor $a_1=-1,a_2=1$ and outcomes $y_1=0,y_2=1$, use $x_i=(1,a_i)^\top$ and $p_i=\sigma(\beta_0+\beta_1a_i)$. The full likelihood and negative log-likelihood are
+
+$$
+\begin{aligned}
+L(\beta_0,\beta_1)&=[1-\sigma(\beta_0-\beta_1)]\sigma(\beta_0+\beta_1),\\
+\mathcal L(\beta_0,\beta_1)&=\log(1+e^{\beta_0-\beta_1})
++\log(1+e^{-\beta_0-\beta_1}).
+\end{aligned}
+$$
+
+Use $\sigma(-t)=1-\sigma(t)$, which follows directly from $\sigma(-t)=1/(1+e^t)$, to obtain $-\log\sigma(t)=\log(1+e^{-t})$. Choosing the *illustrative path* $(\beta_0,\beta_1)=(0,t)$, not restricting the estimation problem, gives
+
+$$
+\mathcal L(0,t)=2\log(1+e^{-t})>0\quad(t<\infty),
+ \qquad \lim_{t\to\infty}\mathcal L(0,t)=0.
+$$
+
+Indeed $X=\bigl(\begin{smallmatrix}1&-1\\1&1\end{smallmatrix}\bigr)$ has full column rank (determinant $2$), so this is a *strictly convex* objective whose infimum is not attained.
+
+:::
+
+::: {.semantic-box .qf-result #stmt-ch7-separation}
+
+**Proposition 7.3.4 — Nonexistence under complete separation.**
+
+Under complete separation the unpenalised logistic likelihood has no finite maximiser.
+
+:::
+
+**Proof.** For the general argument let $s_i=2y_i-1\in\{-1,+1\}$ be the label sign. Then the logistic negative log-likelihood equals
+
+$$
+\mathcal L(\beta)=\sum_i\log(1+e^{-s_ix_i^\top\beta}).
+$$
+
+If there exists a separating direction $b$ with $c_i=s_ix_i^\top b>0$ for all $i$, follow the ray $\beta=tb$:
+
+$$
+\mathcal L(tb)=\sum_i\log(1+e^{-tc_i})\longrightarrow0
+ \quad (t\to\infty),
+$$
+
+while every term is strictly positive for finite $\beta$. Therefore $\inf\mathcal L=0$ but $\arg\min\mathcal L=\varnothing$: no finite unpenalised MLE exists. ∎
+
+Quasi-complete separation (some zero margins) can also cause divergence.
+
+## 7.4 Numerical optimisation {#sec-logistic-optimisation}
+
+### 7.4.1 Spectral norm, bounded Hessian, and descent lemma
+
+::: {.semantic-box .qf-result #stmt-ch7-lipschitz}
+
+**Proposition 7.4.1 — Global Lipschitz gradient.**
+
+For summed logistic loss, the gradient is Lipschitz with constant $L_g=\|X\|_2^2/4$.
+
+:::
+
+**Proof.** The induced matrix spectral norm is
+
+$$
+\|A\|_2=\max_{\|v\|_2=1}\|Av\|_2=d_{\max}(A),\qquad
+ \|Av\|_2\le\|A\|_2\|v\|_2.
+$$
+
+By SVD $A=U\Sigma V^\top$, orthogonal invariance gives $\|Av\|=\|\Sigma V^\top v\|\le d_{\max}\|v\|$, with equality at the leading right singular vector. For symmetric positive semidefinite $H$, $\|H\|_2=\lambda_{\max}(H)=\max_{\|v\|=1}v^\top Hv$ (Rayleigh quotient). The *PSD assumption matters*: for indefinite symmetric matrices the norm equals the maximum *absolute* eigenvalue.
+
+Since $0<p_i(1-p_i)\le1/4$, the Hessian quadratic form satisfies
+
+$$
+v^\top X^\top WXv\le\tfrac14\|Xv\|_2^2
+ \le\tfrac14\|X\|_2^2\|v\|_2^2.
+$$
+
+Taking the supremum over unit $v$ gives
+
+<span id="eq-ch7-hessian-bound"></span>
+
+$$
+\|\nabla^2\mathcal L(\beta)\|_2\le L_g,
+ \qquad L_g=\tfrac14\|X\|_2^2\tag{7.6}
+$$
+
+for the *summed* negative log-likelihood (divide by $n$ for the average).
+
+To obtain the Lipschitz bound, along $z(t)=\gamma+t(\beta-\gamma)$, the fundamental theorem of calculus and chain rule give
+
+$$
+\nabla\mathcal L(\beta)-\nabla\mathcal L(\gamma)
+ =\int_0^1\nabla^2\mathcal L(z(t))(\beta-\gamma)\,dt.
+$$
+
+Use $\|Av\|\le\|A\|\|v\|$, the triangle inequality for integrals, and the uniform Hessian bound to obtain
+
+$$
+\|\nabla\mathcal L(\beta)-\nabla\mathcal L(\gamma)\|_2
+ \le L_g\|\beta-\gamma\|_2.
+$$
+
+Thus the gradient, not necessarily the original loss, is globally Lipschitz. ∎
+
+A uniform upper Hessian bound does not imply a positive uniform lower bound: strict convexity is not the same as global strong convexity.
+
+::: {.semantic-box .qf-result #lem-ch7-descent}
+
+**Lemma 7.4.2 — Descent lemma.**
+
+If $f$ is differentiable with $L$-Lipschitz gradient, then
+
+<span id="eq-ch7-descent"></span>
+
+$$
+f(y)\le f(x)+\nabla f(x)^\top(y-x)+\frac L2\|y-x\|_2^2.\tag{7.7}
+$$
+
+:::
+
+**Proof.** Fix $h=y-x$ and set $g(t)=f(x+th)$. The fundamental theorem of calculus gives
+
+$$
+f(y)-f(x)=\nabla f(x)^\top h+
+ \int_0^1[\nabla f(x+th)-\nabla f(x)]^\top h\,dt.
+$$
+
+Cauchy–Schwarz and gradient Lipschitz continuity bound the integrand above by $Lt\|h\|^2$. Integration yields
+
+$$
+f(y)-f(x)\le \nabla f(x)^\top h+\int_0^1 Lt\|h\|_2^2\,dt
+ =\nabla f(x)^\top h+\frac L2\|h\|_2^2.
+$$
+
+∎
+
+::: {.semantic-box .qf-definition #stmt-ch7-descent-direction-and-gradient-descent}
+
+**Definition 7.4.3 — Descent direction and gradient descent.**
+
+A vector $d$ is a descent direction at $x$ if $\nabla f(x)^\top d<0$. For differentiable $f$, this guarantees $f(x+\alpha d)<f(x)$ for all sufficiently small positive $\alpha$. Gradient descent uses $d=-\nabla f(x)$ and updates $x_{\rm new}=x-\alpha\nabla f(x)$, where $\alpha>0$ is the step size.
+
+:::
+
+::: {.semantic-box .qf-result #stmt-ch7-descent-bound-and-step-size}
+
+**Corollary 7.4.4 — Descent bound and step size.**
+
+For an $L$-Lipschitz gradient, $L>0$, and $0<\alpha<2/L$, the gradient step $y=x-\alpha\nabla f(x)$ satisfies
+
+$$
+f(y)\le f(x)-\alpha(1-L\alpha/2)\|\nabla f(x)\|_2^2.
+$$
+
+In particular, every nonstationary step strictly decreases $f$.
+
+:::
+
+**Proof.** Substitute $y-x=-\alpha\nabla f(x)$ into Lemma [7.4.2](#lem-ch7-descent) and collect the linear and quadratic terms. Since $0<\alpha<2/L$, the factor $\alpha(1-L\alpha/2)$ is positive. ∎
+
+::: {.semantic-box .qf-reminder}
+
+**Choosing a step size.** In particular, $\alpha=1/L$ guarantees descent at any nonstationary point, assuming $L>0$. For the summed logistic loss one valid step is $\alpha=4/\|X\|_2^2$ when $X\ne0$. This need not ensure a finite limiting coefficient if separation makes the MLE nonexistent.
+
+:::
+
+An alternative proof uses $g''(t)=h^\top\nabla^2f(x+th)h\le L\|h\|^2$ and the exact integral Taylor remainder $g(1)=g(0)+g'(0)+\int_0^1(1-t)g''(t)dt$.
+
+### 7.4.2 Quadratic Taylor model and Newton direction
+
+The descent lemma provides a global quadratic upper bound. With $g=\nabla f(x)$, its step-dependent terms are $g^\top d+(L/2)\|d\|^2$. Differentiating with respect to $d$ gives $g+Ld$, so the bound is minimised at $d=-g/L$ when $L>0$. This recovers the gradient step with the guaranteed descent step size $1/L$. Its scalar curvature $L$ treats every direction identically, even when actual curvatures differ greatly. Newton's method instead uses the local Hessian to adapt the step to those directions. The local model need not be a global upper bound. For a twice differentiable $f$, the local model at $x$ is
+
+$$
+Q_x(d)=f(x)+g^\top d+\tfrac12d^\top Hd,
+ \quad g=\nabla f(x),\quad H=\nabla^2f(x).
+$$
+
+This follows by restricting $f$ to $x+td$ and applying Taylor's theorem. Since $H=H^\top$, $\nabla_dQ_x=g+Hd$. If $H\succ0$, the unique quadratic minimiser solves $Hd=-g$; therefore $x_{\rm new}=x-H^{-1}g$. Numerically one solves the linear system rather than constructing $H^{-1}$ explicitly. For an exactly quadratic objective, full Newton reaches the optimum in one step; for logistic regression the Hessian varies with $\beta$.
+
+### 7.4.3 Logistic Newton update
+
+::: {.semantic-box .qf-result #stmt-ch7-logistic-newton-update}
+
+**Proposition 7.4.5 — Logistic Newton update.**
+
+At a finite current $\beta$ with full-column-rank design, the Newton direction $d$ and updated coefficient vector satisfy
+
+<span id="eq-ch7-newton"></span>
+
+$$
+(X^\top WX)d=X^\top(y-p),\qquad
+ \beta_{\rm new}=\beta+(X^\top WX)^{-1}X^\top(y-p)\tag{7.8}
+$$
+
+:::
+
+**Proof.** Substitute $g=X^\top(p-y)$ and $H=X^\top WX$ into the quadratic minimisation equation $Hd=-g$. Full column rank and positive diagonal entries of $W$ imply $H\succ0$, so the direction is unique and $\beta_{\rm new}=\beta+d$. ∎
+
+Probabilities close to $0$ or $1$ can cause poor conditioning.
+
+### 7.4.4 Iteratively reweighted least squares (IRLS)
+
+The logistic Newton equation can be rewritten as a weighted least-squares problem. Since its weights and working response depend on the current iterate, repeatedly solving that problem is called *iteratively reweighted least squares* (IRLS).
+
+::: {.semantic-box .qf-result #stmt-ch7-irls}
+
+**Proposition 7.4.6 — Equivalence of Newton and IRLS.**
+
+At a finite coefficient vector with full-column-rank design, define the working response $z=X\beta+W^{-1}(y-p)$. The logistic Newton update is the unique weighted least-squares fit
+
+$$
+\beta_{\rm new}=(X^\top WX)^{-1}X^\top Wz.
+$$
+
+:::
+
+**Proof.** Weighted least squares minimises $(z-Xb)^\top W(z-Xb)$, whose normal equations are $X^\top WXb=X^\top Wz$. Define the current linear predictor and *working response*
+
+<span id="eq-ch7-working-response"></span>
+
+$$
+\eta=X\beta,\quad
+ z=\eta+W^{-1}(y-p),\quad
+ z_i=\eta_i+\frac{y_i-p_i}{p_i(1-p_i)}.\tag{7.9}
+$$
+
+Then
+
+$$
+X^\top Wz=X^\top WX\beta+X^\top(y-p)
+ =X^\top WX\beta_{\rm new},
+$$
+
+so the Newton step is exactly the WLS optimiser. For a second proof, set $d=b-\beta$ and $s=W^{-1}(y-p)$. Completing the square in the quadratic Newton model gives
+
+$$
+\begin{aligned}
+Q_\beta(d)
+&=\mathcal L(\beta)-(y-p)^\top Xd+\tfrac12(Xd)^\top WXd\\
+&=C+\tfrac12(Xd-s)^\top W(Xd-s)\\
+&=C+\tfrac12(z-Xb)^\top W(z-Xb),
+\end{aligned}
+$$
+
+where $C$ does not depend on $b$. Both routes prove *IRLS is Newton applied to logistic negative log-likelihood*, with updated $W,z$ each iteration. ∎
+
+::: {.semantic-box .qf-result}
+
+**Algorithm --- IRLS.** Initialise a finite $\beta^{(0)}$. At iteration $k$:
+
+1.  Compute $\eta=X\beta^{(k)}$, $p_i=\sigma(\eta_i)$ and $W=\operatorname{diag}(p_i(1-p_i))$.
+
+2.  Construct $z=\eta+W^{-1}(y-p)$.
+
+3.  Solve $X^\top WX\beta^{(k+1)}=X^\top Wz$ (or damp the resulting direction).
+
+4.  Recompute weights and responses until an appropriate loss, gradient or step convergence criterion is met.
+
+A finite solution is not guaranteed under separation.
+
+:::
+
+### 7.4.5 A complete numerical IRLS iteration
+
+::: {.semantic-box .qf-example #ex-ch7-one-irls-iteration}
+
+**Example 7.4.1 — One IRLS iteration.**
+
+Consider
+
+$$
+X=\begin{pmatrix}1&-1\\1&0\\1&1\\1&2\end{pmatrix},\qquad
+ y=\begin{pmatrix}0\\1\\0\\1\end{pmatrix},\qquad
+ \beta^{(0)}=\begin{pmatrix}0\\0\end{pmatrix}.
+$$
+
+Initially $\eta^{(0)}=0$, $p^{(0)}=(1/2,1/2,1/2,1/2)^\top$, $W^{(0)}=I_4/4$, and
+
+$$
+z^{(0)}=4(y-p^{(0)})=(-2,2,-2,2)^\top.
+$$
+
+Compute
+
+$$
+X^\top W^{(0)}X=\begin{pmatrix}1&1/2\\1/2&3/2\end{pmatrix},\qquad
+ X^\top W^{(0)}z^{(0)}=\begin{pmatrix}0\\1\end{pmatrix}.
+$$
+
+The first normal equation gives $\beta_0^{(1)}=-\beta_1^{(1)}/2$; substituting in the second gives $5\beta_1^{(1)}/4=1$, hence
+
+$$
+\beta^{(1)}=(-0.4,0.8)^\top,\quad
+ X\beta^{(1)}=(-1.2,-0.4,0.4,1.2)^\top,
+$$
+
+$$
+p^{(1)}\approx(0.2315,0.4013,0.5987,0.7685)^\top.
+$$
+
+The loss decreases from $4\log2\approx2.7726$ to
+
+$$
+2\log(1+e^{-1.2})+2\log(1+e^{0.4})\approx2.3526.
+$$
+
+This is only one iteration; repeat after rebuilding $W$ and $z$. The pseudo-response is not a probability. Under the working Bernoulli model, its conditional variance at the current iterate is $1/w_i$, hence WLS weights $w_i$ correspond to inverse working-response variances.
+
+:::
+
+### 7.4.6 Damped Newton and numerical implementation
+
+If $H\succ0$ and $g\ne0$, $d_{\rm N}=-H^{-1}g$ satisfies $g^\top d_{\rm N}=-g^\top H^{-1}g<0$, so it is a *descent direction*, but the full nonquadratic step need not decrease the actual loss. Damped Newton chooses $\beta_{\rm new}=\beta+\alpha d_{\rm N}$ with a line search, typically $0<\alpha\le1$. Use linear solves, QR or SVD of $W^{1/2}X$ rather than forming inverses. Very small weights may cause ill-conditioning and large pseudo-responses.
+
+The next section interprets the curvature matrix statistically, to quantify uncertainty in the fitted coefficients.
+
+## 7.5 Asymptotic foundations and statistical inference {#sec-logistic-inference}
+
+### 7.5.1 Score, observed information, and Fisher information
+
+Assume correctly specified independent conditional Bernoulli observations and a finite true parameter $\beta^\star$. The log-likelihood, score, and negative Hessian are
+
+$$
+\ell_n(\beta)=\sum_i[y_ix_i^\top\beta-\log(1+e^{x_i^\top\beta})],
+ \quad U_n(\beta)=X^\top(y-p(\beta)),
+ \quad J_n(\beta)=X^\top W(\beta)X.
+$$
+
+::: {.semantic-box .qf-definition #def-ch7-fisher}
+
+**Definition 7.5.1 — Fisher information.**
+
+The Fisher information, a statistical quantity rather than an optimisation algorithm, is
+
+<span id="eq-ch7-fisher"></span>
+
+$$
+\mathcal I_n(\beta)=\mathbb{E}_\beta[-\nabla^2\ell_n(\beta)\mid X].\tag{7.10}
+$$
+
+:::
+
+Under the logistic specification the observed negative Hessian contains no realised $y$ and therefore $\mathcal I_n(\beta)=J_n(\beta)=X^\top W(\beta)X$.
+
+::: {.semantic-box .qf-result #stmt-ch7-fisher-scoring}
+
+**Proposition 7.5.2 — Equivalence of Fisher scoring and logistic Newton updates.**
+
+Fisher scoring uses $\beta_{\rm new}=\beta+\mathcal I_n(\beta)^{-1}U_n(\beta)$, whereas Newton uses $J_n(\beta)^{-1}U_n(\beta)$ when these matrices are invertible. For the canonical logistic Bernoulli model their directions agree, and hence agree with the undamped IRLS direction.
+
+:::
+
+**Proof.** At fixed $X,\beta$, $J_n(\beta)=X^\top W(\beta)X$ contains no realised response. Taking the conditional expectation therefore leaves it unchanged, giving $\mathcal I_n=J_n$. Substitution into the two update equations proves the assertion; the IRLS equivalence follows from Proposition [7.4.6](#stmt-ch7-irls). ∎
+
+This identity is model-specific; in general the observed and expected information can differ.
+
+### 7.5.2 Mean and covariance of the score at the truth
+
+Write $p_i^\star=\sigma(x_i^\top\beta^\star)$ and $W^\star=\operatorname{diag}(p_i^\star(1-p_i^\star))$. Because $\mathbb{E}[Y\mid X]=p^\star$,
+
+$$
+\mathbb{E}[U_n(\beta^\star)\mid X]=X^\top(\mathbb{E}[Y\mid X]-p^\star)=0.
+$$
+
+Conditional independence and Bernoulli variance imply $\operatorname{Cov}(Y\mid X)=W^\star$, whence by the matrix covariance transformation rule,
+
+$$
+\boxed{\operatorname{Cov}(U_n(\beta^\star)\mid X)=X^\top W^\star X=\mathcal I_n(\beta^\star).}
+$$
+
+This is the information identity established directly for our model. For general regular likelihoods, it can also be derived by differentiating the normalisation $\sum_yP_\beta(Y=y)=1$ twice (under justified exchange of differentiation and summation).
+
+### 7.5.3 Why the inverse information appears: a Taylor expansion
+
+A finite interior MLE obeys $U_n(\hat\beta)=0$. Put $\Delta=\hat\beta-\beta^\star$. An exact integral expansion along the segment between the true parameter and the estimator gives
+
+$$
+\begin{aligned}
+0-U_n(\beta^\star)
+&=\int_0^1\nabla U_n(\beta^\star+t\Delta)\Delta\,dt\\
+&=-\left[\int_0^1J_n(\beta^\star+t\Delta)\,dt\right]\Delta.
+\end{aligned}
+$$
+
+Define $\overline J_n=\int_0^1J_n(\beta^\star+t\Delta)dt$. When invertible,
+
+$$
+\boxed{\hat\beta-\beta^\star=\overline J_n^{-1}U_n(\beta^\star).}
+$$
+
+If the consistent estimator is close to the truth, the normalised average Hessian is close to the normalised information at $\beta^\star$. Heuristically the estimator error is information-inverse times the score; the following theorem statements make this approximation precise.
+
+### 7.5.4 Asymptotic normality of the maximum likelihood estimator
+
+Unlike Gaussian OLS, logistic regression generally has no tractable exact finite-sample coefficient distribution. To construct confidence intervals and Wald tests, rescale the exact score identity:
+
+$$
+\sqrt n(\hat\beta-\beta^\star)=\left(\frac{\overline J_n}{n}\right)^{-1}\frac{U_n(\beta^\star)}{\sqrt n}.
+$$
+
+A central limit theorem is needed for the random score, convergence in probability for the average curvature, continuity of matrix inversion for its inverse, and Slutsky's theorem to combine the two limits. The general statements are recorded here for use in inference; proofs are developed in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics).
+
+::: {.semantic-box .qf-definition #def-ch7-convergence}
+
+**Definition 7.5.3 — Convergence in probability and in distribution.**
+
+$Z_n\xrightarrow{p}Z$ means $P(\|Z_n-Z\|>\varepsilon)\to0$ for every $\varepsilon>0$. $Z_n\xrightarrow{d}Z$ means convergence of distributions (in one dimension: CDF convergence at every continuity point of the limiting CDF). Convergence in distribution does not assert pathwise closeness of realised values.
+
+:::
+
+::: {.semantic-box .qf-result #thm-ch7-clt}
+
+**Theorem 7.5.4 — Multivariate CLT (i.i.d. version).**
+
+If $Z_i\in\mathbb{R}^p$ are independent and identically distributed, with $\mathbb{E} Z_i=0$ and $\operatorname{Cov}(Z_i)=\Sigma$ finite, then
+
+$$
+\frac1{\sqrt n}\sum_{i=1}^nZ_i\xrightarrow{d}N_p(0,\Sigma).
+$$
+
+:::
+
+The logistic score contributions $x_i(Y_i-p_i^\star)$ are generally *non-identically distributed*. One suitable extension is the following independent triangular-array CLT.
+
+::: {.semantic-box .qf-result #thm-ch7-array-clt}
+
+**Theorem 7.5.5 — Independent triangular-array CLT.**
+
+For centred independent row variables $Z_{ni}\in\mathbb{R}^p$, suppose $n^{-1}\sum_i\operatorname{Cov}(Z_{ni})\to Q$ and, for every fixed $a\in\mathbb{R}^p$ and every $\varepsilon>0$,
+
+$$
+\frac1n\sum_{i=1}^n\mathbb{E}\left[(a^\top Z_{ni})^2\mathbf1_{\{|a^\top Z_{ni}|>\varepsilon\sqrt n\}}\right]\longrightarrow0.
+$$
+
+Then $n^{-1/2}\sum_iZ_{ni}\xrightarrow{d}N_p(0,Q)$ (Lindeberg–Feller and Cramér–Wold).
+
+:::
+
+A uniform bound on fixed-design predictor norms is a convenient sufficient condition for this Lindeberg requirement in Bernoulli regression, since $|Y_i-p_i^\star|\le1$.
+
+::: {.semantic-box .qf-result #thm-ch7-cmt}
+
+**Theorem 7.5.6 — Continuous Mapping Theorem (CMT).**
+
+If $Z_n\xrightarrow{d}Z$ and $g$ is continuous at $Z$ with probability one, then $g(Z_n)\xrightarrow{d}g(Z)$. A corresponding version holds with convergence in probability.
+
+:::
+
+Matrix inversion is continuous at every invertible matrix: if $A_n\xrightarrow{p}Q$ with $Q$ invertible, then $A_n^{-1}\xrightarrow{p}Q^{-1}$ whenever $A_n$ is invertible with probability approaching one.
+
+::: {.semantic-box .qf-result #thm-ch7-slutsky}
+
+**Theorem 7.5.7 — Slutsky's theorem.**
+
+If $A_n\xrightarrow{p}A$ for a constant matrix $A$ and $Z_n\xrightarrow{d}Z$, then $A_nZ_n\xrightarrow{d}AZ$ for compatible dimensions. No independence assumption between $A_n$ and $Z_n$ is needed.
+
+:::
+
+::: {.semantic-box .qf-definition}
+
+**Assumptions --- Fixed-design logistic asymptotics.** For each $n$ the deterministic design has rows $x_{ni}^\top\in\mathbb{R}^p$, with fixed $p$.
+
+1.  Independent conditional Bernoulli responses at the finite true parameter $\beta^\star$, with $p_{ni}^\star=\sigma(x_{ni}^\top\beta^\star)$.
+
+2.  Uniformly bounded row norms: $\sup_{n,i}\|x_{ni}\|_2=M<\infty$.
+
+3.  Nondegenerate limiting information:
+
+    
+
+$$
+n^{-1}\sum_{i=1}^n p_{ni}^\star(1-p_{ni}^\star)x_{ni}x_{ni}^\top\longrightarrow Q\succ0.
+$$
+
+4.  A finite MLE exists with probability tending to one, and $\hat\beta_n\xrightarrow{p}\beta^\star$ (define it arbitrarily on the exceptional event).
+
+:::
+
+These are sufficient conditions, not a claim of necessity. Consistency and existence are assumed here rather than established by the normality argument. Under (A1)--(A3), the score terms $Z_{ni}=x_{ni}(Y_{ni}-p_{ni}^\star)$ are independent, centred and bounded in norm by $M$. For fixed $a$, $|a^\top Z_{ni}|\le \|a\|M$, so the Lindeberg indicators vanish for sufficiently large $n$. The normalised covariance tends to $Q$ by (A3).
+
+For curvature, let $w(t)=\sigma(t)(1-\sigma(t))$. Since $w'(t)=w(t)(1-2\sigma(t))$, $|w'(t)|\le 1/4$. For any $b$,
+
+$$
+\begin{aligned}
+ n^{-1}\|J_n(b)-J_n(\beta^\star)\|_2
+ &\le n^{-1}\sum_i |w(x_{ni}^\top b)-w(x_{ni}^\top\beta^\star)|\,\|x_{ni}\|_2^2\\
+ &\le (M^3/4)\|b-\beta^\star\|_2.
+\end{aligned}
+$$
+
+Thus along the segment to $\hat\beta_n$ the normalised Hessian differs from its value at the truth by at most $(M^3/4)\|\hat\beta_n-\beta^\star\|_2=o_p(1)$ by (A4). Together with (A3), this yields $\overline J_n/n\xrightarrow{p}Q$. This derives, rather than separately assumes, the local curvature convergence.
+
+::: {.semantic-box .qf-result #thm-ch7-mle}
+
+**Theorem 7.5.8 — Asymptotic distribution of the logistic MLE.**
+
+Under assumptions (A1)--(A4) above,
+
+<span id="eq-ch7-mle-limit"></span>
+
+$$
+\sqrt n(\hat\beta-\beta^\star)\xrightarrow{d}N_p(0,Q^{-1}).\tag{7.11}
+$$
+
+:::
+
+**Proof.** From the exact Taylor identity,
+
+$$
+\sqrt n(\hat\beta-\beta^\star)
+ =\left(\frac{\overline J_n}{n}\right)^{-1}
+ \frac{U_n(\beta^\star)}{\sqrt n}.
+$$
+
+The CLT gives $U_n(\beta^\star)/\sqrt n\xrightarrow{d}N_p(0,Q)$. Hessian convergence and CMT give $(\overline J_n/n)^{-1}\xrightarrow{p}Q^{-1}$. Slutsky gives $Q^{-1}Z$ for $Z\sim N_p(0,Q)$. Because $\operatorname{Cov}(Q^{-1}Z)=Q^{-1}Q(Q^{-1})^\top=Q^{-1}$, the stated limit follows. ∎
+
+Equivalently, for large $n$, a useful approximation is $\hat\beta\ \dot\sim\ N_p(\beta^\star,\mathcal I_n(\beta^\star)^{-1})$, with approximate covariance estimated by $(X^\top\hat WX)^{-1}$. This is *not* an exact finite-sample identity.
+
+### 7.5.5 Coefficient standard errors and scalar Wald inference
+
+Let $\widehat V=(X^\top\hat WX)^{-1}$, where $\hat p_i=\sigma(x_i^\top\hat\beta)$ and $\hat W_{ii}=\hat p_i(1-\hat p_i)$. The estimated standard error of coefficient $j$ is
+
+<span id="eq-ch7-se"></span>
+
+$$
+\boxed{\widehat{\operatorname{SE}}(\hat\beta_j)=\sqrt{\widehat V_{jj}}.}\tag{7.12}
+$$
+
+One must *invert the complete information matrix before taking a diagonal entry*; in general $[(X^\top\hat WX)^{-1}]_{jj}\ne1/(X^\top\hat WX)_{jj}$. Correlated predictors affect coefficient uncertainty through off-diagonal matrix entries.
+
+::: {.semantic-box .qf-definition #def-ch7-scalar-wald}
+
+**Definition 7.5.9 — Scalar Wald statistic.**
+
+For a null hypothesis $H_0:\beta_j=b_0$ and a strictly positive estimated variance $\widehat V_{jj}$, the scalar Wald statistic is
+
+$$
+Z_{\rm W}=\frac{\hat\beta_j-b_0}{\widehat{\operatorname{SE}}(\hat\beta_j)}
+ =\frac{\hat\beta_j-b_0}{\sqrt{\widehat V_{jj}}}.
+$$
+
+:::
+
+Under $H_0$ and the regularity assumptions of Theorem [7.5.8](#thm-ch7-mle), write $v_j=(Q^{-1})_{jj}>0$. Consistent estimation of the asymptotic covariance gives $n\widehat V_{jj}\xrightarrow{p}v_j$. The MLE limit and Slutsky's theorem (Theorem [7.5.7](#thm-ch7-slutsky)) therefore imply
+
+$$
+Z_{\rm W}=\frac{\sqrt n(\hat\beta_j-b_0)}{\sqrt{n\widehat V_{jj}}}
+ \xrightarrow{d}N(0,1).
+$$
+
+Writing $\Phi$ for the standard normal CDF, the approximate two-sided p-value is
+
+$$
+p_{\rm value}\approx2[1-\Phi(|Z_{\rm W}|)].
+$$
+
+Reject $H_0$ at level $\alpha$ when $|Z_{\rm W}|>\Phi^{-1}(1-\alpha/2)$ (equivalently, when the normal-approximation p-value is below $\alpha$). An approximate 95% confidence interval is $\hat\beta_j\pm1.96\sqrt{\widehat V_{jj}}$. The frequentist coverage claim concerns repeated sampling; it does not assign a 95% posterior probability to a fixed parameter conditional on one realised interval.
+
+### 7.5.6 Odds-ratio confidence intervals
+
+For one-unit changes with other predictors fixed, the odds ratio is $\mathrm{OR}_j=e^{\beta_j}$. Monotonicity of $e^x$ means a confidence interval $[L_j,U_j]$ for $\beta_j$ transforms to $[e^{L_j},e^{U_j}]$ for the odds ratio. For example $\hat\beta_j=0.8$, $\widehat{\operatorname{SE}}=0.2$ gives $[0.408,1.192]$ on the coefficient scale and approximately $[1.504,3.294]$ for the odds ratio. The null $\beta_j=0$ corresponds to $\mathrm{OR}_j=1$.
+
+### 7.5.7 Worked inference example: 60 successes out of 100
+
+::: {.semantic-box .qf-example #ex-ch7-inference-from-60-successes}
+
+**Example 7.5.1 — Inference from 60 successes.**
+
+For independent identically distributed Bernoulli outcomes with 60 successes and 40 failures and an intercept-only model, $\hat p=0.6$ and
+
+$$
+\hat\beta_0=\log\frac{0.6}{0.4}=\log1.5\approx0.4055.
+$$
+
+The scalar information is $n\hat p(1-\hat p)=100(0.6)(0.4)=24$, so $\widehat{\operatorname{Var}}(\hat\beta_0)=1/24$ and $\widehat{\operatorname{SE}}=1/\sqrt{24}\approx0.2041$. To test $H_0:\beta_0=0$ (equivalently $p=1/2$), the Wald statistic is $Z_{\rm W}\approx0.4055/0.2041\approx1.986$, with approximate two-sided p-value $0.047$. A 95% Wald coefficient interval is approximately $[0.0054,0.8056]$; on the odds scale it is $[1.005,2.238]$. This borderline result should not be interpreted as overwhelming evidence; small-sample Wald accuracy can be limited.
+
+:::
+
+### 7.5.8 Joint Wald, likelihood-ratio, and score testing
+
+For $H_0:R\beta=r$ where $R\in\mathbb{R}^{q\times p}$ has rank $q$,
+
+$$
+\boxed{W=(R\hat\beta-r)^\top(R\widehat V R^\top)^{-1}(R\hat\beta-r)\ \dot\sim\ \chi_q^2.}
+$$
+
+This is the large-sample joint Wald test, analogous to Unit I linear restrictions. The likelihood-ratio statistic for nested restricted/unrestricted models is
+
+$$
+\Lambda=2[\ell(\hat\beta_{\rm unrestricted})-\ell(\hat\beta_{\rm restricted})]\ \dot\sim\ \chi_q^2
+$$
+
+under Wilks' theorem and regular restrictions. A score test instead uses the score and information at the restricted fit. The three tests need not agree numerically in finite samples, and unusual boundary hypotheses require additional care.
+
+### 7.5.9 Uncertainty for an estimated event probability
+
+::: {.semantic-box .qf-result #thm-ch7-delta}
+
+**Theorem 7.5.10 — Delta method.**
+
+Suppose $\sqrt n(T_n-\theta)\xrightarrow{d}N_p(0,\Sigma)$ and $g:\mathbb{R}^p\to\mathbb{R}^q$ is differentiable at $\theta$ with derivative matrix $Dg(\theta)$. Then
+
+<span id="eq-ch7-delta"></span>
+
+$$
+\sqrt n(g(T_n)-g(\theta))\xrightarrow{d}N_q(0,Dg(\theta)\Sigma Dg(\theta)^\top).\tag{7.13}
+$$
+
+:::
+
+**Proof.** The assumed limit implies $T_n\xrightarrow{p}\theta$ and $\sqrt n\|T_n-\theta\|=O_p(1)$. Differentiability gives a remainder $o(\|T_n-\theta\|)$, which after multiplication by $\sqrt n$ is $o_p(1)$. Apply Slutsky's theorem to the linear term and this remainder. ∎
+
+For a new fixed predictor vector $x_0$, the estimated linear score and probability are $\hat\eta_0=x_0^\top\hat\beta$ and $\hat p_0=\sigma(\hat\eta_0)$. With $s_0^2=x_0^\top\widehat Vx_0$, an approximate 95% confidence interval for the log-odds is $\hat\eta_0\pm1.96s_0$. The interval for the conditional probability is obtained by applying the increasing sigmoid to both endpoints:
+
+$$
+\boxed{[\sigma(\hat\eta_0-1.96s_0),\ \sigma(\hat\eta_0+1.96s_0)].}
+$$
+
+The *delta method* is just first-order Taylor propagation: $\sigma(\hat\eta_0)-\sigma(\eta_0)\approx p_0(1-p_0)(\hat\eta_0-\eta_0)$, giving estimated variance $[\hat p_0(1-\hat p_0)]^2x_0^\top\widehat Vx_0$. The log-odds-transformed interval stays within $[0,1]$. Neither is a prediction interval for the binary realised outcome $Y_0$.
+
+### 7.5.10 Separation, rare events, dependence, and sandwich variance
+
+Inverse-information covariance requires a finite regular MLE and correct covariance assumptions. Separation can make coefficients nonfinite; rare outcomes weaken Wald approximations; dependence and misspecification can invalidate $\operatorname{Cov}(U)=\mathcal I$. A more general approximation is
+
+$$
+\boxed{\operatorname{Cov}(\hat\beta)\approx A^{-1}BA^{-1},}
+$$
+
+where $A$ is expected score curvature and $B$ is score covariance, including dependence. Under independent correct Bernoulli specification $A=B=\mathcal I_n$. Dependent financial data may require cluster/HAC methods (Chapter 6).
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- Conditions for reliable logistic inference.**
+
+For the correctly specified independent conditional Bernoulli model, recall
+
+$$
+U_n(\beta)=X^\top(y-p),\qquad
+ \mathcal I_n(\beta)=X^\top WX.
+$$
+
+At a finite regular MLE, the model-based covariance and standard errors are estimated by
+
+$$
+\widehat V=(X^\top\hat WX)^{-1},\qquad
+ \widehat{\operatorname{SE}}(\hat\beta_j)=\sqrt{\widehat V_{jj}}.
+$$
+
+**Before using these inference formulas:**
+
+1.  Check that a finite MLE exists and the coefficients are identifiable.
+
+2.  Check that the information is sufficiently well conditioned and that the sample supports an adequate asymptotic approximation, especially for rare events.
+
+3.  Check the covariance assumptions. If dependence or misspecification is material, use an appropriate sandwich, cluster or HAC covariance estimator instead of relying on inverse information alone.
+
+Statistical significance does not guarantee predictive or economic usefulness. The next section develops penalised logistic regression (Section [7.6](#sec-logistic-regularisation)), followed by classification and calibration.
+
+:::
+
+## 7.6 Regularised logistic regression {#sec-logistic-regularisation}
+
+### 7.6.1 Loss normalisation and the factor $1/2$
+
+In Chapters 1 and 5 we sometimes wrote least squares using the *sum* of squared residuals, $\|y-X\beta\|_2^2$, and sometimes with a factor $1/2$. The minimiser is unchanged when an *unpenalised* loss is multiplied by a positive constant. The $1/2$ simply cancels the factor $2$ on differentiation:
+
+$$
+\nabla_\beta\frac12\|y-X\beta\|_2^2=X^\top(X\beta-y),\qquad
+ \nabla_\beta\frac1{2n}\|y-X\beta\|_2^2=\frac1nX^\top(X\beta-y).
+$$
+
+The factor $1/n$ gives the average loss per observation. It is convenient but *not required*, either in least squares or logistic regression. In a *penalised* objective, changing loss scaling while retaining the same numerical penalty *changes the optimisation problem*. For example,
+
+$$
+J_{\rm sum}(\beta)=\frac12\|y-X\beta\|^2+\frac{\lambda_{\rm sum}}2\|\beta\|^2,\qquad
+ J_{\rm avg}(\beta)=\frac1{2n}\|y-X\beta\|^2+\frac{\lambda_{\rm avg}}2\|\beta\|^2
+$$
+
+have the same minimisers when $\lambda_{\rm sum}=n\lambda_{\rm avg}$, since $nJ_{\rm avg}=J_{\rm sum}$ in that case. The same rule applies to Lasso and Elastic Net: if we multiply the loss by $n$, we must multiply its penalty coefficient by $n$ to preserve the minimiser. By contrast, the Bernoulli negative log-likelihood is not a squared-error loss, and no cancellation factor $1/2$ is required.
+
+For the rest of this section write $\beta=(\beta_0,\theta^\top)^\top$ for an intercept and $p$ non-intercept slopes, and $x_i=(1,z_i^\top)^\top$. Set $\eta_i=\beta_0+z_i^\top\theta$ and $p_i=\sigma(\eta_i)$. Our *average* logistic negative log-likelihood is
+
+$$
+\boxed{\bar{\mathcal L}(\beta)=\frac1n\sum_{i=1}^n\left[\log(1+e^{\eta_i})-y_i\eta_i\right].}
+$$
+
+All factors of $1/n$ in what follows derive from this convention; if using the summed likelihood, they disappear and the penalty must be rescaled accordingly.
+
+### 7.6.2 Ridge logistic regression: gradient, Hessian and Newton equation
+
+::: {.semantic-box .qf-definition #stmt-ch7-ridge-regularised-logistic-regression}
+
+**Definition 7.6.1 — Ridge-regularised logistic regression.**
+
+For $\lambda\ge0$, leave the intercept unpenalised. Define $P=\operatorname{diag}(0,1,\ldots,1)$ and the penalised objective
+
+$$
+J_{\rm R}(\beta)=\bar{\mathcal L}(\beta)+\frac\lambda2\beta^\top P\beta
+ =\bar{\mathcal L}(\beta)+\frac\lambda2\|\theta\|_2^2.
+$$
+
+:::
+
+::: {.semantic-box .qf-result #stmt-ch7-ridge-logistic-gradient-and-hessian}
+
+**Proposition 7.6.2 — Ridge logistic gradient and Hessian.**
+
+$$
+g:=\nabla J_{\rm R}=\frac1nX^\top(p-y)+\lambda P\beta,\qquad
+ H:=\nabla^2J_{\rm R}=\frac1nX^\top WX+\lambda P.
+$$
+
+:::
+
+**Proof.** Since $\nabla\bar{\mathcal L}=X^\top(p-y)/n$ and $\nabla^2\bar{\mathcal L}=X^\top WX/n$, differentiating the quadratic penalty with $P=P^\top$ gives $\lambda P\beta$ and then $\lambda P$, respectively. ∎
+
+The Newton equation arises from minimising a local quadratic, rather than directly from OLS normal equations. At a current $\beta$, the second-order Taylor quadratic for the *step* $d$ is
+
+$$
+Q_\beta(d)=J_{\rm R}(\beta)+g^\top d+\frac12d^\top Hd.
+$$
+
+Since $H$ is symmetric, $\nabla_dQ_\beta(d)=g+Hd$. Its stationary condition $Hd=-g$ therefore becomes
+
+<span id="eq-ridge-logistic-newton"></span>
+
+$$
+\boxed{\left(\frac1nX^\top WX+\lambda P\right)d
+ =-\frac1nX^\top(p-y)-\lambda P\beta.}\tag{7.14}
+$$
+
+For $\lambda\ge0$ and full column rank at a finite iterate, the Hessian is positive definite, so the linear system has a unique solution. After solving this linear system, set $\beta_{\rm new}=\beta+d$, possibly with damping. In an IRLS interpretation, let $z=X\beta+W^{-1}(y-p)$ at the current iterate. Expanding $Hd=-g$ and using $\beta_{\rm new}=\beta+d$ gives the *equivalent* weighted-Ridge normal equations
+
+$$
+\boxed{\left(\frac1nX^\top WX+\lambda P\right)\beta_{\rm new}=\frac1nX^\top Wz,}
+$$
+
+which arise from minimising $(2n)^{-1}(z-Xb)^\top W(z-Xb)+(\lambda/2)b^\top Pb$ over $b$. Thus Newton's local quadratic minimisation and WLS normal equations are two derivations of the *same step*.
+
+### 7.6.3 Ridge and complete separation
+
+::: {.semantic-box .qf-example #ex-ch7-ridge-with-separated-observations}
+
+**Example 7.6.1 — Ridge with separated observations.**
+
+For two perfectly separable observations $(a_i,y_i)=(-1,0),(1,1)$ and a no-intercept model, $\bar{\mathcal L}(\theta)=\log(1+e^{-\theta})$. Without a penalty, this tends to zero as $\theta\to+\infty$ and has no finite minimiser. Ridge instead minimises
+
+$$
+J_{\rm R}(\theta)=\log(1+e^{-\theta})+\frac\lambda2\theta^2,\qquad
+ J_{\rm R}'(\theta)=-\frac1{1+e^\theta}+\lambda\theta.
+$$
+
+For $\lambda>0$ the objective is continuous, coercive ($J_{\rm R}\to+\infty$ as $|\theta|\to\infty$) and strictly convex, so it has a unique finite minimiser. Its first-order equation is $\lambda\hat\theta=(1+e^{\hat\theta})^{-1}$.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Unpenalised intercept.** When the intercept is *unpenalised* and all observed outcomes equal one, that intercept can still diverge; penalising the slopes alone does not cure every nonexistence problem.
+
+:::
+
+### 7.6.4 Lasso logistic regression and exact zero coefficients
+
+::: {.semantic-box .qf-definition #stmt-ch7-lasso-logistic-regression}
+
+**Definition 7.6.3 — Lasso logistic regression.**
+
+For $\lambda\ge0$, minimise $J_{\rm L}(\beta)=\bar{\mathcal L}(\beta)+\lambda\|\theta\|_1$, with no intercept penalty.
+
+:::
+
+::: {.semantic-box .qf-result #stmt-ch7-lasso-subgradient-optimality}
+
+**Proposition 7.6.4 — Lasso subgradient optimality.**
+
+At a finite optimum, the smooth-part slope gradient is $g_j=n^{-1}\sum_i(p_i-y_i)z_{ij}$. At a minimiser the convex subgradient condition is
+
+$$
+0\in g_j+\lambda\partial|\theta_j|,\qquad
+ \partial|u|=\begin{cases}\{1\},&u>0,\\ \lbrack-1,1\rbrack,&u=0,\\\{-1\},&u<0.\end{cases}
+$$
+
+Consequently, a positive coefficient requires $g_j=-\lambda$, a negative one requires $g_j=\lambda$, and a zero coefficient is compatible with optimality exactly when $|g_j|\le\lambda$. If $|g_j|<\lambda$ at an optimum, that coefficient must be zero.
+
+:::
+
+**Proof.** For a convex objective, zero in its subdifferential is necessary and sufficient for a minimum (Chapter 5). Substituting the three cases of the absolute-value subdifferential gives the stated conditions, including the strict inequality case. ∎
+
+The unpenalised intercept equation is $n^{-1}\sum_i(p_i-y_i)=0$, so fitted and observed positive totals agree in-sample at a finite optimum; this *does not* guarantee out-of-sample calibration.
+
+### 7.6.5 Soft thresholding: proof, graph and proximal interpretation
+
+Recall the soft-threshold map from Chapter 5, Section 5.7.1, with $S_c(u)=S(u,c)$. For the squared-loss convention there the threshold is $\lambda/2$; for the proximal objective below it is $\eta\lambda$. The operator is the same. In the notation of this chapter,
+
+<span id="eq-soft-thresh-logistic"></span>
+
+$$
+\boxed{S_c(u)=\operatorname{sign}(u)(|u|-c)_+
+ =\begin{cases}u+c,&u<-c,\\0,&-c\le u\le c,\\u-c,&u>c,\end{cases}\qquad c\ge0.}\tag{7.15}
+$$
+
+It sends a *whole interval* of inputs to zero, while pulling values outside the interval toward zero by $c$. In contrast, scalar Ridge shrinkage multiplies by a smooth positive factor and does not make a nonzero input exactly zero for finite penalty strength.
+
+<span id="fig-logistic-soft-threshold"></span>
+
+![](figures/figure_7.1_soft_thresholding.png){fig-alt="Figure 7.1 — soft thresholding"}
+
+**Figure 7.1.** Soft thresholding with $c=1$, compared with the identity and scalar ridge shrinkage; reproduced from Figure [5.3](chapter-05.qmd#fig-ch5-soft-threshold). Here $u$ corresponds to the horizontal coordinate $z$ in the original diagram. The threshold in proximal gradient is determined by the step size and penalty.
+
+For example $S_1(-3)=-2$, $S_1(-0.5)=0$, $S_1(0.8)=0$, and $S_1(3)=2$. The same graph can be drawn for general $c$ simply by moving the kinks to $-c$ and $c$.
+
+To see why this operator appears in Lasso, consider the scalar proximal problem
+
+$$
+\operatorname{prox}_{\eta\lambda|\cdot|}(u)
+ =\arg\min_b\left\{\frac12(b-u)^2+\eta\lambda|b|\right\}.
+$$
+
+For $b>0$, the derivative is $b-u+\eta\lambda=0$, giving $b=u-\eta\lambda$, feasible when $u>\eta\lambda$. For $b<0$, it gives $b=u+\eta\lambda$, feasible when $u<-\eta\lambda$. At $b=0$, the condition $0\in-u+\eta\lambda[-1,1]$ holds precisely for $|u|\le\eta\lambda$. Thus the optimiser is $S_{\eta\lambda}(u)$.
+
+::: {.semantic-box .qf-result #stmt-ch7-proximal-gradient-for-logistic-lasso-and-elastic-net}
+
+**Proposition 7.6.5 — Proximal gradient for logistic Lasso and Elastic Net.**
+
+Let $f$ be the smooth part of the objective and $\eta>0$ the step size. For Lasso, $f=\bar{\mathcal L}$; for Elastic Net, include the quadratic penalty in $f$. For penalised slopes, set $u=\theta-\eta\nabla_\theta f(\beta_0,\theta)$. Then
+
+$$
+\theta_j^{\rm new}=S_{\eta\lambda}(u_j)\quad\text{(Lasso)},\qquad
+ \theta_j^{\rm new}=S_{\eta\lambda\alpha}(u_j)\quad\text{(Elastic Net)}.
+$$
+
+The intercept is updated by its ordinary gradient step.
+
+:::
+
+**Proof.** The proximal quadratic is separable across the slopes; the scalar minimisation just established applies with the coefficient of the absolute-value penalty, respectively $\lambda$ or $\lambda\alpha$. No absolute-value term acts on the intercept. ∎
+
+### 7.6.6 Elastic Net, scaling, cross-validation and inference
+
+::: {.semantic-box .qf-definition #stmt-ch7-elastic-net-logistic-regression}
+
+**Definition 7.6.6 — Elastic Net logistic regression.**
+
+For $\lambda\ge0$, the combined objective is
+
+$$
+J_{\rm EN}(\beta_0,\theta)=\bar{\mathcal L}(\beta_0,\theta)
+ +\lambda\left(\alpha\|\theta\|_1+\frac{1-\alpha}2\|\theta\|_2^2\right),\quad0\le\alpha\le1.
+$$
+
+:::
+
+$\alpha=0$ gives ridge; $\alpha=1$ gives Lasso. The $L^1$ term can select zeros and the $L^2$ term supplies smoother shrinkage, potentially stabilising correlated predictors.
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Scaling and leakage.** Regularisation is sensitive to predictor units, so standardise using *training-only* means and variances, then reuse the learned transformation for validation/test data. Select $\lambda$ and $\alpha$ by leak-free cross-validation with a metric aligned with the goal (log loss or Brier score if probability estimates matter); for ordered financial observations use the time-aware schemes of Chapter 6.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Inference after penalisation.** Ordinary inverse-information MLE standard errors from Section [7.5](#sec-logistic-inference) do *not* transfer automatically to penalised or selected estimators: shrinkage changes bias and sampling behaviour.
+
+:::
+
+## 7.7 Classification and ranking metrics {#sec-logistic-classification}
+
+### 7.7.1 Conditional probabilities before counting confusion-matrix entries
+
+A logistic probability $\hat p_i=\sigma(x_i^\top\hat\beta)$ is a *probability forecast*, not a binary decision. Fix a threshold $\tau$ and set $\hat Y_i(\tau)=\mathbf1\{\hat p_i\ge\tau\}$. For a random outcome $Y\in\{0,1\}$, define the *population* true-positive and false-positive rates by
+
+<span id="eq-roc-conditioning"></span>
+
+$$
+\boxed{\operatorname{TPR}(\tau)=P(\hat Y(\tau)=1\mid Y=1),\qquad
+ \operatorname{FPR}(\tau)=P(\hat Y(\tau)=1\mid Y=0).}\tag{7.16}
+$$
+
+The conditioning direction is essential. Both TPR and FPR condition on the *actual class*; precision conditions on the *predicted class*. When denominators are nonzero, the sample rates estimate these probabilities:
+
+|  | Actual $Y=1$ | Actual $Y=0$ |
+| --- | --- | --- |
+| Predicted $\hat Y=1$ | True positive (TP) | False positive (FP) |
+| Predicted $\hat Y=0$ | False negative (FN) | True negative (TN) |
+
+Hence, for example,
+
+$$
+\widehat{\operatorname{TPR}}=\frac{TP}{TP+FN},\quad
+ \widehat{\operatorname{FPR}}=\frac{FP}{FP+TN},\quad
+ \widehat{\operatorname{Precision}}=\frac{TP}{TP+FP}.
+$$
+
+::: {.semantic-box .qf-warning}
+
+**Do not reverse the conditioning.** Recall/TPR is $P(\hat Y=1\mid Y=1)$, which examines the actual-positive *column*. Precision is $P(Y=1\mid\hat Y=1)$, which examines the predicted-positive *row*. Their relation is a direct application of Bayes' theorem:
+
+$$
+P(Y=1\mid\hat Y=1)=\frac{\operatorname{TPR}\,\pi}{\operatorname{TPR}\,\pi+\operatorname{FPR}(1-\pi)},\qquad \pi=P(Y=1).
+$$
+
+:::
+
+### 7.7.2 Accuracy, recall, specificity, precision, F1 and balanced accuracy
+
+::: {.semantic-box .qf-definition #stmt-ch7-threshold-based-classification-metrics}
+
+**Definition 7.7.1 — Threshold-based classification metrics.**
+
+In terms of the four counts, when the relevant denominators are positive,
+
+$$
+\begin{aligned}
+\operatorname{Accuracy}&=\frac{TP+TN}{TP+TN+FP+FN},&
+ \operatorname{Recall}=\operatorname{TPR}&=\frac{TP}{TP+FN},\\
+ \operatorname{Specificity}=\operatorname{TNR}&=\frac{TN}{TN+FP},&
+ \operatorname{FPR}&=1-\operatorname{TNR},\\
+ \operatorname{Precision}&=\frac{TP}{TP+FP},&
+ \operatorname{BalancedAccuracy}&=\frac{\operatorname{TPR}+\operatorname{TNR}}2.
+\end{aligned}
+$$
+
+Recall is also called sensitivity. Writing precision as $P$ and recall as $R$ only within the following display, the harmonic mean satisfies
+
+$$
+F_1=\frac{2PR}{P+R}=\frac{2TP}{2TP+FP+FN}.
+$$
+
+:::
+
+The last equality follows by substituting $P=TP/(TP+FP)$ and $R=TP/(TP+FN)$ and cancelling denominators. F1 does not use the count TN; accuracy can be highly misleading under extreme class imbalance. These threshold-based scores describe *decisions*, not the accuracy of the probability numbers themselves.
+
+### 7.7.3 One dataset, its scores, and a complete threshold sweep
+
+*Prediction score* means any real-valued output $s(x)$ for which a larger number is intended to indicate stronger evidence for $Y=1$. For logistic regression we may take $s(x)=x^\top\hat\beta$ or $s(x)=\sigma(x^\top\hat\beta)$. Because $\sigma$ is strictly increasing, the two induce identical rankings. This prediction score must *not* be confused with the likelihood *score function* $U_n(\beta)=\nabla\ell_n(\beta)$ from Section [7.5](#sec-logistic-inference).
+
+::: {.semantic-box .qf-example #ex-ch7-eight-forecasts-and-a-threshold-sweep}
+
+**Example 7.7.1 — Eight forecasts and a threshold sweep.**
+
+Consider eight observations already ordered by decreasing forecast probability:
+
+| Observation | A | B | C | D | E | F | G | H |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Actual $y$ | 1 | 0 | 1 | 1 | 0 | 0 | 1 | 0 |
+| Forecast $\hat p$ | 0.90 | 0.80 | 0.75 | 0.60 | 0.55 | 0.40 | 0.30 | 0.10 |
+
+:::
+
+**Solution.** There are four actual positives (A,C,D,G) and four negatives (B,E,F,H). At $\tau=0.5$, A–E are declared positive; $TP=3$, $FP=2$, $FN=1$, $TN=2$. Therefore accuracy is $5/8$, recall is $3/4$, specificity $2/4$, precision $3/5$, and $F_1=6/9=2/3$.
+
+To construct the ROC curve, *lower the threshold* from above the largest score and include one new observation whenever the threshold reaches its score. The full accounting is:
+
+| Threshold $\tau$ | Newly included (score; class) | TP | FP | TPR | FPR |
+| --- | --- | --- | --- | --- | --- |
+| $>0.90$ | none | 0 | 0 | 0 | 0 |
+| $0.90$ | A (0.90; 1) | 1 | 0 | 0.25 | 0 |
+| $0.80$ | B (0.80; 0) | 1 | 1 | 0.25 | 0.25 |
+| $0.75$ | C (0.75; 1) | 2 | 1 | 0.50 | 0.25 |
+| $0.60$ | D (0.60; 1) | 3 | 1 | 0.75 | 0.25 |
+| $0.55$ | E (0.55; 0) | 3 | 2 | 0.75 | 0.50 |
+| $0.40$ | F (0.40; 0) | 3 | 3 | 0.75 | 0.75 |
+| $0.30$ | G (0.30; 1) | 4 | 3 | 1.00 | 0.75 |
+| $0.10$ | H (0.10; 0) | 4 | 4 | 1.00 | 1.00 |
+
+Each row determines an operating point $(\operatorname{FPR},\operatorname{TPR})$. A newly included *positive* raises TPR by $1/4$ and makes a vertical step; a newly included *negative* raises FPR by $1/4$ and makes a horizontal step. In particular, at $\tau=0.60$, $(FPR,TPR)=(0.25,0.75)$. A separate threshold $0.5$ leaves A–E predicted positive, giving $(0.5,0.75)$.
+
+**ROC diagram and endpoints.**
+
+<span id="fig-logistic-roc-eight"></span>
+
+![](figures/figure_7.2_empirical_roc_curve.png){fig-alt="Figure 7.2 — empirical roc curve"}
+
+**Figure 7.2.** Empirical ROC curve from eight forecasts. Every positive observation produces an upward step, and every negative produces a rightward step. The chance diagonal has AUC $1/2$.
+
+The ROC curve connects $(0,0)$ (threshold above all scores) to $(1,1)$ (threshold at or below all scores). The top-left corner represents $TPR=1$ and $FPR=0$; the diagonal describes no better than chance-level discrimination under matching positive- and negative-class score distributions.
+
+### 7.7.4 ROC-AUC by integration and by positive–negative pairs
+
+::: {.semantic-box .qf-definition #stmt-ch7-receiver-operating-characteristic-area}
+
+**Definition 7.7.2 — Receiver operating characteristic area.**
+
+ROC-AUC is the area under TPR as a function of FPR:
+
+$$
+\operatorname{AUC}=\int_0^1\operatorname{TPR}(u)\,du,\qquad u=\operatorname{FPR}.
+$$
+
+:::
+
+From Figure [7.2](#fig-logistic-roc-eight), the nonzero horizontal segment widths are $1/4$, with heights $0.25,0.75,0.75,1$ respectively, so
+
+$$
+\operatorname{AUC}=\frac14\left(\frac14+\frac34+\frac34+1\right)=\boxed{\frac{11}{16}=0.6875}.
+$$
+
+Now independently draw a *positive-class* observation and a *negative-class* observation. Let their model prediction scores be $S^+$ and $S^-$, respectively. They must be drawn independently from their respective class-conditional distributions. The population ranking interpretation is
+
+::: {.semantic-box .qf-result #stmt-ch7-auc}
+
+**Proposition 7.7.3 — Pairwise ranking interpretation of AUC.**
+
+<span id="eq-ch7-auc"></span>
+
+$$
+\operatorname{AUC}=P(S^+>S^-)+\frac12P(S^+=S^-).\tag{7.17}
+$$
+
+With continuous scores, ties have probability zero and $\operatorname{AUC}=P(S^+>S^-)$: the probability that a random positive observation outranks a random negative observation.
+
+:::
+
+**Proof.** Let $F_1(t)=P(S^+\le t)$ and $F_0(t)=P(S^-\le t)$. Initially assume continuous score distributions so that $\ge$ and $>$ are equivalent up to probability zero. At score threshold $t$,
+
+$$
+\operatorname{TPR}(t)=P(S^+\ge t)=1-F_1(t),\quad
+ \operatorname{FPR}(t)=P(S^-\ge t)=1-F_0(t).
+$$
+
+As $t$ moves from $+\infty$ down to $-\infty$, $\operatorname{FPR}(t)$ increases from $0$ to $1$. Put $u=1-F_0(t)$, formally $du=-dF_0(t)$. Reversing integration bounds,
+
+$$
+\begin{aligned}
+ \operatorname{AUC}
+ &=\int_{t=+\infty}^{-\infty}(1-F_1(t))[-dF_0(t)]\\
+ &=\int_{-\infty}^{+\infty}(1-F_1(t))\,dF_0(t)\\
+ &=\mathbb{E}_{S^-}[1-F_1(S^-)]\\
+ &=\mathbb{E}_{S^-}[P(S^+>S^-\mid S^-)]\\
+ &=\boxed{P(S^+>S^-)}.
+ \end{aligned}
+$$
+
+The integral with $dF_0$ is a *Stieltjes integral*, simply integration against the negative-score distribution. When it has a density $f_0$, this is the ordinary integral $\int(1-F_1(t))f_0(t)\,dt$. Independence of $S^+$ and $S^-$ justifies the conditional-probability step. For distributions with atoms, use linear interpolation through the ROC jump at each tied threshold $t$. The horizontal increment is $P(S^-=t)$; the vertical endpoints are $P(S^+>t)$ and $P(S^+\ge t)$. Its trapezoidal area is
+
+$$
+P(S^-=t)\left[P(S^+>t)+\tfrac12P(S^+=t)\right].
+$$
+
+Integrating the continuous part and summing these jump contributions gives $\mathbb{E}[ P(S^+>S^-\mid S^-)+\tfrac12P(S^+=S^-\mid S^-) ]$. Independence and iterated expectation give the stated identity, including ties. ∎
+
+::: {.semantic-box .qf-example #ex-ch7-pairwise-calculation-of-empirical-auc}
+
+**Example 7.7.2 — Pairwise calculation of empirical AUC.**
+
+For our data, each of four positives can be compared with each of four negatives: $4\times4=16$ pairs. The positive scores $0.90,0.75,0.60,0.30$ beat respectively $4,3,3,1$ negative scores, hence AUC $=(4+3+3+1)/16=11/16$. This is also the rank-based Mann–Whitney interpretation of empirical AUC.
+
+:::
+
+### 7.7.5 Chance ranking and invariance under score transformations
+
+For two independent scores with *identical continuous distributions*, exchangeability implies $P(S^+>S^-)=P(S^->S^+)=1/2$; with ties, the half-tie convention still gives AUC $1/2$. This means chance-level pairwise ranking, analogous to a fair coin flip over which of the two observations receives the larger score. The model need not literally flip a coin.
+
+::: {.semantic-box .qf-result #stmt-ch7-auc-invariance}
+
+**Proposition 7.7.4 — Invariance and reversal of ROC-AUC.**
+
+A strictly increasing transformation $g$ preserves AUC; a strictly decreasing transformation replaces it by $1-\operatorname{AUC}$, under the half-credit tie convention.
+
+:::
+
+**Proof.** For any strictly increasing $g$, $s_i>s_j$ if and only if $g(s_i)>g(s_j)$, so ROC-AUC is invariant to $s\mapsto g(s)$. In particular,
+
+$$
+\boxed{\operatorname{AUC}(X\hat\beta)=\operatorname{AUC}(\sigma(X\hat\beta)).}
+$$
+
+The same is true of a strictly increasing probability transformation such as $p\mapsto p^2$. It can nevertheless change probability accuracy substantially. A strictly *decreasing* transform reverses the ranking and replaces AUC by $1-\operatorname{AUC}$ under half-credit ties: strict wins and losses exchange roles and the tie contribution is unchanged. ∎
+
+### 7.7.6 Prevalence, precision–recall curves and the threshold decision
+
+Let $\pi=P(Y=1)$. By Bayes' theorem and total probability,
+
+$$
+\boxed{\operatorname{Precision}=\frac{\pi\operatorname{TPR}}{\pi\operatorname{TPR}+(1-\pi)\operatorname{FPR}}.}
+$$
+
+For $TPR=0.75,FPR=0.50$, precision equals $0.60$ when $\pi=0.5$, but only $0.0075/(0.0075+0.495)\approx0.0149$ when $\pi=0.01$. Thus class prevalence matters even when TPR/FPR do not change. A precision–recall curve traces precision versus recall over thresholds; its baseline for an uninformative ranking is related to $\pi$. PR-AUC and average precision are distinct conventions in some software and should not be conflated without specifying the definition.
+
+If $C_{FP}$ is the cost of a false positive, $C_{FN}$ the cost of a false negative, and correct decisions cost zero, then using a correctly estimated $p$ gives expected risk $C_{FP}(1-p)$ for predicting positive versus $C_{FN}p$ for predicting negative. Choose positive precisely when
+
+$$
+C_{FP}(1-p)\le C_{FN}p\quad\Longleftrightarrow\quad
+ \boxed{p\ge\frac{C_{FP}}{C_{FP}+C_{FN}}}.
+$$
+
+Only equal costs give the familiar threshold $1/2$. Trading decisions involve payoff distributions, execution costs and risk constraints, not necessarily constant classification-error costs.
+
+TPR and FPR condition on the *actual outcome*; precision conditions on the *predicted outcome*. ROC-AUC is a threshold-free pairwise *ranking* measure. It does not measure whether a reported probability is numerically correct. That question motivates Section [7.8](#sec-logistic-scoring).
+
+## 7.8 Proper scoring rules {#sec-logistic-scoring}
+
+### 7.8.1 True conditional probability versus reported probability
+
+For a fixed covariate value $x$, let the true event probability be $q=P(Y=1\mid X=x)$, and let a forecasting model report $p\in[0,1]$. The realised label $Y\mid X=x\sim\mathrm{Bernoulli}(q)$ remains random. A single positive observation does not establish that a report of $0.9$ was more accurate than a report of $0.7$: the model should be judged by its *expected* loss under the unknown $q$.
+
+### 7.8.2 Brier score and its expected-risk decomposition
+
+::: {.semantic-box .qf-definition #stmt-ch7-binary-brier-score}
+
+**Definition 7.8.1 — Binary Brier score.**
+
+The binary Brier loss is $B(p,y)=(p-y)^2$, with sample Brier score
+
+$$
+\operatorname{BS}=\frac1n\sum_{i=1}^n(p_i-y_i)^2.
+$$
+
+:::
+
+::: {.semantic-box .qf-result #stmt-ch7-expected-brier-risk-decomposition}
+
+**Proposition 7.8.2 — Expected Brier-risk decomposition.**
+
+For $Y\sim\mathrm{Bernoulli}(q)$, $R_B(p;q)=\mathbb{E}[(p-Y)^2]=(p-q)^2+q(1-q)$. The unique minimiser is $p=q$.
+
+:::
+
+**Proof.** Because $Y=1$ with probability $q$ and $Y=0$ with probability $1-q$, its expected loss when reporting $p$ is
+
+$$
+\begin{aligned}
+ R_B(p;q)&=q(p-1)^2+(1-q)p^2\\
+ &=qp^2-2qp+q+(1-q)p^2\\
+ &=p^2-2qp+q\\
+ &=\boxed{(p-q)^2+q(1-q)}.
+ \end{aligned}
+$$
+
+The first term is nonnegative and vanishes only at $p=q$; the second is the Bernoulli variance $\operatorname{Var}(Y)=q(1-q)$, which no report $p$ can eliminate. Thus the *expected* Brier loss is uniquely minimised at the true probability, not necessarily on any particular realised outcome. ∎
+
+### 7.8.3 Log loss: negative Bernoulli log-likelihood
+
+::: {.semantic-box .qf-definition #stmt-ch7-binary-logarithmic-loss}
+
+**Definition 7.8.3 — Binary logarithmic loss.**
+
+For $0<p<1$ define
+
+$$
+L_{\log}(p,y)=-y\log p-(1-y)\log(1-p).
+$$
+
+The sample mean is $n^{-1}\sum_i L_{\log}(p_i,y_i)$, the average binary cross-entropy from Section [7.2](#sec-logistic-mle).
+
+:::
+
+If $y=1$, the loss is $-\log p$; if $y=0$, it is $-\log(1-p)$. Assigning a probability close to zero to a realised positive event incurs unbounded log loss. At the boundaries use the standard extended-valued conventions (e.g. $-\log0=+\infty$ for an observed event assigned zero probability).
+
+::: {.semantic-box .qf-result #stmt-ch7-expected-logarithmic-risk}
+
+**Proposition 7.8.4 — Expected logarithmic risk.**
+
+For $Y\sim\mathrm{Bernoulli}(q)$, expected log loss is uniquely minimised by reporting $p=q$, including the endpoints under extended-valued conventions.
+
+:::
+
+**Proof.** For $Y\sim\mathrm{Bernoulli}(q)$, the expected log loss is
+
+$$
+R_{\log}(p;q)=-q\log p-(1-q)\log(1-p).
+$$
+
+Differentiate for $0<p<1$:
+
+$$
+\frac{\partial R_{\log}}{\partial p}=-\frac qp+\frac{1-q}{1-p}
+ =\boxed{\frac{p-q}{p(1-p)}},\qquad
+ \frac{\partial^2R_{\log}}{\partial p^2}=\frac q{p^2}+\frac{1-q}{(1-p)^2}>0.
+$$
+
+Since the derivative is negative for $p<q$, zero at $p=q$, and positive for $p>q$, the unique minimum is at $p=q$ (with the appropriate endpoint when $q=0$ or $1$). ∎
+
+### 7.8.4 Proper and strictly proper losses
+
+::: {.semantic-box .qf-definition #def-ch7-proper}
+
+**Definition 7.8.5 — Proper scoring rules.**
+
+A loss-valued scoring rule $S(p,y)$ is *proper* if, for all $p,q\in[0,1]$,
+
+$$
+\mathbb{E}_{Y\sim\mathrm{Bernoulli}(q)}[S(q,Y)]\le\mathbb{E}_{Y\sim\mathrm{Bernoulli}(q)}[S(p,Y)].
+$$
+
+It is *strictly proper* when equality holds only for $p=q$.
+
+:::
+
+Both binary Brier loss and Bernoulli log loss are strictly proper by the preceding derivative/decomposition arguments. Strict propriety is about *expectation under the true probability*, not about one observation or a finite training sample.
+
+### 7.8.5 Bernoulli entropy, KL divergence and Gibbs' inequality
+
+::: {.semantic-box .qf-definition #stmt-ch7-bernoulli-entropy-and-relative-entropy}
+
+**Definition 7.8.6 — Bernoulli entropy and relative entropy.**
+
+For $q,p\in[0,1]$, define
+
+$$
+H(q)=-q\log q-(1-q)\log(1-q),\qquad
+ D_{\rm KL}(q\|p)=q\log(q/p)+(1-q)\log((1-q)/(1-p)).
+$$
+
+Use $0\log0=0$, a zero numerator contribution of zero, and infinite divergence when an event of positive true probability is assigned probability zero.
+
+:::
+
+::: {.semantic-box .qf-result #stmt-ch7-entropy-kl-decomposition}
+
+**Proposition 7.8.7 — Entropy–KL decomposition.**
+
+<span id="eq-logloss-entropy-kl"></span>
+
+$$
+R_{\log}(p;q)=\underbrace{-q\log q-(1-q)\log(1-q)}_{H(q)}
+ +\underbrace{q\log\frac qp+(1-q)\log\frac{1-q}{1-p}}_{D_{\rm KL}(q\|p)}.\tag{7.18}
+$$
+
+:::
+
+**Proof.** Add and subtract $q\log q+(1-q)\log(1-q)$ in expected log loss and collect terms; the identity follows for interior probabilities and by the stated endpoint conventions. ∎
+
+Here $H(q)$ is irreducible Bernoulli entropy and $D_{\rm KL}$ is the Bernoulli Kullback–Leibler divergence. The second is nonnegative (Gibbs' inequality), which deserves a proof.
+
+::: {.semantic-box .qf-result #stmt-ch7-bernoulli-gibbs-inequality}
+
+**Proposition 7.8.8 — Bernoulli Gibbs' inequality.**
+
+For Bernoulli probabilities $p,q\in[0,1]$, $D_{\rm KL}(q\|p)\ge0$, with equality if and only if $p=q$, under the standard endpoint conventions.
+
+:::
+
+**Proof.** For $t>0$, let $f(t)=t-1-\log t$. Then $f'(t)=1-1/t$, so $f$ decreases for $t<1$, increases for $t>1$, and has unique global minimum $f(1)=0$. Consequently $-\log t\ge1-t$, with equality only at $t=1$. Assume first $0<p,q<1$. Apply this with $t=p/q$ and $t=(1-p)/(1-q)$:
+
+$$
+\begin{aligned}
+ D_{\rm KL}(q\|p)
+ &=-q\log\frac pq-(1-q)\log\frac{1-p}{1-q}\\
+ &\ge q\left(1-\frac pq\right)+(1-q)\left(1-\frac{1-p}{1-q}\right)\\
+ &=(q-p)+(p-q)=0.
+ \end{aligned}
+$$
+
+Both inequalities are equalities only if $p=q$. For endpoints, take standard one-sided limits, allowing infinite divergence where a positive-probability outcome is assigned predicted probability zero. Thus $\boxed{D_{\rm KL}(q\|p)\ge0}$, with equality if and only if $p=q$. ∎
+
+This also provides an alternative proof that log loss is strictly proper: $H(q)$ cannot be changed by the forecast, whereas KL is minimised uniquely at $p=q$.
+
+### 7.8.6 Numerical comparison of expected Brier and log loss
+
+::: {.semantic-box .qf-example #ex-ch7-expected-scoring-losses}
+
+**Example 7.8.1 — Expected scoring losses.**
+
+For $q=0.70$, consider reports $p=0.50,0.70,0.90$:
+
+| Reported $p$ | Expected Brier risk $R_B(p;0.7)$ | Expected log risk $R_{\log}(p;0.7)$ |
+| --- | --- | --- |
+| $0.50$ | $0.2500$ | $0.6931$ |
+| $\mathbf{0.70}$ | $\mathbf{0.2100}$ | $\mathbf{0.6109}$ |
+| $0.90$ | $0.2500$ | $0.7645$ |
+
+The two erroneous reports are equally far from $0.70$, so Brier risk agrees; log loss more heavily penalises the overconfident $0.90$ because the negative event still occurs with probability $0.30$. *Do not compare the raw numerical scales* of Brier and log loss as if they were the same unit.
+
+:::
+
+Figure [7.3](#fig-proper-scores-risk) illustrates the distinct loss curves and their common minimiser.
+
+<span id="fig-proper-scores-risk"></span>
+
+![](figures/figure_7.3_expected_scoring_risks.png){fig-alt="Figure 7.3 — expected scoring risks"}
+
+**Figure 7.3.** Expected Brier risk $(p-q)^2+q(1-q)$ and expected log risk $-q\log p-(1-q)\log(1-p)$, with true event probability $q=0.7$. Both attain their unique minima at the true probability, on different vertical scales.
+
+::: {.semantic-box .qf-example #ex-ch7-equal-ranking-different-probability-accuracy}
+
+**Example 7.8.2 — Equal ranking, different probability accuracy.**
+
+Consider four realised outcomes $y=(1,0,1,0)$ and forecasts $p_A=(0.8,0.6,0.4,0.2)$ and $p_B=(0.64,0.36,0.16,0.04)$, where $p_B=p_A^2$. Both models have the same ordering and hence empirical ROC-AUC $3/4$. But their Brier scores are
+
+$$
+BS_A=\frac{(0.8-1)^2+0.6^2+(0.4-1)^2+0.2^2}{4}=0.2000,
+ \qquad BS_B=0.2416.
+$$
+
+Their sample log losses are approximately $0.5697$ and $0.6915$, respectively. One set of probabilities is better on this dataset even though discrimination is identical. No claim of perfect calibration follows from four observations.
+
+:::
+
+### 7.8.7 Calibration function and exact population Brier decomposition
+
+::: {.semantic-box .qf-definition #def-ch7-calibration-function}
+
+**Definition 7.8.9 — Calibration function.**
+
+Let $P=\hat p(X)$ now denote the *random* forecast evaluated over future observations, and let
+
+$$
+r(P)=\mathbb{E}[Y\mid P]=P(Y=1\mid P).
+$$
+
+:::
+
+This uses a new $P$ (capital letter) to denote a *random predicted probability*; it is distinct from the penalty matrix $P$ used in Section [7.6](#sec-logistic-regularisation), whose context was optimisation. A model is calibrated if $r(P)=P$ almost surely. The expected Brier score is
+
+$$
+BS=\mathbb{E}[(P-Y)^2].
+$$
+
+::: {.semantic-box .qf-result #stmt-ch7-brier}
+
+**Proposition 7.8.10 — Brier reliability–resolution–uncertainty decomposition.**
+
+With $\pi=P(Y=1)$,
+
+$$
+BS=\mathbb{E}[(P-r(P))^2]-\operatorname{Var}(r(P))+\pi(1-\pi).
+$$
+
+:::
+
+**Proof.** Insert and subtract $r(P)$: $P-Y=(P-r(P))+(r(P)-Y)$. On squaring and averaging, the cross term vanishes because
+
+$$
+\mathbb{E}[(P-r(P))(r(P)-Y)]
+ =\mathbb{E}\big[(P-r(P))\mathbb{E}[r(P)-Y\mid P]\big]=0.
+$$
+
+Therefore,
+
+<span id="eq-brier-reliability-first"></span>
+
+$$
+\boxed{BS=\mathbb{E}[(P-r(P))^2]+\mathbb{E}[(r(P)-Y)^2].}\tag{7.19}
+$$
+
+For the second term, apply iterated expectation and use $Y^2=Y$ for binary outcomes:
+
+$$
+\begin{aligned}
+ \mathbb{E}[(r(P)-Y)^2\mid P]
+ &=r(P)^2-2r(P)\mathbb{E}[Y\mid P]+\mathbb{E}[Y^2\mid P]\\
+ &=r(P)^2-2r(P)^2+r(P)\\
+ &=\boxed{r(P)(1-r(P))}.
+ \end{aligned}
+$$
+
+Take an outer expectation on both sides to obtain $\mathbb{E}[(r(P)-Y)^2]=\mathbb{E}[r(P)(1-r(P))]$. Equivalently, this is $\mathbb{E}[\operatorname{Var}(Y\mid P)]$ since $Y\mid P$ is Bernoulli with mean $r(P)$.
+
+Let $\pi=P(Y=1)=\mathbb{E}[Y]$ denote the unconditional prevalence. The law of total variance gives
+
+$$
+\underbrace{\operatorname{Var}(Y)}_{\pi(1-\pi)}
+ =\mathbb{E}[\operatorname{Var}(Y\mid P)]+\operatorname{Var}(\mathbb{E}[Y\mid P])
+ =\mathbb{E}[r(P)(1-r(P))]+\operatorname{Var}(r(P)).
+$$
+
+Substituting into Equation [(7.19)](#eq-brier-reliability-first) yields
+
+<span id="eq-brier-decomp-logistic"></span>
+
+$$
+\boxed{BS=\underbrace{\mathbb{E}[(P-r(P))^2]}_{\text{reliability error}}
+ -\underbrace{\operatorname{Var}(r(P))}_{\text{resolution}}
+ +\underbrace{\pi(1-\pi)}_{\text{uncertainty}}.}\tag{7.20}
+$$
+
+∎
+
+Reliability error is nonnegative and vanishes for calibrated forecasts; resolution describes how strongly actual event frequencies vary among forecast groups (larger is better); the uncertainty $\pi(1-\pi)$ is a property of the outcome prevalence. A constant forecast equal to the true prevalence is calibrated, but has zero resolution. The expression $\pi(1-\pi)$ will be reused explicitly in Section [7.10](#sec-logistic-practice) when defining a constant-forecast Brier baseline.
+
+### 7.8.8 Application to expected payoff
+
+For a unit stake returning gross amount $O>1$ if an event occurs and zero otherwise, expected *net* profit at the true probability $q$ is $q(O-1)+(1-q)(-1)=qO-1$. The break-even threshold is $q>1/O$. Substituting a poorly calibrated forecast $p$ can change the sign of the estimated edge $pO-1$, regardless of ROC-AUC. Proper scoring rules evaluate probability quality but do not by themselves establish trading profitability.
+
+Brier score and log loss are strictly proper: their *expected* losses are uniquely minimised at the true probability. Their decompositions distinguish irreducible outcome uncertainty from forecast error. The Brier reliability–resolution–uncertainty identity explains why calibration and discrimination are related but distinct.
+
+## 7.9 Probability calibration {#sec-logistic-calibration}
+
+### 7.9.1 Definition and constant-forecast counterexample
+
+::: {.semantic-box .qf-definition #def-ch7-calibration}
+
+**Definition 7.9.1 — Probability calibration.**
+
+Recall the calibration function from Definition [7.8.9](#def-ch7-calibration-function). For a random probability forecast $P=\hat p(X)$, calibration is the following identity:
+
+<span id="eq-ch7-calibration"></span>
+
+$$
+r(p)=P(Y=1\mid P=p),\qquad\text{perfect calibration: }\mathbb{E}[Y\mid P]=P.\tag{7.21}
+$$
+
+:::
+
+With continuous $P$, the expression at $P=p$ is understood through a regular conditional probability, defined almost everywhere with respect to the forecast distribution.
+
+::: {.semantic-box .qf-example #ex-ch7-calibration-without-discrimination}
+
+**Example 7.9.1 — Calibration without discrimination.**
+
+A constant forecast $P=\pi$ is calibrated whenever the event prevalence is $\pi$: $\mathbb{E}[Y\mid P]=\mathbb{E}[Y]=\pi=P$. Yet every pair receives the same score, so AUC is $1/2$ under the half-credit tie convention (when both classes are present).
+
+:::
+
+Conversely, a model can rank events well and systematically overestimate probabilities. Calibration, discrimination, and economic usefulness are not equivalent.
+
+### 7.9.2 Reliability diagrams: binning, counts and sampling uncertainty
+
+::: {.semantic-box .qf-definition #stmt-ch7-reliability-diagram-and-bin-statistics}
+
+**Definition 7.9.2 — Reliability diagram and bin statistics.**
+
+Partition predictions $p_i$ into $K$ bins $B_b$. For a nonempty bin let $I_b=\{i:p_i\in B_b\}$ and $n_b=|I_b|$. Its mean forecast and event frequency are
+
+$$
+\bar p_b=\frac1{n_b}\sum_{i\in I_b}p_i,\qquad
+ \bar y_b=\frac1{n_b}\sum_{i\in I_b}y_i.
+$$
+
+Plot $(\bar p_b,\bar y_b)$ versus the diagonal $y=x$.
+
+:::
+
+The binned empirical frequencies are noisy in small groups and compress possible variation within each bin; binning cannot establish exact calibration.
+
+::: {.semantic-box .qf-example #ex-ch7-five-bin-reliability-analysis}
+
+**Example 7.9.2 — Five-bin reliability analysis.**
+
+Suppose five equal-size bins each contain 100 observations:
+
+| Bin | Mean forecast $\bar p_b$ | Positive count | Frequency $\bar y_b$ |
+| --- | --- | --- | --- |
+| 1 | $0.10$ | 20 | $0.20$ |
+| 2 | $0.30$ | 35 | $0.35$ |
+| 3 | $0.50$ | 50 | $0.50$ |
+| 4 | $0.70$ | 65 | $0.65$ |
+| 5 | $0.90$ | 80 | $0.80$ |
+
+:::
+
+**Solution: interpreting each bin.** The first bin contains 100 observations with mean forecast $0.10$, yet 20 of them are positive: the empirical event rate is $20/100=0.20$. The model *underpredicts* this group by $0.10$. In the final bin the forecast is $0.90$, but only $80/100=0.80$ are positive: it *overpredicts* by $0.10$. Low predictions are too low and high predictions are too high, a typical overconfidence pattern. These deviations should be interpreted with sampling uncertainty in mind.
+
+**Why calibration-in-the-large is insufficient.** Because the groups have equal sizes, the overall mean forecast is
+
+$$
+\bar p=\frac{0.10+0.30+0.50+0.70+0.90}{5}=0.50,
+$$
+
+while the observed event rate is
+
+$$
+\bar y=\frac{20+35+50+65+80}{500}=\frac{250}{500}=0.50.
+$$
+
+Despite $\bar p=\bar y$, the first and last bins are clearly miscalibrated in this sample. Matching the overall positive rate is strictly weaker than full calibration, which demands $\mathbb{E}[Y\mid P]=P$ rather than merely $\mathbb{E}[Y]=\mathbb{E}[P]$.
+
+The reliability diagram in Figure [7.4](#fig-logistic-reliability) displays these bin statistics.
+
+<span id="fig-logistic-reliability"></span>
+
+![](figures/figure_7.4_reliability_diagram.png){fig-alt="Figure 7.4 — reliability diagram"}
+
+**Figure 7.4.** Binned reliability plot for five groups of 100 observations: at small forecasts the observed frequency is higher; at high forecasts it is lower. Despite this miscalibration, overall mean forecast and prevalence both equal $0.5$.
+
+### 7.9.3 Binned expected calibration error (ECE)
+
+::: {.semantic-box .qf-definition #stmt-ch7-binned-expected-calibration-error}
+
+**Definition 7.9.3 — Binned expected calibration error.**
+
+For the bins defined above, the empirical ECE statistic is
+
+$$
+\widehat{\operatorname{ECE}}=\sum_{b=1}^K\frac{n_b}{n}|\bar y_b-\bar p_b|.
+$$
+
+:::
+
+In the five-bin example, each weight is $1/5$, giving
+
+$$
+\widehat{\operatorname{ECE}}=\frac{0.10+0.05+0+0.05+0.10}{5}=\boxed{0.06}.
+$$
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Binning and scoring.** Conventional binned ECE depends on binning, sample size and within-bin averaging. It is a diagnostic, not generally a strictly proper score. Compare models on untouched data using Brier and log loss alongside reliability plots.
+
+:::
+
+### 7.9.4 Platt scaling as a two-parameter logistic model
+
+::: {.semantic-box .qf-definition #stmt-ch7-platt-scaling}
+
+**Definition 7.9.4 — Platt scaling.**
+
+Let the original fitted base model output a score $s_i=s(x_i)$, which may be a real-valued logit or another ranking score. Fit a sigmoid mapping (increasing only when $b>0$) on *separate calibration observations*:
+
+$$
+p_{\rm cal}(s)=\sigma(a+bs).
+$$
+
+:::
+
+For score–outcome pairs $(s_i,y_i)$, put $q_i=\sigma(a+bs_i)$ and minimise the average binary negative log-likelihood
+
+$$
+J(a,b)=-\frac1m\sum_{i=1}^m[y_i\log q_i+(1-y_i)\log(1-q_i)].
+$$
+
+This is the logistic-regression problem of Section [7.2](#sec-logistic-mle) with two predictors $\tilde x_i=(1,s_i)^\top$.
+
+::: {.semantic-box .qf-result #stmt-ch7-platt-gradient-and-hessian}
+
+**Proposition 7.9.5 — Platt gradient and Hessian.**
+
+$$
+\nabla J=\frac1m\begin{pmatrix}\sum_i(q_i-y_i)\\\sum_i(q_i-y_i)s_i\end{pmatrix},\qquad
+ \nabla^2J=\frac1m\sum_iq_i(1-q_i)
+ \begin{pmatrix}1&s_i\\s_i&s_i^2\end{pmatrix}.
+$$
+
+:::
+
+**Proof.** Apply the logistic gradient and Hessian to the augmented rows $(1,s_i)$, with average loss normalisation $1/m$. Expanding the vector and outer product yields the displayed expressions. ∎
+
+Newton/IRLS can fit this mapping; it does *not* retrain the original feature model.
+
+### 7.9.5 Calibration intercept and slope; sign interpretation
+
+If the original model already reports probabilities $0<p_i<1$, use $s_i=\operatorname{logit}(p_i)=\log\{p_i/(1-p_i)\}$:
+
+$$
+\boxed{p_i^{\rm cal}=\sigma\left(a+b\operatorname{logit}(p_i)\right).}
+$$
+
+The identity calibration transformation has $(a,b)=(0,1)$. A fitted $a$ adjusts the overall odds level (with $b=1$, all odds are multiplied by $e^a$). For $a=0$, $0<b<1$ moves probabilities toward $0.5$ (correcting overconfidence), whereas $b>1$ moves them away from $0.5$ (correcting underconfidence).
+
+**Ranking effect of the slope.** Differentiate:
+
+$$
+\frac{dp_{\rm cal}}{ds}=b\,p_{\rm cal}(1-p_{\rm cal}).
+$$
+
+Because the second factor is strictly positive, $b>0$ preserves score ordering, $b=0$ gives a constant probability, and $b<0$ reverses ordering. A negative fitted slope is a *diagnostic warning*, not by itself proof of a modelling error: possible causes are reversed score conventions, poor ranking, small-sample variation or time-varying relationships. A strictly decreasing calibration transformation changes AUC to $1-\operatorname{AUC}$ (using half-credit ties). If the goal is to recalibrate *without changing ranking*, constrain $b>0$; verify sign and stability on held-out data rather than reversing a score merely because one sample looks unfavourable.
+
+::: {.semantic-box .qf-example #ex-ch7-platt-scaling-and-overconfidence}
+
+**Example 7.9.3 — Platt scaling and overconfidence.**
+
+An original forecast $p=0.90$ has logit $\log 9\approx2.1972$. With $a=0$ and $b=0.6$, the calibrated forecast becomes
+
+$$
+p_{\rm cal}=\sigma(0.6\log9)=\sigma(1.3183)\approx\boxed{0.789}.
+$$
+
+Similarly, $p=0.10$ has logit $-\log9$ and becomes $\sigma(-1.3183)\approx0.211$. Thus the transformation moves both extreme forecasts toward $0.5$ without reversing their ranking.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch7-ranking-reversal-under-a-negative-calibration-slope}
+
+**Example 7.9.4 — Ranking reversal under a negative calibration slope.**
+
+Consider the following four observations, ordered by *decreasing* original score $s$. This is a deliberately extreme example of a model whose positive class has been ranked in the wrong direction:
+
+| Observation | Score $s$ | Actual $y$ | $a-2s$ | $\sigma(1-2s)$ |
+| --- | --- | --- | --- | --- |
+| A | $0.90$ | $0$ | $-0.80$ | $0.310$ |
+| B | $0.70$ | $0$ | $-0.40$ | $0.401$ |
+| C | $0.30$ | $1$ | $+0.40$ | $0.599$ |
+| D | $0.10$ | $1$ | $+0.80$ | $0.690$ |
+
+Here we have chosen $a=1$ and $b=-2$ *illustratively*: the table does not claim these were fitted as finite-sample maximum likelihood estimates. The mapping $\sigma(1-2s)$ decreases with $s$; compare $\sigma(-0.8)\approx0.310$ for A with $\sigma(0.8)\approx0.690$ for D. Originally, both negative observations outrank both positive observations, giving empirical AUC $0$. After reversal, both positives outrank both negatives, giving empirical AUC $1$. More generally a strictly decreasing transform changes AUC from $A$ to $1-A$, with half credit for tied pairs. A negative fitted Platt slope is therefore a *warning to investigate*, not automatic permission to reverse the model: check the class-label convention, calibration sample size, chronology and out-of-sample persistence.
+
+:::
+
+**Ranking under Platt scaling.** If $b>0$, the map $s\mapsto\sigma(a+bs)$ is strictly increasing and preserves every positive–negative comparison. Consequently
+
+$$
+\boxed{\operatorname{AUC}_{\rm after}=\operatorname{AUC}_{\rm before}\qquad(b>0).}
+$$
+
+This can change Brier or log loss even while leaving the ROC curve unchanged: probability magnitude, not ranking, is being adjusted.
+
+### 7.9.6 Isotonic regression: a flexible monotone probability mapping
+
+::: {.semantic-box .qf-definition #stmt-ch7-isotonic-regression}
+
+**Definition 7.9.6 — Isotonic regression.**
+
+Suppose calibration scores are ordered $s_1<\cdots<s_m$ (for ties, identical scores must be handled consistently). Isotonic regression fits a nondecreasing sequence $q_1\le\cdots\le q_m$ by
+
+$$
+\min_{q_1\le\cdots\le q_m}\sum_{i=1}^m(y_i-q_i)^2.
+$$
+
+:::
+
+With binary outcomes, the optimum lies in $[0,1]$. The fit can be piecewise constant rather than sigmoid-shaped. Its flexibility may reduce shape misspecification but overfit small calibration samples; its flat sections introduce ties, so empirical AUC is not necessarily preserved.
+
+::: {.semantic-box .qf-result #stmt-ch7-optimal-constant-block-value}
+
+**Proposition 7.9.7 — Optimal constant block value.**
+
+For a block $B$ of $k$ binary outcomes constrained to a common fit, the unique squared-loss minimiser is their mean, $q_B=k^{-1}\sum_{i\in B}y_i$.
+
+:::
+
+**Proof.** If an adjacent block $B$ of $k$ scores is constrained to a common fitted value $q$, differentiate $\sum_{i\in B}(y_i-q)^2$:
+
+$$
+\frac d{dq}\sum_{i\in B}(y_i-q)^2=2kq-2\sum_{i\in B}y_i.
+$$
+
+Setting the derivative to zero gives
+
+$$
+\boxed{q_B=\frac1k\sum_{i\in B}y_i,}
+$$
+
+namely the observed positive fraction within the block. The same block average minimises its Bernoulli negative log-likelihood, with the boundary conventions from Section [7.8](#sec-logistic-scoring). ∎
+
+### 7.9.7 PAVA: pool adjacent violators
+
+::: {.semantic-box .qf-result}
+
+**Algorithm --- PAVA.** The Pool Adjacent Violators Algorithm (PAVA) begins with one singleton block per observation, then repeatedly merges adjacent blocks if their mean fitted values decrease when they should be nondecreasing. After pooling, recompute the common value as the count-weighted block mean. Its resulting fit globally minimises squared error under the monotonicity constraints.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch7-six-observation-isotonic-regression}
+
+**Example 7.9.5 — Six-observation isotonic regression.**
+
+Consider six distinct original scores, ordered from smallest to largest, with observed outcomes
+
+$$
+y=(0,1,0,1,1,0).
+$$
+
+Initially each observation is its own block, so the six fitted means are just the outcomes: $(0,1,0,1,1,0)$. But monotonicity requires *every successive fitted value* to be at least as large as the previous one. The drops from $1$ to $0$ at $(2,3)$ and $(5,6)$ violate this rule.
+
+**First pooling.** Merge the adjacent singleton blocks $\{2\}$ and $\{3\}$, replacing both values by the observed block mean $(1+0)/2=1/2$. Similarly pool $\{5\}$ and $\{6\}$ into the block with mean $(1+0)/2=1/2$. The expanded fitted vector becomes
+
+$$
+(0,\tfrac12,\tfrac12,1,\tfrac12,\tfrac12).
+$$
+
+There remains a violation: block $\{4\}$ has fitted mean $1$, exceeding the next block $\{5,6\}$ with fitted mean $1/2$.
+
+**Second pooling.** Merge $\{4\}$ and $\{5,6\}$. Its block is $\{4,5,6\}$, containing outcomes $(1,1,0)$, and its count-weighted mean is
+
+$$
+\hat q_{\{4,5,6\}}=\frac{1\cdot1+2\cdot(1/2)}{1+2}=\frac{1+1}{3}=\boxed{\tfrac23}.
+$$
+
+All remaining successive block means are ordered, so PAVA stops. The full progression is
+
+| Stage | Fitted values in increasing original-score order |
+| --- | --- |
+| Singleton blocks | $(0,\ 1,\ 0,\ 1,\ 1,\ 0)$ |
+| Pool $\{2,3\},\{5,6\}$ | $(0,\ \tfrac12,\ \tfrac12,\ 1,\ \tfrac12,\ \tfrac12)$ |
+| Pool $\{4,5,6\}$ | $(0,\ \tfrac12,\ \tfrac12,\ \tfrac23,\ \tfrac23,\ \tfrac23)$ |
+
+Therefore
+
+$$
+\boxed{\hat q=(0,\tfrac12,\tfrac12,\tfrac23,\tfrac23,\tfrac23).}
+$$
+
+The final adjacent blocks are $\{1\}$, $\{2,3\}$ and $\{4,5,6\}$, with fitted values $0,1/2,2/3$. PAVA finds the global least-squares isotonic solution; the repeated means are not assigned arbitrarily. For new scores, a practical implementation must specify interpolation or step lookup, endpoints and tie handling.
+
+:::
+
+### 7.9.8 Comparing calibration methods and validating them honestly
+
+|  | Platt scaling | Isotonic regression |
+| --- | --- | --- |
+| Form | Sigmoid of affine score | Nondecreasing step function |
+| Flexibility | Two parameters, lower variance | Flexible blocks, higher overfit risk |
+| Rank effect | Preserved if $b>0$ | May introduce tied scores |
+| Typical limitation | Shape misspecification | Sparse calibration sample |
+
+::: {.semantic-box .qf-example #ex-ch7-chronological-training-calibration-and-testing}
+
+**Example 7.9.6 — Chronological training, calibration and testing.**
+
+A simple illustrative split is
+
+| Period | Stage | Permitted operation |
+| --- | --- | --- |
+| 2020–2024 | Base-model training | Estimate features, preprocessing and base-model parameters without using later outcomes. |
+| 2025 | Calibration | Obtain base-model scores for these observations; fit Platt or isotonic mapping using their realised outcomes. |
+| 2026 | Final test | Freeze the fitted base model and calibrator; evaluate predictions against previously unseen outcomes. |
+
+The base-model specification and any tuning decisions must themselves be chosen through appropriate training-period validation; adding a separate hyperparameter-validation period or employing nested chronological cross-validation avoids using the calibration set or final test as an uncontrolled tuning playground. The dates are illustrative rather than a prescription for any particular dataset.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**The leakage trap.** Training the base model on 2020–24, fitting Platt scaling using 2026 outcomes, and then reporting calibrated 2026 test loss as *out of sample* is invalid: the final test labels were already used to learn the calibration map. Alternatively, strictly out-of-fold, time-respecting predictions may be collected for calibration, provided the base fit that generated each prediction did not use its corresponding outcome. Labels spanning time require label-maturity checks and, when appropriate, purging and embargoing (Chapter 6). Evaluate the *entire* selection and calibration pipeline on unseen data.
+
+:::
+
+### 7.9.9 Mutually exclusive outcomes: race-level normalisation caveat
+
+For exactly one winner among $K$ runners, coherent probabilities must sum to one: $\sum_{i=1}^Kp_i=1$. Independent binary models and independent calibration maps need not obey this constraint.
+
+::: {.semantic-box .qf-example #ex-ch7-race-level-normalisation}
+
+**Example 7.9.7 — Race-level normalisation.**
+
+Suppose the original win probabilities are $(0.50,0.30,0.20)$, which sum to $1$. A separately estimated monotone calibration transform might map them to $(0.55,0.35,0.25)$. These transformed values are ordered correctly but sum to $1.15$, which is impossible for mutually exclusive and exhaustive winner outcomes. A simple proposed repair is to normalise within the race:
+
+$$
+\tilde p_i=\frac{g(p_i)}{\sum_{j\in r}g(p_j)},\qquad
+ (\tilde p_1,\tilde p_2,\tilde p_3)
+ =\frac1{1.15}(0.55,0.35,0.25)
+ \approx\boxed{(0.4783,0.3043,0.2174)}.
+$$
+
+The new probabilities sum to $1$ but are no longer equal to the direct calibrated outputs $(0.55,0.35,0.25)$. The normalisation can therefore reintroduce marginal calibration errors; it is not automatically a statistically correct recalibration procedure. The example illustrates why runner-level probability calibration and the race-level sum-to-one constraint must be considered *jointly*. Assess predictions at both runner and whole-race levels, and keep all runners from a race together in validation or resampling splits. A structured categorical/race-level model may handle exclusivity more naturally.
+
+:::
+
+Calibration is the conditional-moment identity $\mathbb{E}[Y\mid P]=P$. Reliability plots diagnose deviations, but bin-based ECE is sample- and bin-dependent. Platt scaling fits a sigmoid to held-out scores; isotonic regression finds a flexible monotone fit using PAVA. They must be calibrated and evaluated without future-outcome leakage, and a negative Platt slope warrants investigation of model direction and stability.
+
+## 7.10 Practical modelling and evaluation {#sec-logistic-workflow}
+
+<span id="sec-logistic-practice"></span>
+
+### 7.10.1 The statistical target and the representation assumption
+
+The underlying target is the conditional event probability
+
+$$
+\boxed{p^\star(x)=P(Y=1\mid X=x)}.
+$$
+
+Logistic regression assumes the restricted form $p_\beta(x)=\sigma(x^\top\beta)$. A true relation $\sigma(\beta_0+\beta_1x+\beta_2x^2)$ cannot in general be represented by a logit linear in raw $x$ alone, though feature engineering to include $x^2$ retains logistic regression's convex coefficient fitting. Correct optimisation cannot repair an omitted nonlinear signal or leakage in the information set.
+
+### 7.10.2 Three objectives: ranking, probability accuracy, decision quality
+
+| Goal | Population question | Corresponding evaluation |
+| --- | --- | --- |
+| Ranking/discrimination | Does $S^+$ exceed $S^-$? | ROC-AUC, rankings |
+| Probability fidelity | Do forecasts correspond to event frequencies? | Brier, log loss, calibration |
+| Decision value | Do actions improve expected utility/profit? | Payoffs, costs, exposure and risk |
+
+Good AUC does not force good calibration; calibrated probabilities do not force useful ranking; and even a good statistical predictor can have no economic edge at available market prices.
+
+### 7.10.3 End-to-end chronological modelling protocol
+
+1.  **Specify the label and time-$t$ information.** Identify the event and what could genuinely have been observed before predicting it.
+
+2.  **Split by valid information chronology.** Keep outcome-maturity boundaries, overlapping event intervals, purging and embargo rules as necessary.
+
+3.  **Fit preprocessing inside training folds only.** Feature transformations, missingness rules and standardisation must not use later observations.
+
+4.  **Fit and select the base logistic model.** Choose feature sets and penalty strength $\lambda$ on proper validation data using the metric relevant to the downstream task.
+
+5.  **Fit calibration separately.** Produce scores from a base fit that has not used the calibration labels; estimate a Platt or isotonic mapping without touching final test outcomes.
+
+6.  **Freeze the pipeline and evaluate on an untouched test period.** Compute ROC-AUC, Brier, log loss and reliability diagnostics together, not just one headline number.
+
+7.  **Translate probabilities into decisions.** Evaluate payoff, transaction/execution costs, uncertainty and risk controls, with action-conditional performance reporting.
+
+Repeatedly tuning after inspecting the final test period implicitly uses that test set for model selection and biases reported performance.
+
+**Model objective and hyperparameter selection.**
+
+With $P_\mathrm{pen}=\operatorname{diag}(0,1,\ldots,1)$, Ridge logistic regression minimises
+
+$$
+\boxed{\hat\beta_\lambda=\arg\min_\beta\left\{\frac1n\sum_{i=1}^n[\log(1+e^{x_i^\top\beta})-y_ix_i^\top\beta]
+ +\frac\lambda2\beta^\top P_\mathrm{pen}\beta\right\}.}
+$$
+
+The gradient/Hessian derived in Section [7.6](#sec-logistic-regularisation) make numerical optimisation tractable, but choosing $\lambda$ is a *validation* problem, not part of convex optimisation. For example, choose $\hat\lambda\in\arg\min_{\lambda\in\Lambda}\widehat{\mathrm{LogLoss}}_{\rm val}(\lambda)$ on out-of-sample validation predictions, or use Brier score when that criterion better fits the forecasting objective. A sufficiently untouched test set is still required.
+
+### 7.10.4 Unified evaluation and a reference Brier baseline
+
+For unseen forecasts $\hat p_1,\ldots,\hat p_m$ and labels $y_1,\ldots,y_m$, report the discrimination $\widehat{\rm AUC}$, the sample Brier score $m^{-1}\sum_i(\hat p_i-y_i)^2$, average log loss $-m^{-1}\sum_i[y_i\log\hat p_i+(1-y_i)\log(1-\hat p_i)]$, and a reliability diagnostic. Put a clear definition of positive class and score direction beside every result.
+
+To derive the constant-forecast baseline $\pi(1-\pi)$, recall the $\pi(1-\pi)$ uncertainty term of the Brier reliability–resolution–uncertainty decomposition in Section [7.8](#sec-logistic-scoring), Equation [(7.20)](#eq-brier-decomp-logistic). Let $Y\sim\mathrm{Bernoulli}(\pi)$, where $\pi=P(Y=1)$ is the *true population prevalence*, and use the constant forecast $p_0=\pi$ on every observation. Direct calculation gives
+
+$$
+\begin{aligned}
+ \mathbb{E}[(p_0-Y)^2]
+ &=\pi(\pi-1)^2+(1-\pi)\pi^2\\
+ &=\pi(1-2\pi+\pi^2)+(1-\pi)\pi^2\\
+ &=\pi-\pi^2=\boxed{\pi(1-\pi)}.
+ \end{aligned}
+$$
+
+Equivalently $\mathbb{E}[(\pi-Y)^2]=\operatorname{Var}(Y)=\pi(1-\pi)$, since $\mathbb{E} Y=\pi$. This is the source of the baseline's *expected* Brier score, not a universal exact empirical identity for an arbitrary finite test dataset.
+
+::: {.semantic-box .qf-definition #stmt-ch7-brier-skill-score}
+
+**Definition 7.10.1 — Brier skill score.**
+
+For any specified baseline and a positive baseline Brier loss, define
+
+$$
+\operatorname{BSS}=1-\frac{\operatorname{BS}_{\rm model}}{\operatorname{BS}_{\rm baseline}}.
+$$
+
+:::
+
+BSS $>0$ means lower Brier score than that baseline; $=0$ means equal; $<0$ means worse. To avoid leakage, estimate the baseline forecast from an appropriate training/reference period, freeze it, and *evaluate its actual Brier score on the same final test observations*. The test prevalence must not be used to select a supposedly prospective baseline. If the chosen baseline Brier score is zero, BSS is undefined.
+
+### 7.10.5 From probabilistic forecasts to expected payoff
+
+::: {.semantic-box .qf-definition #def-ch7-expected-net-payoff}
+
+**Definition 7.10.2 — Expected net payoff.**
+
+For a gross return $O>1$ per unit staked if a binary event occurs (zero if not), net profit is $O-1$ on success and $-1$ otherwise. At true event probability $q$,
+
+$$
+\mathbb{E}[\Pi]=q(O-1)-(1-q)=\boxed{qO-1};\qquad \mathbb{E}[\Pi]>0\ \Longleftrightarrow\ q>1/O.
+$$
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch7-expected-net-payoff-and-break-even-probability}
+
+**Example 7.10.1 — Expected net payoff and break-even probability.**
+
+For $O=4$, break-even probability is $0.25$. A forecast $0.28$ gives estimated expected net profit $0.12$ per unit; forecast $0.23$ gives $-0.08$. This change in decision can occur without much difference in ranking.
+
+:::
+
+Market prices, execution, cost, uncertainty and exposure affect actual action utility; raw AUC alone cannot establish an edge.
+
+### 7.10.6 Dependence and mutually exclusive runner outcomes
+
+Suppose exactly one of $K$ runners wins a race and $Y_i\in\{0,1\}$ indicates runner $i$ winning. Then $\sum_iY_i=1$ and $Y_iY_j=0$ for $i\ne j$. For coherent marginal race-level probabilities $p_i=\mathbb{E}[Y_i]$,
+
+$$
+\boxed{\operatorname{Cov}(Y_i,Y_j)=\mathbb{E}[Y_iY_j]-\mathbb{E}[Y_i]\mathbb{E}[Y_j]=-p_ip_j\qquad(i\ne j).}
+$$
+
+Runner outcomes in the same race are therefore dependent. Treating each row as an independent Bernoulli experiment can invalidate nominal standard errors or naive bootstrap confidence intervals. Entire races can be natural validation/resampling units, with additional adjustments if races are serially dependent. Race-level probabilities must satisfy $\sum_ip_i=1$; independently recalibrating each runner need not preserve that constraint.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis --- From logistic estimation to probabilistic decisions.** Logistic regression is a model for conditional event probabilities, fitted by convex Bernoulli negative log-likelihood. Curvature supports optimisation and (under regularity assumptions) approximate inference; penalties modify estimation and uncertainty. ROC-AUC measures ranking, while strictly proper Brier and log loss measure numerical probability quality. Calibration must be fitted and evaluated out of sample, and economic decisions require payoffs, costs and appropriate risk assumptions. Chapter 8 turns to dimensionality reduction and spectral methods for controlling predictor complexity.
+
+:::

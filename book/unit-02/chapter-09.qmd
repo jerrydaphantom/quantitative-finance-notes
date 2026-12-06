@@ -1,0 +1,3534 @@
+---
+title: "Chapter 9 — Decision Trees, Random Forests and Boosting"
+number-sections: false
+---
+
+<span id="chap-trees"></span>
+
+**Motivation.** Chapters 4–8 developed learning objectives, regularisation, validation, logistic regression and spectral dimension reduction. Linear predictors and principal components impose a particular structure on the fitted function. Decision trees provide an alternative by adapting partitions of predictor space to the data; ensembles combine trees to reduce instability or improve a loss sequentially.
+
+**Scope.** We derive CART split criteria, complexity pruning, bootstrap averaging and random forests, then develop first- and second-order gradient boosting and its principal tree-based implementations. The final sections connect ranking, calibration and feature attribution to the choice of a leakage-aware prediction procedure.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 9.1 | Recursive partitions, terminal leaves and prediction. |
+| 9.2 | Regression CART, optimal leaf means and split search. |
+| 9.3 | Classification CART, impurity and information gain. |
+| 9.4 | Cost-complexity pruning and subtree selection. |
+| 9.5 | Bootstrap sampling, bagging and ensemble variance. |
+| 9.6 | Random forests, out-of-bag evaluation and importance. |
+| 9.7 | Additive boosting and functional gradient descent. |
+| 9.8 | Loss-specific leaf corrections and Newton approximations. |
+| 9.9 | XGBoost, LightGBM and CatBoost. |
+| 9.10 | Discrimination, calibration, attribution and decision utility. |
+| 9.11 | Comparison of function classes and model-selection principles. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Training observations are $(x_i,y_i)_{i=1}^n$ with $x_i\in\mathbb{R}^p$. A tree has leaf regions $R_j$ and predictions $c_j$; $I_j$ denotes the indices routed to a leaf. In the pruning discussion, $T$ denotes a tree and $|T|$ its number of leaves. In ensemble averaging, $B$ is the number of trees; in boosting, $m$ indexes iterations, $F_m$ is an additive score function, and $\eta$ is the learning rate. We use summed losses unless otherwise stated; penalty scaling must match the chosen loss convention. Binary scores are logits when using Bernoulli log loss.
+
+## 9.1 Decision trees and recursive partitioning of feature space {#sec-ch9-intro}
+
+### 9.1.1 Decision trees and prediction objectives
+
+A decision tree divides the predictor space into regions and assigns a prediction to each region. In a *regression tree*, the target $Y$ is numerical (e.g., a return, price or continuous response). In a *classification tree*, the target is a category; for binary classification, $Y\in\{0,1\}$. The same recursive partitioning mechanism can therefore serve two different prediction tasks.
+
+A tree with $M$ terminal leaves represents a partition $R_1,\ldots,R_M$ and a piecewise constant regression function.
+
+::: {.semantic-box .qf-definition #def-ch9-tree-reg}
+
+**Definition 9.1.1 — Regression tree.**
+
+For a partition into disjoint terminal regions $R_m$ with prediction constants $c_m$, the tree predictor is
+
+<span id="eq-ch9-tree-reg"></span>
+
+$$
+\hat f(x)=\sum_{m=1}^M c_m\mathbf 1_{\{x\in R_m\}}.\tag{9.1}
+$$
+
+:::
+
+Because the $R_m$ are disjoint and cover the predictor space, a new point $x$ belongs to one and only one leaf, and receives that leaf's prediction. The *root* contains all training observations; an *internal node* carries a splitting rule; a *branch* corresponds to an answer to that rule; a *terminal leaf* makes the prediction. A tree with one split is a *stump*.
+
+What does it mean for a leaf to *contain* observations? If leaf $m$ corresponds to region $R_m$, define
+
+$$
+I_m=\{i:x_i\in R_m\},\qquad n_m=|I_m|.
+$$
+
+Thus "contains $n_m$ training observations" means precisely that their predictor vectors satisfy the path of splitting rules leading to that leaf. The leaf is a *region*, not a container storing only those particular observed points: future points falling in the same region receive the same prediction.
+
+### 9.1.2 One-dimensional example and tree diagram
+
+::: {.semantic-box .qf-example #ex-ch9-one-dimensional-regression-tree}
+
+**Example 9.1.1 — One-dimensional regression tree.**
+
+For $x_i=i$ and $y=(1,2,2,2,8,9,10,9)$, compute the predictions and training SSE for a split at $x=4.5$.
+
+:::
+
+**Solution.** Split at $x=4.5$. The left leaf contains responses $(1,2,2,2)$ with mean $7/4=1.75$; the right leaf contains $(8,9,10,9)$ with mean $9$. Under squared-error loss the fitted tree is
+
+$$
+\boxed{\hat f(x)=\begin{cases}1.75,&x\le 4.5,\\9,&x>4.5.\end{cases}}
+$$
+
+Figure [9.1](#fig-ch9-1) shows the two leaf predictions.
+
+<span id="fig-ch9-1"></span>
+
+![](figures/figure_9.1_regression_tree_split.png){fig-alt="Figure 9.1 — regression tree split"}
+
+**Figure 9.1.** One root split and two terminal leaves; each leaf predicts its training-response mean.
+
+Before splitting, the root prediction is $\bar y=43/8=5.375$ and its SSE is $107.875$. After splitting, the child SSEs are $0.75$ and $2.00$, for total $2.75$. The improvement is $105.125$. Section [9.2](#sec-ch9-cartreg) derives how the threshold is chosen rather than treating $4.5$ as given.
+
+### 9.1.3 Two predictors and axis-aligned regions
+
+::: {.semantic-box .qf-example #ex-ch9-axis-aligned-partitions}
+
+**Example 9.1.2 — Axis-aligned partitions.**
+
+Construct the three regions produced by successive splits on two predictors.
+
+:::
+
+For $x=(x_1,x_2)\in\mathbb{R}^2$, imagine first splitting at $x_1=5$, then splitting the right child at $x_2=2$. The regions are
+
+$$
+R_1=\{x:x_1\le5\},\quad R_2=\{x:x_1>5,\ x_2\le2\},\quad R_3=\{x:x_1>5,\ x_2>2\}.
+$$
+
+Figure [9.2](#fig-ch9-2) shows the three resulting regions.
+
+<span id="fig-ch9-2"></span>
+
+![](figures/figure_9.2_axis_aligned_partition.png){fig-alt="Figure 9.2 — axis aligned partition"}
+
+**Figure 9.2.** Axis-aligned splits form rectangular regions in the predictor plane.
+
+Each individual split is simple, yet their composition can represent nonlinear effects and interactions. The fitted function is piecewise constant and can jump across region boundaries. A conventional CART split selects *one* predictor and *one* threshold at each node, not all $p$ predictors at once; a different predictor can be chosen at the next node.
+
+### 9.1.4 Classification leaves, singleton leaves and overfitting
+
+A binary classification leaf containing $n_m$ observations and $k_m$ positives reports the empirical positive-class probability
+
+$$
+\boxed{\hat p_m=k_m/n_m.}
+$$
+
+For example, if $15$ of $20$ observations in a leaf have outcome $1$, the leaf reports $\hat p_m=0.75$. If we additionally want a class label and use threshold $0.5$, we label this leaf *positive*, meaning that future observations reaching it are classified as $1$. The leaf itself has no realised outcome.
+
+A *singleton leaf* has $n_m=1$ training observation. In regression, its sample-mean prediction equals that observation's response, yielding zero in-sample squared error if all observations can be separated into singleton leaves. In classification, its empirical probability is either $0$ or $1$, producing a potentially overconfident in-sample fit. Such exact fitting is not possible when identical feature vectors have conflicting outcomes, because deterministic splits cannot separate those observations. Even when it is possible, it frequently overfits noise.
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Leaf membership and prediction targets.** "Regression" in *regression tree* means predicting a numerical response; *classification tree* predicts a categorical response. "Contains one observation" means exactly one training feature vector was routed into that leaf. It does not mean a future point must equal that training feature vector.
+
+:::
+
+## 9.2 CART regression trees: optimising leaf means and splits {#sec-ch9-cartreg}
+
+### 9.2.1 The optimisation problem and the leaf-mean theorem
+
+Given training data $(x_i,y_i)_{i=1}^n$ with $x_i\in\mathbb{R}^p$ and $y_i\in\mathbb{R}$, a tree with leaves $R_1,\ldots,R_M$ and constants $c_1,\ldots,c_M$ is fitted by minimising the following criterion.
+
+::: {.semantic-box .qf-definition #def-ch9-cart-objective}
+
+**Definition 9.2.1 — Regression CART objective.**
+
+For squared-error loss, the training criterion is
+
+<span id="eq-ch9-cart-objective"></span>
+
+$$
+\sum_{m=1}^M\sum_{i:x_i\in R_m}(y_i-c_m)^2.\tag{9.2}
+$$
+
+:::
+
+::: {.semantic-box .qf-result #prop-ch9-leaf-mean}
+
+**Proposition 9.2.2 — Optimal regression leaf mean.**
+
+For a fixed nonempty leaf, its unique squared-error-minimising prediction is the sample mean of the responses routed to it.
+
+:::
+
+**Proof.** For a *fixed nonempty* leaf $I_m$, minimising $L_m(c)=\sum_{i\in I_m}(y_i-c)^2$ is an intercept-only least-squares problem. Expanding,
+
+$$
+L_m(c)=\sum_{i\in I_m}y_i^2-2c\sum_{i\in I_m}y_i+n_mc^2.
+$$
+
+Thus $L_m'(c)=-2\sum_{i\in I_m}y_i+2n_mc$. Setting this to zero gives
+
+<span id="eq-ch9-leaf-mean"></span>
+
+$$
+\boxed{\hat c_m=\bar y_m=\frac{1}{n_m}\sum_{i\in I_m}y_i.}\tag{9.3}
+$$
+
+Because $L_m''(c)=2n_m>0$, this is the unique minimiser. ∎
+
+Under absolute-error loss, in contrast, a median is optimal.
+
+### 9.2.2 Within-node SSE and a fast algebraic identity
+
+::: {.semantic-box .qf-result #prop-ch9-within-node-squared-error-identity}
+
+**Proposition 9.2.3 — Within-node squared-error identity.**
+
+For any nonempty node $I$, the optimised SSE is the sum of squared responses minus the squared response sum divided by the node size.
+
+:::
+
+**Proof.** For any nonempty node index set $I$, define its optimised within-node squared error as
+
+$$
+\operatorname{SSE}(I)=\sum_{i\in I}(y_i-\bar y_I)^2.
+$$
+
+Expanding and using $\sum_{i\in I}y_i=|I|\bar y_I$ gives
+
+<span id="eq-ch9-sse-fast"></span>
+
+$$
+\boxed{\operatorname{SSE}(I)=\sum_{i\in I}y_i^2-\frac{(\sum_{i\in I}y_i)^2}{|I|}.}\tag{9.4}
+$$
+
+∎
+
+The required sufficient summaries are the node size $|I|$, the sum of responses and their sum of squares. We will use these to scan candidate thresholds efficiently.
+
+### 9.2.3 One predictor and one threshold at each node
+
+Suppose a current node contains index set $I$ with $m=|I|$ training observations. For predictor $j\in\{1,\ldots,p\}$ and threshold $t$, define
+
+$$
+I_L(j,t)=\{i\in I:x_{ij}\le t\},\qquad I_R(j,t)=\{i\in I:x_{ij}>t\}.
+$$
+
+Require both children to be nonempty. CART compares their combined fitted loss.
+
+::: {.semantic-box .qf-definition #def-ch9-split-sse}
+
+**Definition 9.2.4 — Regression split criterion.**
+
+Among admissible nonempty child splits, define
+
+<span id="eq-ch9-split-sse"></span>
+
+$$
+C(j,t)=\operatorname{SSE}(I_L(j,t))+\operatorname{SSE}(I_R(j,t)),\quad
+ (j^\star,t^\star)\in\arg\min_{j,t}C(j,t).\tag{9.5}
+$$
+
+:::
+
+The algorithm searches *across all eligible predictors*, and across thresholds for each predictor, but chooses only the best *single* pair $(j^\star,t^\star)$ for this node. It then independently repeats the search inside the resulting left and right children.
+
+Figure [9.3](#fig-ch9-3) illustrates the repeated candidate search.
+
+<span id="fig-ch9-3"></span>
+
+![](figures/figure_9.3_cart_recursive_split_search.png){fig-alt="Figure 9.3 — cart recursive split search"}
+
+**Figure 9.3.** CART selects one axis-aligned split per node, then starts a fresh predictor search in each child.
+
+Define the node improvement $\Delta(j,t)=\operatorname{SSE}(I)-C(j,t)$. The parent SSE is fixed, so minimising $C$ and maximising $\Delta$ are equivalent.
+
+### 9.2.4 Complete eight-observation split search
+
+::: {.semantic-box .qf-example #ex-ch9-exhaustive-regression-split-search}
+
+**Example 9.2.1 — Exhaustive regression split search.**
+
+For the earlier eight-observation sample, compare every admissible cut and select the one with minimum child SSE.
+
+:::
+
+Return to the responses $y=(1,2,2,2,8,9,10,9)$ at predictor values $x=1,\ldots,8$. The root mean is $43/8=5.375$, with $\operatorname{SSE}(I)=107.875$. Candidate nontrivial partitions are represented by thresholds $1.5,2.5,\ldots,7.5$ (any threshold between two adjacent distinct values induces the same partition).
+
+For example, at $t=3.5$ the left responses are $(1,2,2)$ with mean $5/3$ and SSE $2/3$; the right responses are $(2,8,9,10,9)$ with mean $38/5$ and SSE $41.2$. Thus $C(3.5)=41.8667$ and $\Delta(3.5)=66.0083$.
+
+Table [9.1](#tab-ch9-1) compares all admissible regression cuts.
+
+<span id="tab-ch9-1"></span>
+
+**Table 9.1.** Exhaustive threshold scan. Values rounded to three decimals.
+
+| Threshold $t$ | Left SSE | Right SSE | Total SSE | Improvement |
+| --- | --- | --- | --- | --- |
+| $1.5$ | $0$ | $86$ | $86$ | $21.875$ |
+| $2.5$ | $0.500$ | $67.333$ | $67.833$ | $40.042$ |
+| $3.5$ | $0.667$ | $41.200$ | $41.867$ | $66.008$ |
+| $\mathbf{4.5}$ | $\mathbf{0.750}$ | $\mathbf{2.000}$ | $\mathbf{2.750}$ | $\mathbf{105.125}$ |
+| $5.5$ | $32.000$ | $0.667$ | $32.667$ | $75.208$ |
+| $6.5$ | $62.000$ | $0.500$ | $62.500$ | $45.375$ |
+| $7.5$ | $92.857$ | $0$ | $92.857$ | $15.018$ |
+
+The best split is $\boxed{t^\star=4.5}$, yielding child means $1.75$ and $9$, combined SSE $2.75$, and improvement $105.125$. A large reduction in *training* SSE is not by itself evidence of out-of-sample accuracy.
+
+### 9.2.5 Between-child sum of squares: an ANOVA identity
+
+::: {.semantic-box .qf-result #prop-ch9-between-child-sum-of-squares}
+
+**Proposition 9.2.5 — Between-child sum of squares.**
+
+For two nonempty children, the reduction in optimised training SSE equals $m_Lm_R(\bar y_L-\bar y_R)^2/m$.
+
+:::
+
+**Proof.** For a parent of $m=m_L+m_R$ observations, denote parent mean $\bar y$ and child means $\bar y_L,\bar y_R$. For every $i$ in the left child,
+
+$$
+y_i-\bar y=(y_i-\bar y_L)+(\bar y_L-\bar y).
+$$
+
+Squaring and summing, the cross term vanishes because $\sum_{i\in I_L}(y_i-\bar y_L)=0$; hence
+
+$$
+\sum_{i\in I_L}(y_i-\bar y)^2=\operatorname{SSE}_L+m_L(\bar y_L-\bar y)^2.
+$$
+
+The analogous right-child identity yields
+
+$$
+\Delta=m_L(\bar y_L-\bar y)^2+m_R(\bar y_R-\bar y)^2.
+$$
+
+Since $\bar y=(m_L\bar y_L+m_R\bar y_R)/m$, algebra gives
+
+$$
+\bar y_L-\bar y=\frac{m_R}{m}(\bar y_L-\bar y_R),\qquad
+ \bar y_R-\bar y=-\frac{m_L}{m}(\bar y_L-\bar y_R).
+$$
+
+Substitution and $m_L+m_R=m$ give
+
+<span id="eq-ch9-anova-gain"></span>
+
+$$
+\boxed{\Delta=\frac{m_Lm_R}{m}(\bar y_L-\bar y_R)^2.}\tag{9.6}
+$$
+
+∎
+
+For the $4.5$ split, $m_L=m_R=4$ and $\bar y_L-\bar y_R=-7.25$; thus $\Delta=(16/8)(7.25)^2=105.125$. The criterion rewards both separation of the means and sufficiently substantial groups, not just a large mean difference alone.
+
+### 9.2.6 Monotonicity of training SSE under splitting
+
+::: {.semantic-box .qf-result #prop-ch9-monotonicity-of-training-fit-under-splitting}
+
+**Proposition 9.2.6 — Monotonicity of training fit under splitting.**
+
+Optimising the two nonempty child means cannot increase training SSE. Equality holds exactly when the child means agree.
+
+:::
+
+**Proof.** This is a *feasibility argument*, independent of the preceding identity. Before splitting, the parent predicts $\bar y$ everywhere. After splitting, the child prediction constants $c_L$ and $c_R$ are freely chosen. We *could* assign both children the old parent mean: $c_L=c_R=\bar y$. That choice is *feasible*, even though it is not usually optimal.
+
+Writing $F(c_L,c_R)=\sum_{i\in I_L}(y_i-c_L)^2+\sum_{i\in I_R}(y_i-c_R)^2$, we have
+
+$$
+\begin{aligned}
+ \operatorname{SSE}_L+\operatorname{SSE}_R&=\min_{c_L,c_R}F(c_L,c_R)\\
+ &\le F(\bar y,\bar y)=\operatorname{SSE}_{\rm parent}.
+ \end{aligned}
+$$
+
+Therefore $\boxed{\Delta\ge0}$. Equality holds for nonempty children exactly when $\bar y_L=\bar y_R$. ∎
+
+::: {.semantic-box .qf-example}
+
+**Example 9.2.2 — A feasible split without improvement.**
+
+Parent responses $(1,2,8,9)$ have mean $5$ and SSE $50$. Splitting into $(1,2)$ and $(8,9)$ but continuing to predict $5$ for *both* children still gives SSE $50$. Optimizing the child means to $1.5$ and $8.5$ reduces SSE to $0.5+0.5=1$. The optimised split can be no worse than a feasible no-improvement choice.
+
+:::
+
+### 9.2.7 Efficient cumulative-sum scan and complexity
+
+For one predictor, sort the $m$ observations by its value. For candidate cut after the $k$th sorted observation, define
+
+$$
+S_k=\sum_{i=1}^k y_{(i)},\quad Q_k=\sum_{i=1}^k y_{(i)}^2,
+ \qquad S_m=\sum_{i=1}^m y_{(i)},\quad Q_m=\sum_{i=1}^m y_{(i)}^2.
+$$
+
+Equation [(9.4)](#eq-ch9-sse-fast) gives the combined post-split SSE:
+
+<span id="eq-ch9-cumulative-sse"></span>
+
+$$
+\boxed{C(k)=Q_k-\frac{S_k^2}{k}+(Q_m-Q_k)-\frac{(S_m-S_k)^2}{m-k}.}\tag{9.7}
+$$
+
+Each cumulative sum updates in constant time as $k$ increases. An ordinary implementation sorts the $m$ observations in $O(m\log m)$ and scans valid thresholds in $O(m)$, per predictor. Searching *across all* $p$ predictors for *one split at one node* therefore costs $O(pm\log m)$ with this method. Maintaining sorted orders across descendants can improve practical efficiency. Thresholds are only eligible between distinct predictor values.
+
+### 9.2.8 Recursive growth, greedy selection and stopping
+
+After choosing the root split, CART repeats the same search separately within the children; candidate predictor/threshold pairs are reconsidered at each node. This is *recursive partitioning*. It is *greedy*: the current split minimises immediate child SSE, not necessarily the SSE of the globally best full tree under a leaf or depth constraint. A weaker-looking root split can enable stronger later splits, which the greedy algorithm does not foresee.
+
+Unrestricted growth can create leaves with one training observation and zero training SSE where the features permit it. This need not generalise. Complexity controls include maximum depth, minimum samples per leaf/split, minimum impurity decrease, a maximum number of leaves, and post-pruning; the last is derived in Section [9.4](#sec-ch9-pruning). A conventional regression tree cannot naturally extrapolate a linear trend: outside the observed range, its predictions remain constant within terminal regions.
+
+## 9.3 CART classification trees: Gini, entropy and information gain {#sec-ch9-cartclass}
+
+### 9.3.1 Class probabilities, leaf labels and impurity
+
+For binary class labels $Y_i\in\{0,1\}$, a leaf containing $m$ observations, $k$ of them positive, reports $\hat p=k/m$. To produce a class label under equal misclassification costs, classify new observations reaching that leaf as class $1$ when $\hat p\ge1/2$. The leaf itself does not *have* an actual outcome: its label is the prediction given to future observations routed there.
+
+A *pure* node has $\hat p=0$ or $\hat p=1$; a node split evenly between the two classes has $\hat p=1/2$ and greatest binary class uncertainty. A good impurity criterion equals zero at pure nodes, is symmetric under class relabelling, and is largest at $1/2$.
+
+### 9.3.2 Misclassification impurity
+
+If we predict class $1$ throughout a node with positive fraction $p$, the fraction of errors is $1-p$; if we predict class $0$, it is $p$. Choosing the better of these two actions determines the impurity.
+
+::: {.semantic-box .qf-definition #def-ch9-error-impurity}
+
+**Definition 9.3.1 — Misclassification impurity.**
+
+For a node with positive-class fraction $p$, define
+
+<span id="eq-ch9-error-impurity"></span>
+
+$$
+I_{\rm error}(p)=\min\{p,1-p\}=1-\max\{p,1-p\}.\tag{9.8}
+$$
+
+:::
+
+This measures the error rate of the optimal *constant majority-class prediction* in the node, not probability-prediction accuracy.
+
+### 9.3.3 Gini impurity: derivation and Bernoulli variance
+
+::: {.semantic-box .qf-definition #def-ch9-gini}
+
+**Definition 9.3.2 — Binary Gini impurity.**
+
+For $p\in[0,1]$, define
+
+<span id="eq-ch9-gini"></span>
+
+$$
+G(p)=1-p^2-(1-p)^2=2p(1-p).\tag{9.9}
+$$
+
+:::
+
+If $Y_1,Y_2$ are *independent* draws from the node's empirical class distribution, then
+
+$$
+P(Y_1\ne Y_2)=p(1-p)+(1-p)p=2p(1-p)=G(p).
+$$
+
+Thus it equals the chance that two independent sampled labels differ. Also, since a random variable $Y\sim\operatorname{Bern}(p)$ has $\operatorname{Var}(Y)=p(1-p)$, Gini is twice the Bernoulli variance. The derivatives $G'(p)=2-4p$ and $G''(p)=-4$ prove strict concavity and a unique maximum $G(1/2)=1/2$, with $G(0)=G(1)=0$.
+
+### 9.3.4 Entropy: derivative, concavity and units
+
+::: {.semantic-box .qf-definition #def-ch9-entropy}
+
+**Definition 9.3.3 — Binary entropy impurity.**
+
+Using base-2 logarithms (so the unit is bits), define
+
+<span id="eq-ch9-entropy"></span>
+
+$$
+H_2(p)=-p\log_2p-(1-p)\log_2(1-p),\tag{9.10}
+$$
+
+:::
+
+with $0\log_20=0$ understood by continuity. Using $\log_2u=\ln u/\ln2$,
+
+$$
+H_2'(p)=\log_2\frac{1-p}{p},\qquad
+ H_2''(p)=-\frac1{p(1-p)\ln2}<0\quad(0<p<1).
+$$
+
+Hence entropy is strictly concave and maximized at $p=1/2$, where $H_2(1/2)=1$ bit. It is zero at both pure endpoints. In Chapter 7, natural logarithms measured entropy and KL divergence in *nats*; a change of logarithm base multiplies entropy/information gain by a fixed positive factor and does not affect the best split.
+
+### 9.3.5 Three impurity functions: shape and sensitivity
+
+Figure [9.4](#fig-ch9-4) compares the three impurity curves.
+
+<span id="fig-ch9-4"></span>
+
+![](figures/figure_9.4_classification_impurities.png){fig-alt="Figure 9.4 — classification impurities"}
+
+**Figure 9.4.** Binary entropy, Gini and misclassification impurity all vanish at pure nodes and peak at a balanced mixture; they have different scales and sensitivities.
+
+Gini and entropy are smooth and respond to small changes in class proportions, whereas misclassification error is piecewise linear and can be insensitive to split improvements that do not alter the majority labels.
+
+### 9.3.6 Weighted child impurity and the split search
+
+For a parent node with $m$ observations, a candidate split on predictor $j$ at threshold $t$ creates children of sizes $m_L,m_R$ and positive-class proportions $p_L,p_R$. Let $w_L=m_L/m$, $w_R=m_R/m$. For a chosen impurity function $I$, CART minimises weighted child impurity.
+
+::: {.semantic-box .qf-definition #def-ch9-class-criterion}
+
+**Definition 9.3.4 — Weighted child impurity.**
+
+For a candidate split with nonempty children, define the criterion
+
+<span id="eq-ch9-class-criterion"></span>
+
+$$
+C_I(j,t)=w_LI(p_L)+w_RI(p_R).\tag{9.11}
+$$
+
+:::
+
+The weights are necessary: a child with 90 observations should contribute more than one with 10. Writing the parent positive rate $p=w_Lp_L+w_Rp_R$, the impurity reduction or *gain* is $\Delta_I=I(p)-C_I$. Maximizing gain is equivalent to minimising the weighted child impurity because $I(p)$ is fixed for that node.
+
+### 9.3.7 A complete ten-observation classification example
+
+::: {.semantic-box .qf-example #ex-ch9-classification-split-search}
+
+**Example 9.3.1 — Classification split search.**
+
+Compute weighted impurity for the candidate cuts in the ten-observation binary sample.
+
+:::
+
+Consider ten ordered predictor values $x=1,\ldots,10$ with class labels
+
+$$
+(y_1,\ldots,y_{10})=(0,0,0,1,0,1,1,0,1,1).
+$$
+
+The parent has five positives and five negatives; $p=1/2$, $G(p)=1/2$, and $H_2(p)=1$ bit. Candidate thresholds are $1.5,2.5,\ldots,9.5$. At $t=3.5$, the left child is $(0,0,0)$ with $p_L=0$ and $m_L=3$; the right child has five positives and two negatives, giving $p_R=5/7$ and $m_R=7$.
+
+The post-split Gini is
+
+$$
+C_G(3.5)=\frac3{10}G(0)+\frac7{10}G(5/7)
+ =\frac7{10}\cdot\frac{20}{49}=\boxed{\frac27\approx0.2857},
+$$
+
+so $\Delta_G=1/2-2/7=3/14\approx0.2143$. The right entropy is
+
+$$
+H_2(5/7)=-\frac57\log_2\frac57-\frac27\log_2\frac27\approx0.8631,
+$$
+
+so $C_H(3.5)=(7/10)(0.8631)\approx0.6042$ and $\Delta_H\approx0.3958$ bits.
+
+Table [9.2](#tab-ch9-2) compares the classification cuts.
+
+<span id="tab-ch9-2"></span>
+
+**Table 9.2.** All possible nonempty threshold splits for the classification example; rounded results.
+
+| Threshold | $p_L$ | $p_R$ | Weighted Gini | Weighted entropy |
+| --- | --- | --- | --- | --- |
+| $1.5$ | $0$ | $0.556$ | $0.4444$ | $0.8920$ |
+| $2.5$ | $0$ | $0.625$ | $0.3750$ | $0.7635$ |
+| $\mathbf{3.5}$ | $\mathbf{0}$ | $\mathbf{0.714}$ | $\mathbf{0.2857}$ | $\mathbf{0.6042}$ |
+| $4.5$ | $0.250$ | $0.667$ | $0.4167$ | $0.8755$ |
+| $5.5$ | $0.200$ | $0.800$ | $0.3200$ | $0.7219$ |
+| $6.5$ | $0.333$ | $0.750$ | $0.4167$ | $0.8755$ |
+| $7.5$ | $0.429$ | $0.667$ | $0.4762$ | $0.9651$ |
+| $8.5$ | $0.375$ | $1.000$ | $0.3750$ | $0.7635$ |
+| $9.5$ | $0.444$ | $1.000$ | $0.4444$ | $0.8920$ |
+
+Both criteria choose $t=3.5$, producing this root split: Figure [9.5](#fig-ch9-5) shows the fitted classification tree.
+
+<span id="fig-ch9-5"></span>
+
+![](figures/figure_9.5_classification_tree.png){fig-alt="Figure 9.5 — classification tree"}
+
+**Figure 9.5.** Classification tree after one Gini/entropy-optimal root split; predictions are empirical probabilities.
+
+Under the $1/2$ classification threshold, both $t=3.5$ and $t=5.5$ make two training classification errors, although their Gini values are $0.2857$ and $0.32$, respectively. Their entropy values differ too. This explains why Gini and entropy are often more informative than majority-class misclassification error *during split growth*.
+
+### 9.3.8 Deriving the binary Gini gain identity
+
+::: {.semantic-box .qf-result #prop-ch9-binary-gini-gain}
+
+**Proposition 9.3.5 — Binary Gini gain.**
+
+For two nonempty children with weights $w_L,w_R$ and positive-class fractions $p_L,p_R$, the impurity reduction is $2w_Lw_R(p_L-p_R)^2\ge0$.
+
+:::
+
+**Proof.** With $p=w_Lp_L+w_Rp_R$ and $w_L+w_R=1$,
+
+$$
+\begin{aligned}
+ \Delta_G&=2p(1-p)-2w_Lp_L(1-p_L)-2w_Rp_R(1-p_R)\\
+ &=2\left(w_Lp_L^2+w_Rp_R^2-p^2\right).
+ \end{aligned}
+$$
+
+Expand $p^2=(w_Lp_L+w_Rp_R)^2$ and regroup. Using $1-w_L=w_R$ and $1-w_R=w_L$ yields
+
+<span id="eq-ch9-gini-gain"></span>
+
+$$
+\boxed{\Delta_G=2w_Lw_R(p_L-p_R)^2
+ =2\frac{m_Lm_R}{m^2}(p_L-p_R)^2\ge0.}\tag{9.12}
+$$
+
+Equality for nonempty children holds iff $p_L=p_R$. ∎
+
+For the worked split at $t=3.5$,
+
+$$
+2\left(\frac3{10}\right)\left(\frac7{10}\right)\left(\frac57\right)^2=\frac3{14}.
+$$
+
+### 9.3.9 Connections to Brier score and Bernoulli log loss
+
+If every observation in a node receives a constant probability forecast $q$, its empirical average Brier loss is $m^{-1}\sum_i(y_i-q)^2$. The minimising value is $q=\hat p$, and at the optimum its value is
+
+$$
+B(\hat p)=\hat p(1-\hat p)=G(\hat p)/2.
+$$
+
+Thus *binary Gini impurity is twice the optimised within-node Brier score*. Moreover, for binary outcomes the optimal squared-error regression-tree split, when fitting a constant to each child, is the same as the optimal Gini split, up to a positive multiplicative factor.
+
+Analogously, the average node Bernoulli log loss is
+
+$$
+L(q)=-\hat p\ln q-(1-\hat p)\ln(1-q).
+$$
+
+Its optimum is $q=\hat p$ (including boundary cases by limits), and the minimum equals the natural-log Bernoulli entropy
+
+$$
+-\hat p\ln\hat p-(1-\hat p)\ln(1-\hat p).
+$$
+
+Dividing by $\ln2$ gives the bit-valued entropy $H_2(\hat p)$. Thus Gini, entropy and misclassification loss correspond to optimising three different constant-prediction losses within each node.
+
+### 9.3.10 Information gain as weighted Bernoulli KL divergence
+
+::: {.semantic-box .qf-definition}
+
+**Notation --- Bernoulli divergence and logarithm base.** $\operatorname{Bern}(q)$ denotes the *Bernoulli distribution* assigning probabilities $q$ and $1-q$ to classes $1$ and $0$. It is not a random variable by itself; $Y\sim\operatorname{Bern}(q)$ says that $Y$ follows this distribution. In Section [7.8](chapter-07.qmd#sec-logistic-scoring) we used
+
+$$
+D_{\rm KL}(q\|p)=q\ln\frac qp+(1-q)\ln\frac{1-q}{1-p}.
+$$
+
+The symbol $D_{{\rm KL},2}(q\|p)$ is the *same Bernoulli divergence*, but with base-2 logarithms, hence in bits:
+
+$$
+D_{{\rm KL},2}(q\|p)=q\log_2\frac qp+(1-q)\log_2\frac{1-q}{1-p}=
+ \frac{D_{\rm KL}(q\|p)}{\ln2}.
+$$
+
+Equivalently, $D_{{\rm KL},2}(\operatorname{Bern}(q)\|\operatorname{Bern}(p))$ writes the two distributions explicitly. The double bar separates distributions; it is not a norm.
+
+:::
+
+::: {.semantic-box .qf-result #prop-ch9-entropy-gain-and-bernoulli-divergence}
+
+**Proposition 9.3.6 — Entropy gain and Bernoulli divergence.**
+
+For two nonempty children, the reduction in binary entropy (bits) is the weighted sum of the child-to-parent Bernoulli KL divergences. It is nonnegative. At pure nodes the equality is understood using the usual boundary conventions.
+
+:::
+
+**Proof.** The entropy gain of a split is $\Delta_H=H_2(p)-w_LH_2(p_L)-w_RH_2(p_R)$. Expanding the two divergences,
+
+$$
+\begin{aligned}
+ &w_LD_{{\rm KL},2}(p_L\|p)+w_RD_{{\rm KL},2}(p_R\|p)\\
+ &=-w_LH_2(p_L)-w_RH_2(p_R)\\
+ &\quad -(w_Lp_L+w_Rp_R)\log_2p\\
+ &\quad -[w_L(1-p_L)+w_R(1-p_R)]\log_2(1-p).
+ \end{aligned}
+$$
+
+Use $w_Lp_L+w_Rp_R=p$ and $w_L(1-p_L)+w_R(1-p_R)=1-p$ to recover $H_2(p)$ in the final two terms. Therefore
+
+<span id="eq-ch9-entropy-KL"></span>
+
+$$
+\boxed{\Delta_H=w_LD_{{\rm KL},2}(p_L\|p)+w_RD_{{\rm KL},2}(p_R\|p).}\tag{9.13}
+$$
+
+By Gibbs' inequality (Section [7.8](chapter-07.qmd#sec-logistic-scoring)), each KL divergence is nonnegative. Hence $\Delta_H\ge0$. ∎
+
+The split reveals how much the child class distributions differ from their parent distribution. This is also the *empirical mutual information* between the proposed binary child indicator and the class label, conditional on reaching the node.
+
+### 9.3.11 Multiclass impurity and practical caveats
+
+For $K\ge2$ classes with leaf class proportions $p_1,\ldots,p_K$ summing to one,
+
+$$
+\boxed{I_{\rm error}=1-\max_kp_k,\qquad G=1-\sum_{k=1}^Kp_k^2,\qquad H_2=-\sum_{k=1}^Kp_k\log_2p_k.}
+$$
+
+For three equally likely classes, $G=2/3$ and $H_2=\log_23$ bits. Class imbalance, small leaves and dependence between observations complicate interpretation of leaf frequencies. A leaf with one positive observation has empirical probability one but does not establish that its out-of-sample success probability equals one. Min-leaf-size constraints, smoothing, ensembles, and validation-based calibration remain relevant.
+
+## 9.4 Tree complexity, cost-complexity pruning and validation {#sec-ch9-pruning}
+
+### 9.4.1 Why unlimited tree growth overfits
+
+For a regression tree, admissible splits cannot increase optimised *training* SSE, as shown in Section [9.2](#sec-ch9-cartreg). But our goal is to predict a new response, not to memorize the sample. To see the source of instability, suppose the true mean $f^\star(x)$ is approximately constant at $\mu$ in a fixed region, and training outcomes are $Y_i=\mu+\varepsilon_i$, with independent zero-mean noise of variance $\sigma^2$. A leaf containing $m$ such observations predicts $\hat c=m^{-1}\sum_iY_i$, giving
+
+$$
+\mathbb{E}[\hat c]=\mu,\qquad\boxed{\operatorname{Var}(\hat c)=\sigma^2/m.}
+$$
+
+For $\sigma^2=16$, sample sizes $m=1,4,16,64$ give variances $16,4,1,0.25$. Actual CART regions are data-adaptive and this toy calculation is not an exact variance formula for the fitted tree; it illustrates how small leaves can be noisy. Deep trees reduce approximation bias but may increase variance.
+
+### 9.4.2 Pre-pruning and post-pruning
+
+*Pre-pruning* prevents excessive growth using maximum depth, minimum samples per split/leaf, minimum impurity improvement, or a maximum number of leaves. However, a locally weak split might enable useful later splits, so rejecting it early can be shortsighted. *Post-pruning* instead grows a relatively large tree and subsequently removes branches, explicitly balancing training error and complexity.
+
+### 9.4.3 Cost-complexity objective and penalty scaling
+
+Write $T$ for a tree and $|T|$ for its number of terminal leaves. For a regression tree, let
+
+$$
+R(T)=\sum_{\ell\in\operatorname{Leaves}(T)}\sum_{i:x_i\in R_\ell}(y_i-\bar y_\ell)^2.
+$$
+
+::: {.semantic-box .qf-definition #def-ch9-ccp}
+
+**Definition 9.4.1 — Cost-complexity criterion.**
+
+For a subtree $T$ with training loss $R(T)$ and penalty $\alpha\ge0$, define
+
+<span id="eq-ch9-ccp"></span>
+
+$$
+R_\alpha(T)=R(T)+\alpha|T|,\qquad\alpha\ge0.\tag{9.14}
+$$
+
+:::
+
+The first term measures fit, the second penalises complexity, analogous to regularised regression but over discrete tree structures. If a software implementation uses $R(T)/n$ instead of total SSE, its numerical $\alpha$ must be rescaled appropriately to describe the same trade-off.
+
+For example, trees with $(R,|T|)=(40,3)$ and $(20,8)$ have penalised costs $40+3\alpha$ and $20+8\alpha$, crossing at $\alpha=4$. The larger tree wins for $\alpha<4$; the smaller wins for $\alpha>4$.
+
+### 9.4.4 Derivation of the weakest-link value
+
+Grow a large tree $T_0$. Let $t$ be an internal node and $T_t$ the subtree rooted there. Write $R(T_t)$ for the sum of optimised SSE across its terminal leaves, $|T_t|=k\ge2$ for its number of leaves, and $R(t)$ for the SSE incurred if all descendants were removed and node $t$ became one leaf.
+
+::: {.semantic-box .qf-result #prop-ch9-weakest-link-pruning-threshold}
+
+**Proposition 9.4.2 — Weakest-link pruning threshold.**
+
+For a subtree with $|T_t|\ge2$ terminal leaves, the threshold at which collapsing the subtree to its root ties the cost of keeping it is $g(t)=[R(t)-R(T_t)]/(|T_t|-1)$.
+
+:::
+
+**Proof.** Keeping the subtree costs $R(T_t)+\alpha k$; replacing it by a single leaf costs $R(t)+\alpha$. At equality,
+
+$$
+R(T_t)+\alpha k=R(t)+\alpha
+\quad\Longleftrightarrow\quad
+ \alpha=\frac{R(t)-R(T_t)}{k-1}.
+$$
+
+Define the effective complexity parameter
+
+<span id="eq-ch9-weakestlink"></span>
+
+$$
+\boxed{g(t)=\frac{R(t)-R(T_t)}{|T_t|-1}.}\tag{9.15}
+$$
+
+∎
+
+Its numerator is the training-error increase on collapsing the subtree; its denominator is the number of leaves removed. Thus it measures training fit sacrificed per removed leaf. Holding the rest of the current tree fixed, pruning $T_t$ improves the cost when $\alpha>g(t)$, ties at equality, and is worse when $\alpha<g(t)$.
+
+### 9.4.5 Worked four-leaf pruning tree and diagram
+
+::: {.semantic-box .qf-example #ex-ch9-weakest-link-pruning}
+
+**Example 9.4.1 — Weakest-link pruning.**
+
+Construct the pruning path of the four-leaf tree below, recomputing weakest-link values after each removal.
+
+:::
+
+Consider the following illustrative tree. The SSE shown inside each internal node is the SSE obtained if that node were *collapsed* into a leaf; bottom labels show the SSE of the existing terminal leaves. Figure [9.6](#fig-ch9-6) shows the four-leaf starting tree.
+
+<span id="fig-ch9-6"></span>
+
+![](figures/figure_9.6_weakest_link_pruning.png){fig-alt="Figure 9.6 — weakest link pruning"}
+
+**Figure 9.6.** Four-leaf tree for deriving weakest-link pruning.
+
+The left subtree has leaf SSE $2+1=3$, so
+
+$$
+g(t_L)=\frac{14-3}{2-1}=\boxed{11}.
+$$
+
+The right subtree has leaf SSE $2+3=5$, so
+
+$$
+g(t_R)=\frac{11-5}{2-1}=\boxed{6}.
+$$
+
+The entire tree has four leaves and terminal SSE $2+1+2+3=8$:
+
+$$
+g(t_{\rm root})=\frac{42-8}{4-1}=\boxed{34/3\approx11.33}.
+$$
+
+The first weakest link is the *right* subtree, with $g=6$. Removing its two children changes the tree to three leaves with $R=3+11=14$. Recompute the root value:
+
+$$
+g_{\rm new}(t_{\rm root})=\frac{42-14}{3-1}=14,
+$$
+
+while $g(t_L)=11$ is unchanged. Next prune the left subtree at $\alpha=11$; the remaining two-leaf tree has SSE $14+11=25$. Its root value is
+
+$$
+g_{\rm new}(t_{\rm root})=\frac{42-25}{2-1}=17.
+$$
+
+Finally prune the root at $\alpha=17$ to reach the one-leaf tree of SSE $42$.
+
+Table [9.3](#tab-ch9-3) records the nested pruning candidates.
+
+<span id="tab-ch9-3"></span>
+
+**Table 9.3.** Nested candidate trees generated by weakest-link pruning.
+
+| Candidate | Leaves | Training SSE | Cost-complexity objective |
+| --- | --- | --- | --- |
+| $T_0$ (fully grown) | $4$ | $8$ | $8+4\alpha$ |
+| $T_1$ (right pruned) | $3$ | $14$ | $14+3\alpha$ |
+| $T_2$ (both pruned) | $2$ | $25$ | $25+2\alpha$ |
+| $T_3$ (root only) | $1$ | $42$ | $42+\alpha$ |
+
+Thus the preferred candidate changes at $\alpha=6,11,17$: $T_0$ for $0\le\alpha<6$, $T_1$ for $6<\alpha<11$, $T_2$ for $11<\alpha<17$, and $T_3$ for $\alpha>17$, with adjacent ties at breakpoints.
+
+### 9.4.6 Full pruning path and selection at a fixed penalty
+
+::: {.semantic-box .qf-warning}
+
+**Two different stopping rules.** To *generate the full pruning path*, continue the weakest-link procedure until only the root remains. To *select a tree at fixed $\alpha$*, prune in increasing weakest-link order, recomputing $g(t)$ after each removal, and stop when the smallest remaining $g(t)$ exceeds $\alpha$ (if ties are resolved in favour of the smaller tree). It is *not* correct to prune arbitrary nodes merely because their current $g(t)<\alpha$; and nodes with $g(t)>\alpha$ should not be pruned at that stage.
+
+:::
+
+The order matters when subtrees overlap (one node is an ancestor of another). For example, at $\alpha=12$ in our four-leaf example, the original root value $34/3\approx11.33$ is below 12. Pruning the root *immediately* produces a one-leaf tree of penalised cost $42+12=54$. Correct weakest-link pruning instead removes the right branch at $6$, then the left at $11$, recomputes the root value to $17>12$, and stops at the two-leaf tree of penalised cost $25+2(12)=49$. Pruning the root too early gives the worse tree.
+
+For disjoint, non-ancestral subtrees, pruning one does not change the other subtree's own node/leaf SSE or effective pruning value, so performing both of those *disjoint operations* commutes. Ancestor-descendant operations do not generally commute. The weakest-link path and its tie convention avoid arbitrary choices and deliver a nested cost-complexity-optimal subtree sequence among prunings of $T_0$.
+
+### 9.4.7 A diagram of the pruning path and candidate alphas
+
+Figure [9.7](#fig-ch9-7) illustrates the critical penalty values.
+
+<span id="fig-ch9-7"></span>
+
+![](figures/figure_9.7_cost_complexity_path.png){fig-alt="Figure 9.7 — cost complexity path"}
+
+**Figure 9.7.** Different intervals of $\alpha$ select different nested subtrees; at exact breakpoints adjacent trees tie.
+
+Write $\mathcal A=\{\alpha_1,\ldots,\alpha_K\}$ for *$K$ candidate penalty values*; the capital $K$ is simply the number of candidates, and $k=1,\ldots,K$ is an index, not a new parameter. In this example one could evaluate $\alpha\in\{0,8,12,18\}$, which represent four distinct candidate complexities. There is no need to test an enormous arbitrary grid if the pruning path already supplies its breakpoints.
+
+### 9.4.8 Workflow: training, pruning, validation and final testing
+
+The data roles are distinct:
+
+1.  **Training:** grow a large initial tree $T_0$ using training observations only. Its split thresholds and all node SSE values are fitted to those observations.
+
+2.  **Training:** compute the entire nested weakest-link pruning path, saving one candidate tree for each complexity interval. The validation outcomes do *not* determine these candidates.
+
+3.  **Validation:** apply every candidate to held-out validation features, calculate validation MSE or another task-appropriate metric, and choose $\hat\alpha$ (or choose a subtree by a one-standard-error rule).
+
+4.  **Selection:** retain the saved subtree corresponding to the selected $\hat\alpha$; one need not refit $T_0$ merely to perform this selection.
+
+5.  **Final test:** evaluate the already selected procedure on an untouched test period. Do not retune after seeing test outcomes.
+
+Figure [9.8](#fig-ch9-8) separates the data roles.
+
+<span id="fig-ch9-8"></span>
+
+![](figures/figure_9.8_pruning_validation_chronology.png){fig-alt="Figure 9.8 — pruning validation chronology"}
+
+**Figure 9.8.** Data separation and the chronology of cost-complexity pruning.
+
+Optionally, after finalising model selection, one may refit the chosen training procedure on enlarged development data for deployment. That creates a new fitted tree and potentially a new pruning path; any unbiased assessment of that final refitting procedure requires an appropriately separate outer test or nested validation design. For financial observations, use time-aware splits and guard against overlapping label or information windows.
+
+### 9.4.9 Monotonicity of optimal tree complexity
+
+::: {.semantic-box .qf-result #prop-ch9-monotonicity-of-optimal-tree-size}
+
+**Proposition 9.4.3 — Monotonicity of optimal tree size.**
+
+Over a fixed family of candidate subtrees, increasing the cost-complexity penalty cannot increase the number of leaves of an optimal tree.
+
+:::
+
+**Proof.** Suppose $\alpha_1<\alpha_2$, and $T_1,T_2$ minimise $R(T)+\alpha|T|$ over the *same* family of candidate trees at their respective penalties. By optimality,
+
+$$
+R(T_1)+\alpha_1|T_1|\le R(T_2)+\alpha_1|T_2|,
+$$
+
+$$
+R(T_2)+\alpha_2|T_2|\le R(T_1)+\alpha_2|T_1|.
+$$
+
+Add, cancel the training losses, and rearrange:
+
+$$
+(\alpha_2-\alpha_1)(|T_2|-|T_1|)\le0.
+$$
+
+Since $\alpha_2>\alpha_1$,
+
+<span id="eq-ch9-monotone-pruning"></span>
+
+$$
+\boxed{|T_2|\le|T_1|.}\tag{9.16}
+$$
+
+∎
+
+Increasing the penalty cannot favour an optimal tree with *more* terminal leaves. Ties may allow multiple equally optimal structures but not reverse this leaf-count inequality.
+
+### 9.4.10 Classification pruning, validation metrics and limitations
+
+For classification one may construct an additive leaf risk using misclassification counts, weighted Gini or weighted entropy, then penalise leaf count. Classical CART descriptions often use misclassification cost in classification pruning, whereas software packages may apply the impurity measure used in growing the tree. The *choice of $R(T)$ matters*; one should check the implementation. The validation criterion may differ from the training split impurity: for probability prediction, log loss or Brier score can be more appropriate than accuracy.
+
+The one-standard-error rule selects the simplest candidate whose cross-validated error does not exceed the smallest estimated error plus its estimated standard error. This is a simplicity heuristic, not a theorem guaranteeing superior prediction.
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- Tree growth and pruning.** CART chooses one best split at each node; regression leaves predict response means, while classification leaves estimate class proportions. Cost-complexity pruning generates nested alternatives using $g(t)$, ending at the root-only tree. Validation selects the retained subtree. Next: bagging, forests and boosting.
+
+:::
+
+## 9.5 Bagging, bootstrap sampling and variance reduction {#sec-ch9-bagging}
+
+### 9.5.1 Why averaging unstable trees can help
+
+A full-grown decision tree can be unstable: a small change in the observations may alter an early split, causing large changes to subsequent leaf regions. Let the random training sample be $\mathcal D=\{Z_1,\ldots,Z_n\}$ with $Z_i=(X_i,Y_i)$. At a fixed new feature vector $x$, the fitted tree $\hat f_{\mathcal D}(x)$ varies as $\mathcal D$ varies. The variance $\operatorname{Var}_{\mathcal D}[\hat f_{\mathcal D}(x)]$ quantifies this instability. Rather than rely on one tree, suppose we could average $B$ different trees:
+
+::: {.semantic-box .qf-definition #def-ch9-bag-predict}
+
+**Definition 9.5.1 — Bagged regression predictor.**
+
+The ensemble average of $B$ fitted trees is
+
+<span id="eq-ch9-bag-predict"></span>
+
+$$
+\bar T_B(x)=\frac{1}{B}\sum_{b=1}^B T_b(x).\tag{9.17}
+$$
+
+:::
+
+The average may smooth out idiosyncratic fluctuations. We ordinarily possess only one original training dataset, however, so we need a procedure that generates distinct trees from it. Bootstrap resampling provides such a procedure; it does *not* create additional independent information about the population.
+
+### 9.5.2 Empirical distribution and bootstrap sampling
+
+For $n$ observed *pairs* $Z_i=(X_i,Y_i)$, we represent the sample by its empirical distribution.
+
+::: {.semantic-box .qf-definition #def-ch9-empirical-dist}
+
+**Definition 9.5.2 — Empirical distribution.**
+
+The empirical probability measure is
+
+<span id="eq-ch9-empirical-dist"></span>
+
+$$
+\hat F_n=\frac1n\sum_{i=1}^n\delta_{Z_i},\tag{9.18}
+$$
+
+:::
+
+where $\delta_{Z_i}$ is the unit point mass at the observed pair $Z_i$. Thus $\hat F_n$ is a probability distribution *over individual observations*, not a probability distribution over complete datasets. For any set $A$ of possible observations,
+
+$$
+\hat F_n(A)=\frac1n\sum_{i=1}^n\mathbf1_{\{Z_i\in A\}}.
+$$
+
+If two original positions contain identical values, those positions nevertheless each contribute mass $1/n$; the distribution combines their masses at that value.
+
+Conditional on the observed dataset, one bootstrap dataset $\mathcal D_b^*$ is formed from $n$ independent draws:
+
+<span id="eq-ch9-boot-draws"></span>
+
+$$
+\boxed{Z_{b1}^*,\ldots,Z_{bn}^*\overset{\mathrm{iid}}{\sim}\hat F_n,
+ \qquad\mathcal D_b^*=(Z_{b1}^*,\ldots,Z_{bn}^*).}\tag{9.19}
+$$
+
+The distribution of the *ordered complete bootstrap dataset* is the product distribution $\hat F_n^{\otimes n}$, conditional on $\mathcal D$. The notation $Z_{bi}^*$ means the $i$th resampled *observation* in bootstrap dataset $b$; $\mathcal D_b^*$ means the entire resampled dataset; $T_b$ means a tree trained on $\mathcal D_b^*$. These must not be confused.
+
+For example, with $\mathcal D=(A,B,C,D,E)$, the empirical distribution assigns probability $1/5$ to each of the five observed positions. Valid bootstrap samples of size five include
+
+$$
+\mathcal D_1^*=(A,C,C,D,E),\quad
+ \mathcal D_2^*=(B,B,C,E,E),\quad
+ \mathcal D_3^*=(A,B,D,D,E).
+$$
+
+Repeated letters represent *repeated draws with replacement*, not additional distinct original training examples.
+
+Figure [9.9](#fig-ch9-9) shows three conditional bootstrap resamples.
+
+<span id="fig-ch9-9"></span>
+
+![](figures/figure_9.9_bootstrap_samples.png){fig-alt="Figure 9.9 — bootstrap samples"}
+
+**Figure 9.9.** Three independent bootstrap samples, conditional on the same observed dataset.
+
+### 9.5.3 Deriving the 63.2% bootstrap rule and out-of-bag fraction
+
+::: {.semantic-box .qf-result #prop-ch9-expected-number-of-distinct-bootstrap-indices}
+
+**Proposition 9.5.3 — Expected number of distinct bootstrap indices.**
+
+For $n$ independent uniform draws with replacement from $n$ indices, the expected number represented is $n[1-(1-1/n)^n]$.
+
+:::
+
+**Proof.** Fix one original observation index $i$. In any one draw its index is not selected with probability $1-1/n$. Across $n$ independent draws, the probability that its index is omitted from a bootstrap sample is
+
+$$
+q_n=P(i\text{ not selected})=\left(1-\frac1n\right)^n\longrightarrow e^{-1}\approx0.367879.
+$$
+
+Thus the probability that it appears at least once is approximately $1-e^{-1}\approx0.632121$. To count *distinct original indices* represented in the bootstrap sample, let
+
+$$
+I_i=\mathbf1_{\{i\text{ selected at least once}\}},\qquad U=\sum_{i=1}^n I_i.
+$$
+
+Linearity of expectation (which does not require the $I_i$ to be independent) gives
+
+<span id="eq-ch9-632"></span>
+
+$$
+\boxed{\mathbb{E}[U]=n\left[1-\left(1-\frac1n\right)^n\right]\approx0.632n.}\tag{9.20}
+$$
+
+∎
+
+For $n=1000$, we therefore expect about 632 *distinct* original indices to appear in a sample of *1000 total draws*; the remaining draws are repetitions, and about 368 original indices are omitted. An omitted observation is *out of bag* (OOB) for that tree. This is an expectation and a large-$n$ approximation, not an exact count in every sample. Figure [9.10](#fig-ch9-10) shows the expected distinct and omitted fractions.
+
+<span id="fig-ch9-10"></span>
+
+![](figures/figure_9.10_bootstrap_inclusion_fractions.png){fig-alt="Figure 9.10 — bootstrap inclusion fractions"}
+
+**Figure 9.10.** Expected distinct-in-bag and omitted fractions for a bootstrap sample of 1000 draws.
+
+### 9.5.4 Bagging algorithm and a schematic of tree aggregation
+
+For $b=1,\ldots,B$, independently sample $\mathcal D_b^*$, fit tree $T_b=A(\mathcal D_b^*)$, and average the predictions as in [(9.17)](#eq-ch9-bag-predict). For example, predictions $6,9,7,10,8$ average to $8$. A single bootstrap training sample does not generally generate an independent population sample; every tree ultimately depends on the same $\mathcal D$. Figure [9.11](#fig-ch9-11) summarises the bagging algorithm.
+
+<span id="fig-ch9-11"></span>
+
+![](figures/figure_9.11_bagging_workflow.png){fig-alt="Figure 9.11 — bagging workflow"}
+
+**Figure 9.11.** Independently resample the training data, fit one tree per sample, then average their predictions. The schematic shows $B=3$; the algorithm applies to any positive integer $B$.
+
+### 9.5.5 Variance of an average: independent estimators
+
+::: {.semantic-box .qf-result #prop-ch9-variance-of-an-independent-ensemble-average}
+
+**Proposition 9.5.4 — Variance of an independent ensemble average.**
+
+For $B$ independent estimators with common finite variance $\sigma_T^2$ and mean $\mu$, their average has mean $\mu$ and variance $\sigma_T^2/B$.
+
+:::
+
+**Proof.** Fix a predictor vector $x$ and suppress the argument. Assume $T_1,\ldots,T_B$ are independent with common mean $\mu$ and variance $\sigma_T^2<\infty$. Then
+
+$$
+\mathbb{E}[\bar T_B]=\frac1B\sum_b\mathbb{E}[T_b]=\mu,
+$$
+
+and, using independence,
+
+$$
+\operatorname{Var}(\bar T_B)=\frac{1}{B^2}\operatorname{Var}\left(\sum_b T_b\right)
+ =\frac{1}{B^2}\sum_b\operatorname{Var}(T_b)=\boxed{\frac{\sigma_T^2}{B}}.
+$$
+
+∎
+
+Its standard deviation is $\sigma_T/\sqrt B$. For 100 independent estimators, variance falls by a factor of 100. But independent *bootstrap replicates conditional on $\mathcal D$* do not imply unconditional independence across different possible original datasets.
+
+### 9.5.6 Variance of correlated trees: the equal-correlation theorem
+
+::: {.semantic-box .qf-result #prop-ch9-equal-correlation-ensemble-variance}
+
+**Proposition 9.5.5 — Equal-correlation ensemble variance.**
+
+If $B\ge2$ predictions have common positive finite variance $\sigma_T^2$ and common feasible pairwise correlation $\rho$, the variance of their average is $\sigma_T^2[\rho+(1-\rho)/B]$.
+
+:::
+
+**Proof.** Without independence,
+
+$$
+\operatorname{Var}(\bar T_B)=\frac1{B^2}\left[\sum_b\operatorname{Var}(T_b)+2\sum_{b<c}\operatorname{Cov}(T_b,T_c)\right].
+$$
+
+Assume all tree predictions have variance $\sigma_T^2$, and every distinct pair has correlation $\rho$ so $\operatorname{Cov}(T_b,T_c)=\rho\sigma_T^2$. There are $\binom B2=B(B-1)/2$ unordered pairs. Hence
+
+$$
+\begin{aligned}
+\operatorname{Var}(\bar T_B)
+ &=\frac1{B^2}\left[B\sigma_T^2+B(B-1)\rho\sigma_T^2\right]\\
+ &=\frac{\sigma_T^2}{B}[1+(B-1)\rho].
+\end{aligned}
+$$
+
+Therefore
+
+<span id="eq-ch9-ensemble-var"></span>
+
+$$
+\boxed{\operatorname{Var}(\bar T_B)=\sigma_T^2\left(\rho+\frac{1-\rho}{B}\right).}\tag{9.21}
+$$
+
+∎
+
+For independent tree predictions ($\rho=0$), variance decreases as $1/B$; for perfectly correlated predictions ($\rho=1$), it does not decrease at all. If $0<\rho<1$, then
+
+$$
+\boxed{\lim_{B\to\infty}\operatorname{Var}(\bar T_B)=\rho\sigma_T^2.}
+$$
+
+The formula is valid only for a feasible correlation structure; for $B$ exchangeable equal-variance variables this requires $-1/(B-1)\le\rho\le1$. For ordinary bootstrap forests the shared-data mechanism leads to nonnegative unconditional pairwise covariance under the assumptions developed below.
+
+### 9.5.7 Worked variance example and diagram
+
+::: {.semantic-box .qf-example #ex-ch9-effect-of-tree-correlation}
+
+**Example 9.5.1 — Effect of tree correlation.**
+
+Compare the variance of a 100-tree average for three correlations, given common variance 100.
+
+:::
+
+Suppose $\sigma_T^2=100$ and $B=100$. Equation [(9.21)](#eq-ch9-ensemble-var) gives
+
+$$
+\begin{array}{c|ccc}
+ \rho&0&0.2&0.8\\\hline
+ \operatorname{Var}(\bar T_{100})&1&20.8&80.2
+ \end{array}
+$$
+
+Reducing correlation can be much more effective than merely adding similar trees. The curves below use $B\in\{1,2,5,10,20,50,100\}$ and the exact formula. Figure [9.12](#fig-ch9-12) illustrates the persistent variance from correlation.
+
+<span id="fig-ch9-12"></span>
+
+![](figures/figure_9.12_correlated_ensemble_variance.png){fig-alt="Figure 9.12 — correlated ensemble variance"}
+
+**Figure 9.12.** Ensemble variance for equal tree variance 100 and selected pairwise correlations. Horizontal positions are the number of trees.
+
+### 9.5.8 Conditional independence and unconditional correlation
+
+::: {.semantic-box .qf-result #prop-ch9-conditional-ensemble-variance-and-covariance}
+
+**Proposition 9.5.6 — Conditional ensemble variance and covariance.**
+
+For conditionally i.i.d. tree predictions with finite second moments, $\operatorname{Var}(\bar T_B(x))=\operatorname{Var}(\mu_{\mathcal D}(x))+\mathbb{E}[v_{\mathcal D}(x)]/B$. For distinct trees the unconditional covariance equals $\operatorname{Var}(\mu_{\mathcal D}(x))$.
+
+:::
+
+**Proof.** This distinction is easily missed. Conditional on a realised $\mathcal D$, suppose trees use independent bootstrap and algorithmic random seeds. Write
+
+$$
+\mu_{\mathcal D}(x)=\mathbb{E}[T_b(x)\mid\mathcal D],\qquad
+ v_{\mathcal D}(x)=\operatorname{Var}(T_b(x)\mid\mathcal D).
+$$
+
+Then, conditional on $\mathcal D$,
+
+$$
+\mathbb{E}[\bar T_B(x)\mid\mathcal D]=\mu_{\mathcal D}(x),\qquad
+ \operatorname{Var}(\bar T_B(x)\mid\mathcal D)=\frac{v_{\mathcal D}(x)}{B}.
+$$
+
+The law of total variance, $\operatorname{Var}(Z)=\operatorname{Var}(\mathbb{E}[Z\mid\mathcal D])+\mathbb{E}[\operatorname{Var}(Z\mid\mathcal D)]$, now gives
+
+<span id="eq-ch9-totalvar-bagging"></span>
+
+$$
+\boxed{\operatorname{Var}(\bar T_B(x))=
+ \underbrace{\operatorname{Var}(\mu_{\mathcal D}(x))}_{\text{training-sample variability}}+
+ \underbrace{\frac{\mathbb{E}[v_{\mathcal D}(x)]}{B}}_{\text{finite-bootstrap variability}}.}\tag{9.22}
+$$
+
+Only the second term tends to zero as $B\to\infty$. The first term varies with the original observed training sample and is shared by all bootstrap trees.
+
+To connect this result rigorously to the correlation formula, use the law of total covariance. For $b\ne c$, independence *conditional on $\mathcal D$* gives
+
+$$
+\begin{aligned}
+\operatorname{Cov}(T_b(x),T_c(x))
+ &=\operatorname{Cov}\big(\mathbb{E}[T_b\mid\mathcal D],\mathbb{E}[T_c\mid\mathcal D]\big)
+  +\mathbb{E}[\operatorname{Cov}(T_b,T_c\mid\mathcal D)]\\
+ &=\operatorname{Var}(\mu_{\mathcal D}(x)).
+\end{aligned}
+$$
+
+Meanwhile $\operatorname{Var}(T_b(x))=\operatorname{Var}(\mu_{\mathcal D}(x))+\mathbb{E}[v_{\mathcal D}(x)]$. Hence, if the variance is positive,
+
+<span id="eq-ch9-rho-bootstrap"></span>
+
+$$
+\boxed{\rho=\frac{\operatorname{Var}(\mu_{\mathcal D}(x))}{\operatorname{Var}(\mu_{\mathcal D}(x))+\mathbb{E}[v_{\mathcal D}(x)]}.}\tag{9.23}
+$$
+
+∎
+
+Substituting into [(9.21)](#eq-ch9-ensemble-var) reproduces [(9.22)](#eq-ch9-totalvar-bagging). No contradiction exists: *conditionally independent resampling* and *unconditionally correlated fitted predictions* describe two different sources of randomness.
+
+### 9.5.9 Bias–variance decomposition: what bagging can and cannot change
+
+Recall the random fitted predictor introduced in Section [4.3](chapter-04.qmd#sec-learning-bias-variance), and the prediction bias–variance identity in Equation [(4.6)](chapter-04.qmd#eq-bias-variance). Here $\hat f(x)$ denotes the numerical prediction of any fitted regression procedure at a fixed input $x$, not the true regression function. It is random through the original training dataset $\mathcal D$ and, where applicable, the bootstrap and algorithmic randomisation. In particular, for bagging $\hat f(x)=\hat f_{\mathrm{bag}}(x)=\bar T_B(x)$, where $T_b(x)$ is the prediction of the $b$th fitted bootstrap tree in Equation [(9.17)](#eq-ch9-bag-predict).
+
+Suppose $Y=f^\star(X)+\varepsilon$, where $f^\star(x)=\mathbb{E}[Y\mid X=x]$, $\mathbb{E}[\varepsilon\mid X=x]=0$ and $\operatorname{Var}(\varepsilon\mid X=x)=\sigma_\varepsilon^2(x)$. Assume finite second moments for the response and fitted prediction at $x$. The new test pair is independent of the training data and algorithmic randomisation, with the same conditional response distribution as $Y\mid X=x$. All expectations over fitted predictions below average over both sources of fitting randomness.
+
+**Separate response noise from prediction error.** Write $Y_{\mathrm{new}}=f^\star(x)+\varepsilon_{\mathrm{new}}$ at the fixed test input $x$. Adding and subtracting $f^\star(x)$ gives
+
+$$
+\begin{aligned}
+&\mathbb{E}[(Y_{\mathrm{new}}-\hat f(x))^2\mid X_{\mathrm{new}}=x]\\
+ &\qquad=\mathbb{E}[\varepsilon_{\mathrm{new}}^2\mid X_{\mathrm{new}}=x]
+ +\mathbb{E}[(f^\star(x)-\hat f(x))^2]\\
+ &\qquad\quad+2\mathbb{E}[\varepsilon_{\mathrm{new}}(f^\star(x)-\hat f(x))\mid X_{\mathrm{new}}=x].
+\end{aligned}
+$$
+
+The cross term vanishes: conditioning also on the fitted prediction, $\mathbb{E}[\varepsilon_{\mathrm{new}}\mid X_{\mathrm{new}}=x,\hat f(x)]=0$ by the independence and conditional-mean assumptions. The first term is $\sigma_\varepsilon^2(x)$.
+
+**Separate prediction bias from variance.** Let $m_f(x)=\mathbb{E}[\hat f(x)]$ and define $\operatorname{Bias}(\hat f(x))=m_f(x)-f^\star(x)$. Adding and subtracting $m_f(x)$ yields
+
+$$
+\begin{aligned}
+\mathbb{E}[(\hat f(x)-f^\star(x))^2]
+ &=\mathbb{E}[(\hat f(x)-m_f(x)+m_f(x)-f^\star(x))^2]\\
+ &=\operatorname{Var}(\hat f(x))+(m_f(x)-f^\star(x))^2\\
+ &\quad+2(m_f(x)-f^\star(x))\mathbb{E}[\hat f(x)-m_f(x)]\\
+ &=\operatorname{Var}(\hat f(x))+\operatorname{Bias}(\hat f(x))^2.
+\end{aligned}
+$$
+
+The second cross term vanishes by the definition of $m_f(x)$. Combining the two steps gives the Chapter 4 identity, now including the randomisation used to construct the fitted predictor.
+
+::: {.semantic-box .qf-result}
+
+**Prediction bias–variance decomposition.**
+
+<span id="eq-ch9-biasvar-bag"></span>
+
+$$
+\begin{aligned}
+ \mathbb{E}[(Y_{\mathrm{new}}-\hat f(x))^2\mid X_{\mathrm{new}}=x]
+ &=\sigma_\varepsilon^2(x)\\
+ &\quad+\operatorname{Bias}(\hat f(x))^2+\operatorname{Var}(\hat f(x)).
+\end{aligned}\tag{9.24}
+$$
+
+:::
+
+For identically distributed bootstrap-tree predictors, linearity of expectation gives
+
+$$
+\mathbb{E}[\hat f_{\mathrm{bag}}(x)]=\frac1B\sum_{b=1}^B\mathbb{E}[T_b(x)]=\mathbb{E}[T_1(x)].
+$$
+
+Hence bagging preserves the bias of an individual bootstrap tree. Under the equal-correlation assumptions of Equation [(9.21)](#eq-ch9-ensemble-var), the reduction in prediction variance is
+
+$$
+\operatorname{Var}(T_1(x))-\operatorname{Var}(\bar T_B(x))
+ =\sigma_T^2(1-\rho)\left(1-\frac1B\right)\geq0.
+$$
+
+Equation [(9.22)](#eq-ch9-totalvar-bagging) identifies the part that persists because the trees share the original training sample. Averaging can improve expected squared loss by reducing variance without changing bias relative to one randomly chosen bootstrap tree.
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Which single tree is the comparator?** A tree fitted to one bootstrap resample is not in general distributed as a tree fitted to all $n$ original observations, so bagging may affect bias relative to the full-sample tree. Deep, unstable trees are natural candidates for bagging, but averaging cannot remove systematic error shared by every tree.
+
+:::
+
+### 9.5.10 Classification aggregation: votes versus probabilities
+
+If $T_b$ outputs a hard class $\hat y_b(x)\in\{0,1\}$, one can vote by classifying positive when $B^{-1}\sum_b\hat y_b(x)\ge1/2$, with a declared tie rule. If each tree outputs a class probability $\hat p_b(x)$, a different method is
+
+$$
+\boxed{\hat p_{\mathrm{bag}}(x)=\frac1B\sum_{b=1}^B\hat p_b(x).}
+$$
+
+These do not always agree. For predicted probabilities $0.90,0.49,0.49$, two of three hard votes are negative, but the averaged probability is $1.88/3\approx0.627>0.5$. For probability-based decisions, averaging estimated probabilities generally retains more information than majority votes, though calibration must still be assessed.
+
+### 9.5.11 Time-series caveat and bridge to random forests
+
+Row-wise resampling is naturally motivated by independent, exchangeable observations. Financial time series may have serial dependence, regime changes, and overlapping targets; resampling rows can disrupt this structure. Block-bootstrap variants are sometimes used for dependent-data inferential problems, but neither bootstrap sampling nor OOB assessment automatically enforces chronological validation. Use Chapter 6 principles for time-aware evaluation, including label-window purging and embargo where applicable. Bagging randomises observations but may still leave trees highly correlated if one dominant predictor repeatedly wins the root split; Section [9.6](#sec-ch9-randomforest) addresses this problem.
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- Bootstrap averaging.** Bootstrap datasets are independent resamples from the empirical distribution $\hat F_n$ conditional on the original data; each bootstrap draw is an observation, not a dataset. About 63.2% of original training indices appear at least once. Averaging reduces finite-ensemble variance, but the shared-data variability persists. The gain depends strongly on tree correlation.
+
+:::
+
+## 9.6 Random forests: feature randomisation, OOB error and importance {#sec-ch9-randomforest}
+
+### 9.6.1 The difference between bagging and a random forest
+
+Bagging fits $B$ trees to independently drawn bootstrap datasets and averages their predictions. Yet highly predictive features may dominate early splits in *all* trees. A random forest adds *random feature selection at each internal node*: it restricts the candidate predictors considered at that particular split, rather than using all of them. This can reduce cross-tree correlation even if a given randomised tree is weaker than a tree that searched every feature.
+
+Let the training data have $p$ predictors. Ordinary axis-aligned CART, at a particular node, searches
+
+$$
+(j^*,t^*)\in\arg\min_{j\in\{1,\ldots,p\},\;t\in\mathcal S_j}C(j,t),
+$$
+
+where $\mathcal S_j$ contains the admissible thresholds and $C(j,t)$ is post-split SSE or weighted impurity. In a random forest, first draw $\mathcal M\subseteq\{1,\ldots,p\}$ uniformly without replacement, with $|\mathcal M|=q$. Then choose
+
+<span id="eq-ch9-rf-split"></span>
+
+$$
+\boxed{(j^*,t^*)\in\arg\min_{j\in\mathcal M,\;t\in\mathcal S_j}C(j,t).}\tag{9.25}
+$$
+
+A *fresh* subset $\mathcal M$ is sampled at each node, independently according to the specified randomisation design, not once for the entire tree. In many libraries $q$ corresponds to `max_features`; $q=p$ recovers all-feature search, hence ordinary bagging when bootstrap sampling is enabled and the remaining fitting rules match.
+
+### 9.6.2 Combinatorial probability that a predictor is available
+
+::: {.semantic-box .qf-result #prop-ch9-candidate-feature-inclusion-probability}
+
+**Proposition 9.6.1 — Candidate-feature inclusion probability.**
+
+For a uniform subset of $q$ out of $p$ predictors, with $1\le q\le p$, the inclusion probability of a fixed predictor is $q/p$.
+
+:::
+
+**Proof.** For fixed predictor $j$, there are $\binom pq$ candidate subsets of size $q$, and $\binom{p-1}{q-1}$ contain $j$. Thus
+
+$$
+\begin{aligned}
+P(j\in\mathcal M)
+ &=\frac{\binom{p-1}{q-1}}{\binom pq}
+ =\frac{(p-1)!}{(q-1)!(p-q)!}\frac{q!(p-q)!}{p!}
+ =\boxed{\frac qp}.
+\end{aligned}
+$$
+
+∎
+
+For $p=4$ and $q=2$, each variable has 50% probability of *being considered* at a node. There are six two-feature subsets: $\{1,2\}$, $\{1,3\}$, $\{1,4\}$, $\{2,3\}$, $\{2,4\}$, $\{3,4\}$. If $\mathcal M=\{2,4\}$, the algorithm may select feature 2 because its best child SSE is 35 versus 42 on feature 4, even if an unavailable feature 1 would have achieved SSE 20. Inclusion as a candidate does not imply selection as the winning feature.
+
+### 9.6.3 The algorithm and tree diagram
+
+For each $b=1,\ldots,B$, draw bootstrap dataset $\mathcal D_b^*$; at every internal node draw a new candidate subset of $q$ predictors; find the best split among them; grow the tree subject to stopping rules; repeat for each tree. Regression averages their numerical outputs:
+
+<span id="eq-ch9-rfreg"></span>
+
+$$
+\boxed{\hat f_{\mathrm{RF}}(x)=\frac1B\sum_{b=1}^BT_b(x).}\tag{9.26}
+$$
+
+For classification, average hard votes or, preferably when probabilities matter, the trees' predicted probabilities. Figure [9.13](#fig-ch9-13) shows how candidate-feature sampling varies between trees.
+
+<span id="fig-ch9-13"></span>
+
+![](figures/figure_9.13_random_forest_aggregation.png){fig-alt="Figure 9.13 — random forest aggregation"}
+
+**Figure 9.13.** Each tree uses a bootstrap resample and fresh candidate-feature subsets at its nodes. Different root features are possible, not guaranteed. Dashed arrows indicate alternative leaf outputs: for a given $x$, each tree supplies only its selected leaf prediction to the ensemble average.
+
+### 9.6.4 Tree strength versus ensemble diversity
+
+Recall from Section [9.5](#sec-ch9-bagging) that if individual prediction variance is $\sigma_T^2$ and equal pairwise correlation is $\rho$, the ensemble variance is $\sigma_T^2[\rho+(1-\rho)/B]$. Lowering $q$ can lower correlation but also change individual tree variance and bias. For a hypothetical $B=100$: Table [9.4](#tab-ch9-4) compares the resulting ensemble variances.
+
+<span id="tab-ch9-4"></span>
+
+**Table 9.4.** Variance of tree averages.
+
+|  | $B$ | $\sigma_T^2$ | $\rho$ | Ensemble variance |
+| --- | --- | --- | --- | --- |
+| Bagged trees | 100 | 100 | 0.8 | $100(0.8+0.2/100)=80.2$ |
+| Random forest | 100 | 120 | 0.2 | $120(0.2+0.8/100)=24.96$ |
+
+Even if the randomised trees have greater individual variance, their more diverse predictions may yield a smaller ensemble variance. The numbers are illustrative: correlation, variance and bias can all change in practice. The *best ensemble* need not be assembled from the individually most accurate trees. Choose $q$ by leakage-safe validation; smaller $q$ is not automatically better.
+
+### 9.6.5 Out-of-bag prediction: mathematical construction
+
+For each original observation $i$, define the set of OOB trees
+
+$$
+\mathcal B_i=\{b\in\{1,\ldots,B\}:i\text{ was omitted from }\mathcal D_b^*\},\qquad B_i=|\mathcal B_i|.
+$$
+
+Each independently generated bootstrap sample omits index $i$ with probability $q_n=(1-1/n)^n$, so conditional on the observed dataset,
+
+<span id="eq-ch9-oob-binomial"></span>
+
+$$
+\boxed{B_i\sim\operatorname{Binomial}(B,q_n),\qquad \mathbb{E}[B_i\mid\mathcal D]=Bq_n\approx0.368B.}\tag{9.27}
+$$
+
+For $B=500$ trees and large $n$, a typical observation has about 184 OOB trees. If $B_i>0$, its OOB regression prediction averages *only* trees fitted without that observation:
+
+::: {.semantic-box .qf-definition #def-ch9-oob-pred}
+
+**Definition 9.6.2 — Out-of-bag predictor.**
+
+For observations with at least one eligible out-of-bag tree, define
+
+<span id="eq-ch9-oob-pred"></span>
+
+$$
+\hat f_{\mathrm{OOB}}(X_i)=\frac1{B_i}\sum_{b\in\mathcal B_i}T_b(X_i).\tag{9.28}
+$$
+
+:::
+
+This differs from the deployed forest $B^{-1}\sum_{b=1}^BT_b(X_i)$. With small $B$, $B_i=0$ can occur; then no OOB prediction is defined for that observation. Define $\mathcal I_{\mathrm{OOB}}=\{i:B_i>0\}$. The OOB regression error is
+
+<span id="eq-ch9-oob-loss"></span>
+
+$$
+\boxed{\widehat R_{\mathrm{OOB}}=\frac1{|\mathcal I_{\mathrm{OOB}}|}\sum_{i\in\mathcal I_{\mathrm{OOB}}}(Y_i-\hat f_{\mathrm{OOB}}(X_i))^2.}\tag{9.29}
+$$
+
+For classification one may instead pool OOB class probabilities and compute log loss, Brier score or accuracy.
+
+### 9.6.6 Complete OOB example with five bootstrap trees
+
+::: {.semantic-box .qf-example #ex-ch9-out-of-bag-predictions}
+
+**Example 9.6.1 — Out-of-bag predictions.**
+
+Use five bootstrap trees to identify eligible trees and construct out-of-bag predictions.
+
+:::
+
+Let $\mathcal D=(A,B,C,D,E,F)$ and form five bootstrap samples, each with six draws: Table [9.5](#tab-ch9-5) lists the resampled training indices and out-of-bag predictions.
+
+<span id="tab-ch9-5"></span>
+
+**Table 9.5.** Out-of-bag prediction from five trees.
+
+| Tree | Six bootstrap draws | OOB observations |
+| --- | --- | --- |
+| $T_1$ | $A,B,B,D,E,E$ | $C,F$ |
+| $T_2$ | $A,C,D,D,F,F$ | $B,E$ |
+| $T_3$ | $B,C,C,E,F,F$ | $A,D$ |
+| $T_4$ | $A,A,B,D,E,F$ | $C$ |
+| $T_5$ | $A,C,C,D,E,F$ | $B$ |
+
+Observation $B$ is OOB for exactly trees $T_2$ and $T_5$. If $T_2(X_B)=4.1$ and $T_5(X_B)=5.3$, then
+
+$$
+\hat f_{\mathrm{OOB}}(X_B)=\frac{4.1+5.3}{2}=4.7.
+$$
+
+For actual outcome $Y_B=5$, its squared OOB error contribution is $(5-4.7)^2=0.09$. Repeating across eligible observations gives the aggregate OOB error. Note that some observations can have only one, two or no OOB trees when $B$ is small, so these estimates may be noisy.
+
+### 9.6.7 OOB evaluation and chronological testing
+
+OOB estimation holds out one observation from the trees used to predict it, but does *not* provide chronological separation. A tree evaluating an observation from January can have been trained on another observation from December of the *same year*. Adjacent outcomes may share information; repeated OOB-guided hyperparameter tuning can overfit the OOB estimates. The final deployed forest uses all trees, unlike each OOB predictor. Thus OOB is a useful internal diagnostic, not automatically a substitute for a genuinely future test period, purging of overlapping outcome windows, or leakage-safe calibration.
+
+### 9.6.8 Mean decrease in impurity (MDI) importance
+
+Let $j(t)$ be the splitting predictor at internal node $t$. Let $I(t)$ denote the node impurity, with $n_t$ training observations reaching the node and $n_L,n_R$ reaching its children. Define
+
+$$
+\Delta(t)=I(t)-\frac{n_L}{n_t}I(t_L)-\frac{n_R}{n_t}I(t_R).
+$$
+
+The weighted contribution to global impurity reduction is $(n_t/n)\Delta(t)$. The following is an unnormalised predictor importance for a tree.
+
+::: {.semantic-box .qf-definition #def-ch9-mdi}
+
+**Definition 9.6.3 — Mean decrease in impurity.**
+
+Aggregate weighted impurity reductions attributed to a feature as follows.
+
+<span id="eq-ch9-mdi"></span>
+
+$$
+FI_j(T)=\sum_{t:j(t)=j}\frac{n_t}{n}\Delta(t).\tag{9.30}
+$$
+
+:::
+
+Forest importance aggregates across trees, often normalising to sum to one. For bootstrap trees, sample counts should reflect the actual training multiset or its equivalent weights, and library definitions should be checked. MDI can favour continuous or high-cardinality predictors because they admit many candidate splits. Correlated predictors can share or mask importance. It is not a measure of causal effect or necessarily of marginal generalisation gain.
+
+### 9.6.9 Permutation feature importance and its limitations
+
+Let $\widehat R_{\mathrm{val}}$ denote a fitted forest's loss on untouched validation observations. Permute validation values of predictor $j$ across observations while holding the other columns and targets fixed; recompute the loss $\widehat R_{\mathrm{val}}^{(j,\mathrm{perm})}$. For a loss, a positive increase indicates worse performance after permutation.
+
+::: {.semantic-box .qf-definition #def-ch9-permutation}
+
+**Definition 9.6.4 — Permutation importance.**
+
+The change in the chosen evaluation loss after permutation defines the importance.
+
+<span id="eq-ch9-permutation"></span>
+
+$$
+PI_j=\widehat R_{\mathrm{val}}^{(j,\mathrm{perm})}-\widehat R_{\mathrm{val}}.\tag{9.31}
+$$
+
+:::
+
+For original MSE $0.020$, permuting feature 1 might raise it to $0.035$ ($PI_1=0.015$), while permuting feature 2 raises it to $0.021$ ($PI_2=0.001$). Repeating permutations can quantify Monte Carlo variability. But when predictors are correlated, naive column permutation may produce unrealistic joint feature combinations; conditional or grouped permutation is an alternative. Importance is dependent on model, data distribution, loss and perturbation design; it is not causation.
+
+### 9.6.10 Hyperparameters, class probabilities and model limits
+
+The principal controls include $B$ (trees), $q$ (candidate features per node), bootstrap subsample size, maximum depth, minimum samples per split and leaf, and the impurity criterion. Larger $B$ reduces finite-algorithm randomness but not training-sample uncertainty. Smaller $q$ may reduce correlation but can also weaken trees. A forest can output probabilities
+
+$$
+\boxed{\hat p_{\mathrm{RF}}(x)=\frac1B\sum_{b=1}^B\hat p_b(x),}
+$$
+
+but these are not guaranteed calibrated: $\mathbb{E}[Y\mid\hat P]=\hat P$ still needs checking using Section [7.9](chapter-07.qmd#sec-logistic-calibration). For mutually exclusive race outcomes, separately fitted binary probabilities need not sum to one; this requires a coherent multiclass design or suitable race-level normalisation. Out-of-sample Brier, log loss, AUC and decision metrics assess different objectives.
+
+### 9.6.11 Pruning and forest complexity
+
+Standalone CART may choose $\alpha$ in $R_\alpha(T)=R(T)+\alpha|T|$ through a pruning path and validation. Bagged trees and random forests often use relatively deep base trees and reduce variance through averaging, so per-tree weakest-link pruning is *not* usually their primary regularisation technique. Some implementations nevertheless support a per-tree cost-complexity setting (e.g., `ccp_alpha`). Its role remains distinct from the ensemble size $B$, candidate count $q$, leaf-size restriction and (later) boosting learning rate $\eta$. Pruning is optional for an ensemble, not mathematically prohibited.
+
+### 9.6.12 Purging and embargo: a separate layer of the workflow
+
+For financial data, each labelled observation $i$ has a prediction timestamp $t_i$, features available no later than $t_i$, and a target-information interval $[t_i,t_i^{\mathrm{end}}]$. For example, the label $Y_i=\mathbf1_{\{P_{t_i+5}>P_{t_i}\}}$ uses a five-day future outcome window. Suppose validation observations start on day 30, while a candidate training label spans days 28–33. That label cannot be treated as known before day 30, and its information window overlaps validation. Purge the candidate training record from that fold. In general purging removes training labels with intervals overlapping those used for validation, according to the fold design. An embargo optionally excludes other near-boundary training observations (often after the validation block when the training pool includes later observations) to address residual overlap or dependence.
+
+Figure [9.14](#fig-ch9-14) highlights the overlapping label-information interval.
+
+<span id="fig-ch9-14"></span>
+
+![](figures/figure_9.14_purging_label_overlap.png){fig-alt="Figure 9.14 — purging label overlap"}
+
+**Figure 9.14.** The training label window (28–33) overlaps the validation block (30–40). The shaded interval (30–33) shows where the candidate label uses information from the held-out period; purging removes that training observation from this fold.
+
+**Ordering matters:** first construct valid chronological training/validation folds, purge and embargo where necessary, and then bootstrap *only the eligible training subset*. Validation data must not enter a bootstrap sample. Ordinary OOB evaluation does not enforce this chronology. Purging cannot repair predictors that themselves leak future information. In strictly forward-only validation, requiring all training labels to be available by the training cutoff may already provide the relevant pre-validation separation; a post-validation embargo is irrelevant if the training set contains no later observations.
+
+### 9.6.13 Complete model-building workflow: a practical diagram
+
+For probability-based financial predictions, a defensible pipeline is:
+
+1.  Define targets, feature availability timestamps and outcome-information intervals; prevent point-in-time feature leakage.
+
+2.  Reserve an *untouched future test period*. Within the remaining development period, define chronological or other appropriate leakage-safe validation folds.
+
+3.  On each validation fold, purge overlapping training labels and embargo neighbouring training indices where required.
+
+4.  Fit preprocessing and any data-dependent feature selection using only that fold's eligible training observations. Fit candidate CART, bagging or forest models; bootstrap only inside that training subset.
+
+5.  Select hyperparameters from validation performance. For standalone CART, this includes a candidate pruning $\alpha$; for forests, tune $q$, leaf size, depth, $B$ and any other controls. Align the metric with the task: MSE, Brier, log loss, AUC or decision utility.
+
+6.  Refit the chosen model using eligible development observations. If probability calibration is required, use held-out or leakage-safe cross-fitted development predictions, rather than a calibrator trained on the model's optimistic in-sample predictions.
+
+7.  Evaluate the finalised procedure *once* on the untouched test period. Any later deployment refit requires an appropriately isolated test or nested assessment if unbiased performance is claimed.
+
+Figure [9.15](#fig-ch9-15) separates validation, fitting and calibration.
+
+<span id="fig-ch9-15"></span>
+
+![](figures/figure_9.15_purging_embargo_calibration.png){fig-alt="Figure 9.15 — purging embargo calibration"}
+
+**Figure 9.15.** Purging/embargo concern validation design; forests concern model fitting; calibration concerns probability reliability.
+
+::: {.semantic-box .qf-warning}
+
+**Four distinct roles.**
+
+-   Purging and embargo mitigate *validation leakage* from overlapping information windows.
+
+-   Tree-growth restrictions and cost-complexity $\alpha$ limit *single-tree complexity*.
+
+-   Bootstrap aggregation and feature randomisation address *ensemble variability and diversity*.
+
+-   Calibration addresses *reliability of predicted probabilities*.
+
+None automatically replaces the others.
+
+:::
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- Forest fitting and evaluation.** A random forest adds random candidate-feature subsets to bagging; a feature has candidate-inclusion probability $q/p$ per split under uniform subset sampling. Out-of-bag error uses trees that omitted an observation, but is not a chronological future holdout. Model validation, tree regularisation and probability calibration are distinct parts of a robust procedure.
+
+:::
+
+## 9.7 Foundations of gradient boosting: sequential additive models {#sec-ch9-boosting}
+
+<span id="sec-ch9-boostfound"></span>
+
+### 9.7.1 Bagging and boosting construct ensembles differently
+
+Bagging and random forests build trees using independently randomised training procedures (conditional on the original data), and then *average* their predictions. Boosting instead constructs an additive predictor in a *sequence*, each correction depending on the ensemble constructed so far. Let $m$ denote the boosting step, $M$ the total number of steps, $h_m$ the new correction tree, and $\eta>0$ a learning rate. The recurrence defines the additive predictor.
+
+::: {.semantic-box .qf-definition #def-ch9-boost-update}
+
+**Definition 9.7.1 — Additive boosting update.**
+
+Given correction function $h_m$ and learning rate $\eta$, define the next predictor by
+
+<span id="eq-ch9-boost-update"></span>
+
+$$
+F_m(x)=F_{m-1}(x)+\eta h_m(x).\tag{9.32}
+$$
+
+:::
+
+Expanding recursively gives
+
+<span id="eq-ch9-additive"></span>
+
+$$
+\boxed{F_M(x)=F_0(x)+\eta\sum_{m=1}^M h_m(x).}\tag{9.33}
+$$
+
+In contrast to averaging similarly trained estimates of the original target, each new tree is fitted to improve the *current* model. The output $F_m(x)$ is a real-valued score, whose precise statistical interpretation depends on the loss.
+
+Figure [9.16](#fig-ch9-16) shows the sequential additive update.
+
+<span id="fig-ch9-16"></span>
+
+![](figures/figure_9.16_boosting_trajectory.png){fig-alt="Figure 9.16 — boosting trajectory"}
+
+**Figure 9.16.** Boosting follows an optimisation trajectory; each correction uses the predictions of the current ensemble.
+
+### 9.7.2 Empirical risk: the unknown is a function
+
+For training observations $(x_i,y_i)$ and loss $\ell(y,z)$, define
+
+<span id="eq-ch9-emp-risk"></span>
+
+$$
+\boxed{\mathcal L(F)=\sum_{i=1}^n\ell(y_i,F(x_i)).}\tag{9.34}
+$$
+
+Here $F$ is an unknown *prediction function*. A continuous linear model restricts $F(x)=x^\top\beta$ and optimizes the coefficient vector $\beta$. Boosting instead incrementally constructs $F$ as an additive combination of tree functions. The sum or average convention for $\mathcal L$ only rescales its gradient; with consistent learning-rate or line-search scaling, it does not change the set of minimisers.
+
+A critical notational distinction is
+
+<span id="eq-ch9-F-notation"></span>
+
+$$
+\boxed{F:\mathcal X\to\mathbb{R}\quad\text{is a function,}\qquad z_i=F(x_i)\in\mathbb{R}\quad\text{is its scalar output at }x_i.}\tag{9.35}
+$$
+
+When we write $\ell(y_i,F(x_i))$, we substitute the *number* $F(x_i)$ as the score argument of $\ell$. Differentiating $\ell(y,z)$ with respect to $z$ is ordinary scalar calculus, evaluated at $z=F(x_i)$. It is not yet differentiation with respect to the discrete structure or splitting thresholds of a tree.
+
+### 9.7.3 From vector gradient descent to pseudo-residuals
+
+At the training points, represent the current function through its prediction vector
+
+$$
+\mathbf F=(F(x_1),\ldots,F(x_n))^\top\in\mathbb{R}^n.
+$$
+
+The empirical loss is separable across observations, so
+
+$$
+\nabla_{\mathbf F}\mathcal L=(\partial_z\ell(y_1,F(x_1)),\ldots,\partial_z\ell(y_n,F(x_n)))^\top.
+$$
+
+The negative gradient components at boosting iteration $m$ determine the targets for the next tree.
+
+::: {.semantic-box .qf-definition #def-ch9-pseudo}
+
+**Definition 9.7.2 — Pseudo-residual.**
+
+At iteration $m$, the negative score derivative at observation $i$ is
+
+<span id="eq-ch9-pseudo"></span>
+
+$$
+r_{im}=-\left.\frac{\partial\ell(y_i,z)}{\partial z}\right|_{z=F_{m-1}(x_i)}.\tag{9.36}
+$$
+
+:::
+
+These are called *pseudo-residuals*. They identify how to reduce the loss locally by changing the score assigned to each training observation. Unlike ordinary vector gradient descent, however, we need a *function* that also predicts new observations. We therefore fit a regression tree to the negative-gradient targets:
+
+<span id="eq-ch9-fit-neggrad"></span>
+
+$$
+\boxed{h_m\in\arg\min_{h\in\mathcal H}\sum_{i=1}^n[r_{im}-h(x_i)]^2,}\tag{9.37}
+$$
+
+where $\mathcal H$ is the chosen class of small regression trees. The fitted $h_m$ approximates the negative-gradient vector on the training observations. This is a *restricted functional* descent direction, not unrestricted gradient descent in every imaginable function.
+
+### 9.7.4 Directional derivative of empirical loss
+
+::: {.semantic-box .qf-result #prop-ch9-directional-derivative-of-the-empirical-loss}
+
+**Proposition 9.7.3 — Directional derivative of the empirical loss.**
+
+For a loss differentiable in the scalar score, the derivative along a perturbation $h$ is the sum of the score derivatives multiplied by $h(x_i)$.
+
+:::
+
+**Proof.** The preceding construction is not merely an analogy. Let $h$ be a perturbation function and define $F_\varepsilon(x)=F(x)+\varepsilon h(x)$. Assume the scalar loss is differentiable in its score argument. By the chain rule,
+
+<span id="eq-ch9-gateaux"></span>
+
+$$
+\begin{aligned}
+\left.\frac{d}{d\varepsilon}\mathcal L(F+\varepsilon h)\right|_{\varepsilon=0}
+ &=\left.\frac{d}{d\varepsilon}\sum_{i=1}^n\ell(y_i,F(x_i)+\varepsilon h(x_i))\right|_{\varepsilon=0} \\
+ &=\sum_{i=1}^n\left.\frac{\partial\ell(y_i,z)}{\partial z}\right|_{z=F(x_i)}h(x_i).
+\end{aligned}\tag{9.38}
+$$
+
+The chain rule gives the claimed directional derivative. ∎
+
+This is the *directional (Gâteaux) derivative* $D\mathcal L(F)[h]$ of the empirical-risk functional along $h$. In the Euclidean inner product of training prediction vectors, it is the inner product of the gradient with $(h(x_1),\ldots,h(x_n))$. For a negative-gradient direction, it is negative unless the gradient is zero; for an approximate tree direction, a sufficiently aligned $h$ can provide descent. This is the mathematical meaning of *gradient descent in function space*.
+
+### 9.7.5 Squared-error boosting: exact residual calculation
+
+For numerical regression targets, take
+
+$$
+\ell(y,z)=\frac12(y-z)^2.
+$$
+
+Differentiate with respect to the scalar score $z$:
+
+$$
+\partial_z\ell(y,z)=\frac12\,2(y-z)(-1)=z-y.
+$$
+
+Therefore
+
+<span id="eq-ch9-sq-resid"></span>
+
+$$
+\boxed{r_{im}=y_i-F_{m-1}(x_i).}\tag{9.39}
+$$
+
+These are ordinary prediction residuals. The initialisation is the optimal constant predictor:
+
+$$
+F_0(x)=\arg\min_c\frac12\sum_i(y_i-c)^2=\boxed{\bar y}.
+$$
+
+At iteration $m$, fit a CART *regression* tree to $r_{im}$ and add its predictions through [(9.32)](#eq-ch9-boost-update). This is why boosting can use regression trees even when the final prediction task is classification: the correction target is real-valued.
+
+### 9.7.6 Full numerical example: two squared-error boosting iterations
+
+::: {.semantic-box .qf-example #ex-ch9-two-squared-error-boosting-iterations}
+
+**Example 9.7.1 — Two squared-error boosting iterations.**
+
+Fit successive regression stumps to the current residuals and track the training SSE.
+
+:::
+
+Use four observations $(x_i,y_i)=(1,1),(2,2),(3,8),(4,9)$, a regression stump (one split) at every iteration, and learning rate $\eta=1/2$.
+
+**Initial model.** The mean is $\bar y=(1+2+8+9)/4=5$, so $F_0(x)=5$. The initial residuals are
+
+$$
+\mathbf r_1=(1-5,\;2-5,\;8-5,\;9-5)^\top=(-4,-3,3,4)^\top,
+$$
+
+and the initial SSE is
+
+$$
+\operatorname{SSE}_0=(-4)^2+(-3)^2+3^2+4^2=\boxed{50}.
+$$
+
+**First correction.** CART fits a stump to these residuals, optimally splitting at $x=2.5$. The left leaf mean is $(-4-3)/2=-3.5$, and the right mean is $(3+4)/2=3.5$. Thus
+
+$$
+h_1(x)=\begin{cases}-3.5,&x\le2.5,\\3.5,&x>2.5.\end{cases}
+$$
+
+Updating gives
+
+$$
+F_1(x)=5+\tfrac12h_1(x)=\begin{cases}3.25,&x\le2.5,\\6.75,&x>2.5.\end{cases}
+$$
+
+The squared errors are $(1-3.25)^2,(2-3.25)^2,(8-6.75)^2,(9-6.75)^2$, and therefore
+
+$$
+\operatorname{SSE}_1=5.0625+1.5625+1.5625+5.0625=\boxed{13.25}.
+$$
+
+**Second correction.** The new residuals are
+
+$$
+\mathbf r_2=(-2.25,-1.25,1.25,2.25)^\top.
+$$
+
+The best stump again splits at $2.5$, with left/right residual means $-1.75$ and $1.75$:
+
+$$
+h_2(x)=\begin{cases}-1.75,&x\le2.5,\\1.75,&x>2.5.\end{cases}
+$$
+
+Hence
+
+$$
+F_2(x)=F_1(x)+\tfrac12h_2(x)=\begin{cases}2.375,&x\le2.5,\\7.625,&x>2.5.\end{cases}
+$$
+
+Now
+
+$$
+\operatorname{SSE}_2=(1-2.375)^2+(2-2.375)^2+(8-7.625)^2+(9-7.625)^2
+ =\boxed{4.0625}.
+$$
+
+Table [9.6](#tab-ch9-6) records the current fitted values and residuals.
+
+<span id="tab-ch9-6"></span>
+
+**Table 9.6.** Squared-error boosting iterations.
+
+| $x_i$ | $y_i$ | $F_0(x_i)$ | $F_1(x_i)$ |
+| --- | --- | --- | --- |
+| 1 | 1 | 5 | 3.25 |
+| 2 | 2 | 5 | 3.25 |
+| 3 | 8 | 5 | 6.75 |
+| 4 | 9 | 5 | 6.75 |
+
+Table [9.7](#tab-ch9-7) tracks training SSE.
+
+<span id="tab-ch9-7"></span>
+
+**Table 9.7.** Training SSE by iteration.
+
+| Stage | SSE |
+| --- | --- |
+| Initial $F_0$ | 50 |
+| After $h_1$ | 13.25 |
+| After $h_2$ | 4.0625 |
+
+Figure [9.17](#fig-ch9-17) tracks the loss after the two iterations.
+
+<span id="fig-ch9-17"></span>
+
+![](figures/figure_9.17_boosting_training_sse.png){fig-alt="Figure 9.17 — boosting training sse"}
+
+**Figure 9.17.** Training SSE falls as successive residual-fitting stumps are added.
+
+**Interpretation.** The second tree cannot be fitted until we have calculated the residuals after the first update; the trees are not trained independently. In the small example the same threshold happens to recur, but it need not do so in general.
+
+### 9.7.7 Shrinkage and tree-complexity penalties
+
+For fixed current residuals $r_i$ and fixed fitted correction outputs $h_i=h_m(x_i)$, the new residual is $r_i-\eta h_i$, so
+
+$$
+\begin{aligned}
+\operatorname{SSE}(\eta)&=\sum_i(r_i-\eta h_i)^2\\
+ &=\sum_i r_i^2-2\eta\sum_i r_ih_i+\eta^2\sum_i h_i^2.
+\end{aligned}
+$$
+
+For the first fitted stump above, $\sum_i r_i^2=50$, $\sum_i r_ih_i=49$, and $\sum_i h_i^2=49$. Thus
+
+<span id="eq-ch9-shrinkage-example"></span>
+
+$$
+\boxed{\operatorname{SSE}(\eta)=50-98\eta+49\eta^2=1+49(1-\eta)^2.}\tag{9.40}
+$$
+
+The *best immediate training-fit step* is $\eta=1$ (SSE 1); $\eta=0.5$ gives SSE 13.25. Smaller shrinkage therefore need not improve one-step training fit. Instead, combined with a finite number of iterations and early stopping, it changes the optimisation trajectory and can help control generalisation. It usually requires more trees to reach comparable training error. Contrast $\eta$ (size of the boosting update) with cost-complexity $\alpha$ (price per terminal leaf in a pruned CART tree): these parameters control different mechanisms.
+
+### 9.7.8 Line search and why squared-error trees yield $\gamma_m=1$
+
+A more general update uses a fitted direction $h_m$ and a line-search coefficient $\gamma_m$:
+
+<span id="eq-ch9-boost-linesearch"></span>
+
+$$
+F_m(x)=F_{m-1}(x)+\eta\gamma_m h_m(x),\qquad
+ \gamma_m\in\arg\min_{\gamma}\sum_i\ell(y_i,F_{m-1}(x_i)+\gamma h_m(x_i)).\tag{9.41}
+$$
+
+Under squared-error loss, set $r_i=y_i-F_{m-1}(x_i)$ and minimise $(1/2)\sum_i(r_i-\gamma h_i)^2$. Differentiation gives
+
+$$
+0=-\sum_i h_i(r_i-\gamma h_i),\qquad
+ \boxed{\gamma_m^*=\frac{\sum_i r_ih_i}{\sum_i h_i^2}}
+$$
+
+when the denominator is positive. For a conventional least-squares regression tree fitted to $r_i$, every leaf $R_j$ predicts the mean of its residuals $c_j=(1/n_j)\sum_{i\in R_j}r_i$, and so
+
+$$
+\sum_i r_i h_i=\sum_j c_j\sum_{i\in R_j}r_i=\sum_jn_jc_j^2
+ =\sum_i h_i^2.
+$$
+
+Thus $\gamma_m^*=1$ unless the fitted correction is identically zero on training points. For other losses or differently chosen leaf outputs, $\gamma_m$ need not equal one. Some algorithms optimise a *separate update value within each leaf*, a topic developed in Section 9.8.
+
+### 9.7.9 Binary classification: the output is a logit, not a probability
+
+For binary labels $y\in\{0,1\}$, let the *real-valued* boosting score be $F(x)\in\mathbb{R}$ and define the associated probability through the sigmoid
+
+<span id="eq-ch9-logit-score"></span>
+
+$$
+\boxed{p(x)=\sigma(F(x))=\frac1{1+e^{-F(x)}},\qquad F(x)=\log\frac{p(x)}{1-p(x)}.}\tag{9.42}
+$$
+
+A standalone logistic regression restricts $F(x)=x^\top\beta$; a logistic gradient-boosted tree model represents $F$ as a sum of tree corrections. The boosting function is therefore the *log-odds score* before the sigmoid, not the predicted class probability itself.
+
+### 9.7.10 Deriving logistic loss with an explicit scalar score variable
+
+To avoid overloading the letter $F$, let $z\in\mathbb{R}$ denote the *scalar output* of a function at one observation. Bernoulli negative log-likelihood is
+
+$$
+\ell(y,z)=-y\ln\sigma(z)-(1-y)\ln(1-\sigma(z)).
+$$
+
+Since $\sigma(z)=e^z/(1+e^z)$ and $1-\sigma(z)=1/(1+e^z)$,
+
+$$
+\begin{aligned}
+\ell(y,z)
+ &=-y\ln\frac{e^z}{1+e^z}-(1-y)\ln\frac1{1+e^z}\\
+ &=-yz+y\ln(1+e^z)+(1-y)\ln(1+e^z)\\
+ &=\boxed{\ln(1+e^z)-yz}.
+\end{aligned}
+$$
+
+Differentiate with respect to $z$, keeping the observed label $y$ fixed:
+
+<span id="eq-ch9-logistic-grad"></span>
+
+$$
+\boxed{\frac{\partial\ell(y,z)}{\partial z}=\frac{e^z}{1+e^z}-y=\sigma(z)-y.}\tag{9.43}
+$$
+
+Now substitute the current output $z=F_{m-1}(x_i)$:
+
+<span id="eq-ch9-logistic-pseudo"></span>
+
+$$
+\boxed{r_{im}=y_i-\sigma(F_{m-1}(x_i))=y_i-p_{m-1}(x_i).}\tag{9.44}
+$$
+
+These are negative gradients *with respect to the model's log-odds score at each observation*. We are not differentiating with respect to the whole tree's discrete splitting structure, and we are not differentiating with respect to a probability parameter as if the probability were unconstrained.
+
+For the full function-level interpretation, substitute $\partial_z\ell=\sigma(z)-y$ into [(9.38)](#eq-ch9-gateaux):
+
+<span id="eq-ch9-logistic-functional"></span>
+
+$$
+\boxed{D\mathcal L(F)[h]=\sum_{i=1}^n[\sigma(F(x_i))-y_i]h(x_i).}\tag{9.45}
+$$
+
+This derivative describes how an entire perturbation function $h$ changes the loss to first order. The correction tree is fitted to approximate the negative gradient values $y_i-\sigma(F(x_i))$.
+
+::: {.semantic-box .qf-definition}
+
+**Notation --- Functions and scalar outputs.** $F$ denotes a function; $F(x_i)$ is its scalar output at observation $i$; $z$ is a dummy scalar argument used for differentiation; $p_i=\sigma(F(x_i))$ is the corresponding probability; and $h_m$ is a correction function. Writing $\ell(y,F)$ in informal shorthand means $\ell(y,F(x))$ at a fixed $x$. The mathematically precise derivative is $\partial_z\ell(y,z)$ followed by evaluation at $z=F(x_i)$, or the directional derivative $D\mathcal L(F)[h]$ for the full function.
+
+:::
+
+### 9.7.11 Initialisation of logistic boosting and a pseudo-residual example
+
+::: {.semantic-box .qf-example #ex-ch9-initial-logistic-scores-and-pseudo-residuals}
+
+**Example 9.7.2 — Initial logistic scores and pseudo-residuals.**
+
+Determine the optimal constant logit and the associated negative gradients.
+
+:::
+
+We can also derive the initial constant *logit*. Set $F_0(x)=c$ and minimise
+
+$$
+L(c)=\sum_{i=1}^n[\ln(1+e^c)-y_ic]=n\ln(1+e^c)-c\sum_i y_i.
+$$
+
+Differentiating,
+
+$$
+L'(c)=n\sigma(c)-\sum_i y_i.
+$$
+
+For the sample positive proportion $\bar y\in(0,1)$, the optimum satisfies $\sigma(c)=\bar y$, hence
+
+<span id="eq-ch9-logit-initial"></span>
+
+$$
+\boxed{F_0(x)=\log\frac{\bar y}{1-\bar y},\qquad p_0(x)=\bar y.}\tag{9.46}
+$$
+
+If $\bar y=0$ or $1$, the unregularised optimal constant score diverges to $-\infty$ or $+\infty$; finite scores then require smoothing, a prior, a regularised initialisation or another convention. For a balanced sample, $\bar y=1/2$, so $F_0=0$ and $p_0=0.5$. If the labels are $(1,0,1,0)$, the initial pseudo-residual vector is
+
+$$
+\mathbf r_1=(0.5,-0.5,0.5,-0.5)^\top.
+$$
+
+A *regression* tree is fitted to these numerical corrections, even though the original problem is *classification*. The resulting function is added on the *logit scale*; its sigmoid-transformed output is the updated class probability.
+
+### 9.7.12 Descent identity for fitted regression trees
+
+::: {.semantic-box .qf-result #prop-ch9-descent-for-least-squares-gradient-trees}
+
+**Proposition 9.7.4 — Descent for least-squares gradient trees.**
+
+A tree fitted to negative gradients using unrestricted leaf means has directional derivative $-\sum_i h_m(x_i)^2$. A nonzero fitted prediction vector therefore gives strict local descent.
+
+:::
+
+**Proof.** If the tree $h_m$ is fitted by least squares to negative gradient targets $r_i$, with optimal leaf-mean predictions, then $\sum_i r_i h_i=\sum_i h_i^2$ by the leaf-mean argument above. Let $g_i=\partial_z\ell(y_i,F(x_i))=-r_i$. The directional derivative in direction $h_m$ is
+
+$$
+D\mathcal L(F)[h_m]=\sum_i g_i h_i=-\sum_i r_i h_i=-\sum_i h_i^2\le0.
+$$
+
+∎
+
+Thus, if a nonzero tree fits negative gradients using unconstrained squared-error leaf means, it gives a *strict local descent direction* for a differentiable empirical loss. A sufficiently small positive step decreases loss, under the usual continuity assumptions. This argument does not imply that an arbitrary large step, or every implementation's constrained update, necessarily improves the loss.
+
+### 9.7.13 Generalisation and the transition to second-order methods
+
+Boosting differs from bagging in the role of the number of trees. For bagging, increasing $B$ mainly improves approximation of the conditional randomized-ensemble average. For boosting, increasing $M$ advances a sequential optimisation trajectory and changes model complexity. Learning rate, iteration count, tree depth, leaf-size rules, feature subsampling and early stopping all affect generalisation. Choose them using time-safe development validation; a smaller learning rate is not automatically best. For classification, predicted logits must be converted to probabilities before Brier, log loss, calibration or expected-value decisions are assessed.
+
+Table [9.8](#tab-ch9-8) contrasts the two ensemble constructions.
+
+<span id="tab-ch9-8"></span>
+
+**Table 9.8.** Bagging and boosting compared.
+
+|  | Bagging / random forests | Gradient boosting |
+| --- | --- | --- |
+| Trees | Randomized and independently fitted conditional on data | Added sequentially, one correction at a time |
+| Fit target | Original response | Current negative loss-gradient values |
+| Output | Average (or votes) | Additive score, transformed if needed |
+| Tree count | Mainly controls finite-ensemble averaging | Also controls progress along optimisation path |
+| Typical base trees | Often deep | Often shallow |
+
+In Section [9.8](#sec-ch9-generalgradient), we will derive more general loss-specific updates, optimal corrections within leaves and second-order information. Those ideas lead to the modern gradient-boosted tree implementations developed in Section 9.9.
+
+## 9.8 General gradient boosting: loss-specific leaf corrections {#sec-ch9-generalgradient}
+
+The previous section introduced a sequential additive predictor $F_m(x)=F_{m-1}(x)+\eta h_m(x)$, derived the squared-error residual update and connected logistic boosting to gradient descent on *scores*. This section keeps the same principle but makes two separate operations explicit: (i) construct a tree approximating the *negative gradient* of a general loss, and (ii) having fixed its partition, optimise the numerical correction within each leaf under the *original loss*. It is not a second unrelated gradient-descent algorithm. The second operation is an additional optimisation over leaf values that happens to coincide with the first for squared error.
+
+### 9.8.1 Functions, outputs, gradients and leaves
+
+Let $(x_i,y_i)$ be training observations with $x_i\in\mathbb{R}^p$. At boosting iteration $m$, $F_{m-1}$ denotes the *current prediction function*, while $z_i=F_{m-1}(x_i)\in\mathbb{R}$ is its scalar output at observation $i$. Write the per-observation loss as $\ell(y,z)$, where $z$ is a dummy scalar argument: differentiation below is with respect to the *output* $z$, not initially with respect to a tree parameter or the feature vector $x$. The empirical loss is
+
+<span id="eq-ch9-general-loss"></span>
+
+$$
+\boxed{\mathcal L(F)=\sum_{i=1}^n\ell\bigl(y_i,F(x_i)\bigr).}\tag{9.47}
+$$
+
+For a general differentiable loss, define
+
+<span id="eq-ch9-grad-pseudores"></span>
+
+$$
+g_{im}=\left.\frac{\partial\ell(y_i,z)}{\partial z}\right|_{z=F_{m-1}(x_i)},\qquad
+ \boxed{r_{im}=-g_{im}.}\tag{9.48}
+$$
+
+The $r_{im}$ are called *pseudo-residuals*. They are numerical *negative gradients*, indicating locally beneficial changes to the current prediction *score*. The term is broader than an ordinary response residual $y_i-F(x_i)$: it depends on the chosen loss and prediction scale. For logistic loss $F$ is a logit and $r_{im}=y_i-\sigma(F_{m-1}(x_i))$; for half squared error it is exactly $y_i-F_{m-1}(x_i)$.
+
+Table [9.9](#tab-ch9-9) summarises the notation.
+
+<span id="tab-ch9-9"></span>
+
+**Table 9.9.** Boosting notation.
+
+| Symbol | Meaning |
+| --- | --- |
+| $F_{m-1}(x)$; $z_i$ | Current *function*; scalar score $F_{m-1}(x_i)$ |
+| $g_{im}$; $r_{im}$ | Loss gradient in scalar score; negative gradient, or pseudo-residual |
+| $h_m(x)$ | A new piecewise-constant correction tree |
+| $R_j$; $I_j$; $n_j$ | Feature-space leaf; indices assigned to it; its sample size |
+| $c_j$ | Leaf *mean pseudo-residual* from the initial least-squares tree |
+| $\gamma_{jm}$ | *Replacement* leaf value optimised against the original loss |
+| $\eta$ | Learning rate, scaling the applied score correction |
+
+### 9.8.2 Functional gradient descent as a directional derivative
+
+To update a whole function rather than only its $n$ observed values, consider a perturbation $F_\varepsilon(x)=F(x)+\varepsilon h(x)$. Under differentiability in the score, the chain rule gives
+
+<span id="eq-ch9-funcdir"></span>
+
+$$
+\begin{aligned}
+\left.\frac{d}{d\varepsilon}\mathcal L(F+\varepsilon h)\right|_{\varepsilon=0}
+ &=\sum_{i=1}^n\left.\partial_z\ell(y_i,z)\right|_{z=F(x_i)}h(x_i)\\
+ &=\boxed{D\mathcal L(F)[h]=\sum_{i=1}^n g_i h(x_i).}
+\end{aligned}\tag{9.49}
+$$
+
+If $D\mathcal L(F)[h]<0$, then sufficiently small *positive* steps in direction $h$ decrease empirical loss. In ordinary parameter gradient descent we move a coefficient vector along its negative gradient; here we try to move a *prediction function* in a useful direction.
+
+Why not update every training score separately, $F_{\rm new}(x_i)=F(x_i)-\eta g_i$? That supplies $n$ improved numerical predictions, but *not a rule for a new feature vector* $x_{\rm new}$. Gradient boosting therefore approximates the negative-gradient values using a function from a restricted learner class $\mathcal H$ (typically shallow regression trees):
+
+<span id="eq-ch9-pseudo-fit"></span>
+
+$$
+\boxed{h_m\in\arg\min_{h\in\mathcal H}\sum_{i=1}^n\bigl(r_{im}-h(x_i)\bigr)^2.}\tag{9.50}
+$$
+
+This is a standard squared-error regression-tree fit, even when the *original task* is classification. The new function allows a correction at both training and unseen observations. This observation repeats the basic construction from Section [9.7](#sec-ch9-boosting) because it is the *first stage* of the general algorithm, not a new kind of descent.
+
+### 9.8.3 Approximation of negative gradients by trees
+
+A regression tree is a piecewise-constant function, representable as a linear combination of simple *indicator functions*:
+
+<span id="eq-ch9-indic-approx"></span>
+
+$$
+\boxed{h_m(x)=\sum_{j=1}^J c_j\mathbf 1_{\{x\in R_j\}}.}\tag{9.51}
+$$
+
+Here $R_1,\ldots,R_J$ form the tree's disjoint terminal partition and $c_j$ is one constant for the observations in $R_j$. With *fixed* regions, least squares gives
+
+$$
+\boxed{c_j=\frac1{n_j}\sum_{i\in I_j}r_{im},\quad I_j=\{i:x_i\in R_j\},\quad n_j=|I_j|.}
+$$
+
+Thus a tree does *not* usually reproduce every pseudo-residual. It projects the $n$-vector of desired score changes onto the subspace of vectors that are constant on each leaf. The fitting problem is generally nonlinear/combinatorial in the regions $R_j$ because CART also searches over splitting variables and thresholds; it is linear in $c_j$ *once the partition is fixed*.
+
+For example, suppose five pseudo-residuals belong to one leaf:
+
+$$
+(r_1,\ldots,r_5)=(0.5,-0.5,-0.5,-0.5,-0.5).
+$$
+
+The closest constant in squared-error sense is $c=(-1.5)/5=-0.3$, so the fitted values are $(-0.3,-0.3,-0.3,-0.3,-0.3)$. This is an *approximation to the gradient*, not a claim that all individual gradients equal $-0.3$.
+
+Figure [9.18](#fig-ch9-18) separates tree construction from leaf optimisation.
+
+<span id="fig-ch9-18"></span>
+
+![](figures/figure_9.18_gradient_boosting_stages.png){fig-alt="Figure 9.18 — gradient boosting stages"}
+
+**Figure 9.18.** The two optimisation stages in general first-order gradient boosting.
+
+### 9.8.4 Why the fitted tree is a local descent direction
+
+::: {.semantic-box .qf-result #prop-ch9-local-descent-in-leaf-coordinates}
+
+**Proposition 9.8.1 — Local descent in leaf coordinates.**
+
+For a differentiable loss and a tree fitted by least squares to negative gradients with unrestricted leaf means, the directional derivative is $-\sum_j n_j c_j^2$.
+
+:::
+
+**Proof.** Suppose we fit a regression tree by squared error to $r_{im}=-g_{im}$ and set its leaf predictions to the exact within-leaf means $c_j$. Grouping the directional derivative by leaf gives
+
+$$
+\begin{aligned}
+D\mathcal L(F_{m-1})[h_m]
+ &=\sum_i g_{im}h_m(x_i)=-\sum_j c_j\sum_{i\in I_j}r_{im}\\
+ &=-\sum_j c_j(n_jc_j)
+ =\boxed{-\sum_{j=1}^J n_jc_j^2\le0.}
+\end{aligned}
+$$
+
+∎
+
+If any $c_j\ne0$, the derivative is negative and, for sufficiently small positive steps under smoothness, this gives a genuine local decrease in the original loss. No general claim is made that a large step must improve the loss. In particular, restricted leaf weights, complex penalties or other implementation modifications can alter this identity.
+
+### 9.8.5 Original-loss optimisation on a fixed partition
+
+The first optimisation in [(9.50)](#eq-ch9-pseudo-fit) minimises squared error on the pseudo-residuals, *not* the original prediction loss. Specifically, it minimises
+
+$$
+\sum_i(r_{im}-h(x_i))^2\qquad\text{rather than}\qquad\sum_i\ell(y_i,F_{m-1}(x_i)+h(x_i)).
+$$
+
+The partition $R_1,\ldots,R_J$ groups training observations with similar desired score changes, but the best magnitudes for the original loss need not be the means $c_j$.
+
+::: {.semantic-box .qf-result}
+
+**Replacement, not addition.** After choosing the regions $R_j$, we replace the original leaf means $c_j$ by new leaf weights $\gamma_{jm}$. We do *not* ordinarily use $c_j+\gamma_{jm}$ as the new leaf value. The final correction tree is
+
+$$
+h_m^{\mathrm{final}}(x)=\sum_{j=1}^J\gamma_{jm}\mathbf1_{\{x\in R_j\}},\qquad
+ F_m(x)=F_{m-1}(x)+\eta h_m^{\mathrm{final}}(x).
+$$
+
+The learning rate $\eta$ scales the correction *after* the full unshrunk leaf value has been optimised.
+
+:::
+
+In one leaf $R_j$, write $F_i=F_{m-1}(x_i)$. Its loss-minimising *unshrunk* correction is defined by the original loss.
+
+::: {.semantic-box .qf-definition #def-ch9-exactleaf}
+
+**Definition 9.8.2 — Original-loss leaf correction.**
+
+For a fixed leaf and current scores, define an unshrunk correction by
+
+<span id="eq-ch9-exactleaf"></span>
+
+$$
+\gamma_{jm}^\star\in\arg\min_{\gamma\in\mathbb{R}}\sum_{i\in I_j}\ell(y_i,F_i+\gamma).\tag{9.52}
+$$
+
+:::
+
+When the minimiser is finite, interior and differentiable, its first-order condition is
+
+$$
+\boxed{\sum_{i\in I_j}\left.\partial_z\ell(y_i,z)\right|_{z=F_i+\gamma_{jm}^\star}=0.}
+$$
+
+The regions are fixed, so for a decomposable loss the individual leaf corrections can be optimised independently. This second stage first appeared conceptually in the transition from Section [9.7](#sec-ch9-boosting) to Section [9.8](#sec-ch9-generalgradient): squared-error residual fitting already solves it automatically, but logistic loss makes the distinction visible.
+
+### 9.8.6 Exact leaf optimisation for squared error
+
+::: {.semantic-box .qf-result #prop-ch9-squared-error-leaf-correction}
+
+**Proposition 9.8.3 — Squared-error leaf correction.**
+
+With squared-error loss, the exact correction on a nonempty fixed leaf equals its mean current residual.
+
+:::
+
+**Proof.** For $\ell(y,z)=\frac12(y-z)^2$, the leaf objective is $\frac12\sum_{i\in I_j}(y_i-F_i-\gamma)^2$. Differentiation gives
+
+$$
+0=\sum_{i\in I_j}(F_i+\gamma-y_i)
+ \quad\Longrightarrow\quad
+ \boxed{\gamma_{jm}^\star=\frac1{n_j}\sum_{i\in I_j}(y_i-F_i).}
+$$
+
+∎
+
+The pseudo-residual $r_i=y_i-F_i$ is the true response residual, and its mean $c_j$ *equals* the exact original-loss optimum $\gamma_{jm}^\star$. This is why Section [9.7](#sec-ch9-boosting) did not need a separate optimisation of leaf values.
+
+### 9.8.7 Exact logistic leaf optimisation
+
+::: {.semantic-box .qf-result #prop-ch9-exact-logistic-leaf-correction}
+
+**Proposition 9.8.4 — Exact logistic leaf correction.**
+
+For finite current logits in a nonempty leaf, a finite unconstrained optimum exists uniquely when both classes occur; it matches the sum of fitted probabilities to the sum of observed labels. For equal current logits the solution is an explicit log-odds shift.
+
+:::
+
+**Proof.** For binary outcomes $y_i\in\{0,1\}$, the score $F_i$ is a logit, the probability is $p_i=\sigma(F_i)$, and
+
+$$
+\ell(y,z)=\ln(1+e^z)-yz,\qquad
+ \sigma(z)=\frac{1}{1+e^{-z}}.
+$$
+
+At a particular leaf, applying a common score change $\gamma$ gives
+
+$$
+L_j(\gamma)=\sum_{i\in I_j}\left[\ln(1+e^{F_i+\gamma})-y_i(F_i+\gamma)\right].
+$$
+
+Differentiating once,
+
+$$
+L_j'(\gamma)=\sum_{i\in I_j}[\sigma(F_i+\gamma)-y_i].
+$$
+
+An interior optimum therefore satisfies
+
+<span id="eq-ch9-logit-leafcondition"></span>
+
+$$
+\boxed{\sum_{i\in I_j}\sigma(F_i+\gamma_j^\star)=\sum_{i\in I_j}y_i.}\tag{9.53}
+$$
+
+The average fitted *probability* in that leaf, before shrinkage, matches its empirical fraction of positives. Differentiating twice,
+
+$$
+L_j''(\gamma)=\sum_{i\in I_j}\sigma(F_i+\gamma)[1-\sigma(F_i+\gamma)]>0
+$$
+
+for finite logits and a nonempty leaf. Thus this is strictly convex; if both classes occur, it has a unique finite minimum. A pure-positive leaf has its minimum only as $\gamma\to+\infty$ and a pure-negative leaf only as $\gamma\to-\infty$, unless one regularises or constrains the correction.
+
+When all scores are equal, $F_i=c$ in the same leaf, write $k_j=\sum_{i\in I_j}y_i$. Equation [(9.53)](#eq-ch9-logit-leafcondition) reduces to $\sigma(c+\gamma_j^\star)=k_j/n_j$, and hence
+
+<span id="eq-ch9-logit-exact-special"></span>
+
+$$
+\boxed{\gamma_j^\star=\log\frac{k_j}{n_j-k_j}-c,\qquad0<k_j<n_j.}\tag{9.54}
+$$
+
+∎
+
+For unequal $F_i$, the original nonlinear first-order equation may be solved numerically; generally no simple closed form exists.
+
+### 9.8.8 Worked comparison: mean pseudo-residual versus exact logistic correction
+
+::: {.semantic-box .qf-example #ex-ch9-comparing-two-leaf-corrections}
+
+**Example 9.8.1 — Comparing two leaf corrections.**
+
+Consider a leaf with outcomes $(1,0,0,0,0)$ and current scores $F_i=0$. Compare the fitted mean pseudo-residual with the optimum of the original Bernoulli loss.
+
+:::
+
+**Solution.** Every current probability equals $1/2$. The pseudo-residual vector is
+
+$$
+r=(0.5,-0.5,-0.5,-0.5,-0.5)^\top,\qquad c=\frac{0.5-4(0.5)}5=-0.3.
+$$
+
+Here $c$ is the least-squares leaf mean. Applying $-0.3$ to the logit would produce $\sigma(-0.3)\simeq0.426$, moving toward, but not reaching, the empirical probability $1/5$.
+
+Instead, for logistic loss the one-leaf objective is
+
+$$
+L(\gamma)=5\ln(1+e^\gamma)-\gamma,\qquad L'(\gamma)=5\sigma(\gamma)-1.
+$$
+
+Setting $L'(\gamma)=0$ yields $\sigma(\gamma^\star)=1/5$, so
+
+<span id="eq-ch9-oneleaflogit"></span>
+
+$$
+\boxed{\gamma^\star=\ln\frac{1/5}{4/5}=-\ln4\simeq-1.3863,\quad c=-0.3.}\tag{9.55}
+$$
+
+The numbers differ because the *first* objective fits negative-gradient data by least squares, whereas the *second* minimises the original logistic loss within the fixed region. Crucially, $\gamma^\star$ *replaces* $c$: it is not added to $c$. With $\eta=0.5$ the actual logit adjustment would be $\eta\gamma^\star\simeq-0.6931$, producing probability $1/3$, rather than moving all the way to $1/5$ in one iteration.
+
+### 9.8.9 Second-order Taylor approximation and Newton leaf values
+
+::: {.semantic-box .qf-result #prop-ch9-newton-leaf-correction}
+
+**Proposition 9.8.5 — Newton leaf correction.**
+
+When the total curvature $H_j>0$, the quadratic Taylor model on a fixed leaf has unique minimiser $-G_j/H_j$.
+
+:::
+
+**Proof.** The exact logistic leaf problem need not be solved from scratch: expand the original loss about the current scores $F_i$. Introduce $g_i=\partial_z\ell(y_i,z)|_{F_i}$ and $a_i=\partial_z^2\ell(y_i,z)|_{F_i}$. *We use $a_i$ for curvature to avoid reusing $h$ for both a Hessian and a correction tree.* Taylor's theorem gives
+
+$$
+\ell(y_i,F_i+\gamma)\approx\ell(y_i,F_i)+g_i\gamma+\frac12a_i\gamma^2.
+$$
+
+Define $G_j=\sum_{i\in I_j}g_i$ and $H_j=\sum_{i\in I_j}a_i$. Dropping the constant term, the leaf objective is approximately
+
+$$
+Q_j(\gamma)=G_j\gamma+\tfrac12H_j\gamma^2.
+$$
+
+Its derivative is $G_j+H_j\gamma$, so if $H_j>0$,
+
+<span id="eq-ch9-Newtonleaf"></span>
+
+$$
+\boxed{\gamma_j^{\rm Newton}=-\frac{G_j}{H_j}.}\tag{9.56}
+$$
+
+∎
+
+For Bernoulli log loss,
+
+$$
+g_i=p_i-y_i,\qquad a_i=p_i(1-p_i),\qquad
+ \boxed{\gamma_j^{\rm Newton}=\frac{\sum_{i\in I_j}(y_i-p_i)}{\sum_{i\in I_j}p_i(1-p_i)}.}
+$$
+
+Contrast the *mean pseudo-residual* $c_j=n_j^{-1}\sum_i(y_i-p_i)$, which divides by leaf size, with a Newton update, which divides the total negative gradient by *total curvature*. They need not agree. A small Hessian can lead to a large Newton step, motivating numerical safeguards and regularisation.
+
+### 9.8.10 Complete two-leaf logistic boosting example
+
+::: {.semantic-box .qf-example #ex-ch9-two-leaf-logistic-boosting}
+
+**Example 9.8.2 — Two-leaf logistic boosting.**
+
+Calculate leaf corrections, the shrunk score updates and the resulting probabilities.
+
+:::
+
+Let $x_i=i$, $i=1,\ldots,10$, with binary outcomes
+
+$$
+(y_1,\ldots,y_{10})=(0,1,0,0,0,1,1,1,0,1).
+$$
+
+Five outcomes are positive and five negative. The optimal initial constant logit is $F_0=\log(0.5/0.5)=0$, and every probability is $p_i=0.5$. Consequently the pseudo-residuals are
+
+$$
+\mathbf r=(-0.5,0.5,-0.5,-0.5,-0.5,0.5,0.5,0.5,-0.5,0.5)^\top.
+$$
+
+An optimal regression stump (one CART split) for these pseudo-residuals uses $x\le5.5$. The left leaf has one positive among five; the right leaf has four positives among five. Their pseudo-residual means are $c_L=-0.3$ and $c_R=0.3$. Since all current scores equal zero, exact logistic-loss correction values follow from [(9.54)](#eq-ch9-logit-exact-special):
+
+$$
+\boxed{\gamma_L^\star=\log(1/4)=-\ln4,\qquad\gamma_R^\star=\log(4/1)=\ln4.}
+$$
+
+With learning rate $\eta=1/2$, the updated logits are $\mp\ln2$, so predicted probabilities are $p_L=1/3$ and $p_R=2/3$, respectively. The original total log loss is $10\ln2\simeq6.9315$. The updated total log loss is
+
+$$
+2\left[-\ln\frac13-4\ln\frac23\right]\simeq\boxed{5.4409}.
+$$
+
+Table [9.10](#tab-ch9-10) compares the two leaf corrections.
+
+<span id="tab-ch9-10"></span>
+
+**Table 9.10.** Logistic leaf corrections.
+
+| Leaf-correction method | Left value | Right value |
+| --- | --- | --- |
+| Mean pseudo-residual $c_j$ | $-0.3000$ | $+0.3000$ |
+| Newton quadratic approximation | $-1.2000$ | $+1.2000$ |
+| Exact logistic-loss minimiser | $-1.3863$ | $+1.3863$ |
+
+Indeed, initially $a_i=p_i(1-p_i)=1/4$. Thus each five-observation leaf has $H_j=1.25$, with aggregated gradient $G_L=1.5$, $G_R=-1.5$, giving Newton values $\mp1.5/1.25=\mp1.2$. The Newton values are approximate optima of the quadratic Taylor expansion, not exact logistic optima.
+
+Figure [9.19](#fig-ch9-19) compares residual and original-loss corrections.
+
+<span id="fig-ch9-19"></span>
+
+![](figures/figure_9.19_logistic_leaf_corrections.png){fig-alt="Figure 9.19 — logistic leaf corrections"}
+
+**Figure 9.19.** Initial pseudo-residual means and optimised logistic leaf values, followed by shrinkage.
+
+### 9.8.11 Other losses, regularisation and early stopping
+
+The same construction applies to other smooth losses. For $\ell(y,z)=\frac12(y-z)^2$, $g=z-y$ and $a=1$; for Bernoulli log loss, $g=\sigma(z)-y$ and $a=\sigma(z)(1-\sigma(z))$; for Poisson negative log-likelihood with log link, ignoring a $y$-only constant, $\ell(y,z)=e^z-yz$, so $g=e^z-y$, $a=e^z$ and $z$ represents log intensity. Nonsmooth losses (such as absolute deviation) need subgradient or alternative leaf-optimization treatments.
+
+To shrink overly large leaf corrections, introduce a Ridge-like leaf penalty $\frac\lambda2\gamma^2$. The quadratic leaf approximation becomes $G_j\gamma+\frac12(H_j+\lambda)\gamma^2$, with
+
+$$
+\boxed{\gamma_{j,\lambda}^\star=-\frac{G_j}{H_j+\lambda},\quad H_j+\lambda>0.}
+$$
+
+Unlike CART's complexity penalty $\alpha|T|$ in Section [9.4](#sec-ch9-pruning), $\lambda$ here penalises *leaf-weight magnitudes*. A separate penalty on the *number of leaves* is derived in the next section. Boosting's iteration count $M$, learning rate $\eta$, maximum tree depth, leaf constraints and early stopping together determine model complexity. Select all these using development validation, with purging and point-in-time features when target intervals overlap or the task is chronological.
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- The two stages of gradient boosting.** Stage 1 uses a least-squares tree to approximate the negative-gradient values at training points, yielding leaf regions and their initial means $c_j$. Stage 2, when used, *keeps the regions fixed and replaces* $c_j$ with original-loss-optimal corrections $\gamma_j$ (or Newton approximations). For squared error these coincide. For logistic loss they generally differ, and the score update is on the *logit* scale. Modern second-order GBDT methods use gradients and curvature directly to choose *both* splits and leaf weights; they need not first fit an ordinary CART tree to pseudo-residuals.
+
+:::
+
+## 9.9 Modern gradient-boosted trees: XGBoost, LightGBM and CatBoost {#sec-ch9-modern-gbdt}
+
+Gradient boosting is a *mathematical method*, whereas XGBoost, LightGBM and CatBoost are software systems implementing related, but not identical, procedures. First we derive the regularised second-order tree objective and the split-gain formula central to XGBoost. Then we examine the computational and statistical choices associated with LightGBM and CatBoost. We finish by integrating the detailed questions about the parent denominator, random permutations, prediction shift and leaf-wise versus level-wise tree growth.
+
+### 9.9.1 Why second-order boosting can bypass an initial residual-fitting tree
+
+In the first-order construction of Section [9.8](#sec-ch9-generalgradient), an initial CART tree approximated $r_i=-g_i$ by leaf means $c_j$, then optimised original-loss corrections $\gamma_j$ within the fixed regions. The second-order approach works directly with $g_i$ and the loss curvature $a_i$, using their *aggregated values* to score candidate splits and assign leaf weights. There need not be a separate preliminary tree trained by ordinary squared error on pseudo-residuals.
+
+Let $z_i=F_{m-1}(x_i)$ and propose an unshrunk new tree $f_m$. Expand the empirical loss to second order at the current score:
+
+$$
+\begin{aligned}
+\ell(y_i,z_i+u)&\approx\ell(y_i,z_i)+g_i u+\tfrac12 a_i u^2,\\
+ g_i&=\left.\partial_z\ell(y_i,z)\right|_{z=z_i},\qquad
+ a_i=\left.\partial_z^2\ell(y_i,z)\right|_{z=z_i}.
+\end{aligned}
+$$
+
+Using $u=f_m(x_i)$ and dropping terms independent of the proposed tree yields
+
+<span id="eq-ch9-xgbquad"></span>
+
+$$
+\boxed{\widetilde{\mathcal L}(f_m)=\sum_{i=1}^n\left[g_i f_m(x_i)+\frac12a_i f_m(x_i)^2\right].}\tag{9.57}
+$$
+
+This is a *local quadratic approximation* in the new tree's output. Its improvement is not automatically the *exact* decrease in the original loss, particularly after shrinkage or an approximation to the best split.
+
+### 9.9.2 Tree-as-leaf-weights representation and aggregate derivatives
+
+Let a tree have $J$ leaves indexed by $1,\ldots,J$. A mapping $q(x)\in\{1,\ldots,J\}$ tells us which leaf receives feature vector $x$; let $w_j$ be the numerical correction at leaf $j$. Then
+
+<span id="eq-ch9-xgbtree"></span>
+
+$$
+\boxed{f_m(x)=w_{q(x)}=\sum_{j=1}^Jw_j\mathbf1_{\{x\in R_j\}}.}\tag{9.58}
+$$
+
+The $w_j$ are the same mathematical kind of *leaf correction* as $\gamma_j$ in Section 9.8. We change notation to match standard discussions of modern GBDT methods. Let
+
+$$
+I_j=\{i:q(x_i)=j\},\qquad
+ \boxed{G_j=\sum_{i\in I_j}g_i,\quad H_j=\sum_{i\in I_j}a_i.}
+$$
+
+Because every observation in leaf $j$ shares weight $w_j$, grouping [(9.57)](#eq-ch9-xgbquad) by leaves gives
+
+<span id="eq-ch9-xgb-leafsum"></span>
+
+$$
+\begin{aligned}
+\widetilde{\mathcal L}(f_m)
+ &=\sum_{j=1}^J\sum_{i\in I_j}\left[g_iw_j+\frac12a_iw_j^2\right]\\
+ &=\boxed{\sum_{j=1}^J\left[G_jw_j+\frac12H_jw_j^2\right].}
+\end{aligned}\tag{9.59}
+$$
+
+For a fixed partition, all individual derivatives have been compressed into two sufficient statistics for this quadratic leaf objective, $G_j$ and $H_j$.
+
+### 9.9.3 Complexity penalties and the regularised objective
+
+A useful regulariser penalises (i) the number of terminal leaves, and (ii) the squared magnitudes of their corrections:
+
+::: {.semantic-box .qf-definition #def-ch9-xgbomega}
+
+**Definition 9.9.1 — Boosted-tree complexity penalty.**
+
+For $J$ terminal leaves with weights $w_j$, define
+
+<span id="eq-ch9-xgbomega"></span>
+
+$$
+\Omega(f_m)=\gamma_{\mathrm{split}}J+\frac\lambda2\sum_{j=1}^Jw_j^2,\qquad\gamma_{\mathrm{split}},\lambda\ge0.\tag{9.60}
+$$
+
+:::
+
+The notation $\gamma_{\mathrm{split}}$ makes clear that this is the *cost per leaf*; XGBoost documentation calls the corresponding parameter `gamma`, alias `min_split_loss`. It is different from the $\gamma_j$ corrections of Section 9.8. The leaf penalty parallels CART's $\alpha|T|$ but applies to a distinct, locally approximated boosting objective; the parameters are not numerically equivalent. The $\lambda$ term is analogous to Ridge regularisation, shrinking leaf corrections.
+
+Combining [(9.59)](#eq-ch9-xgb-leafsum) and [(9.60)](#eq-ch9-xgbomega), we obtain
+
+<span id="eq-ch9-xgbobj"></span>
+
+$$
+\boxed{\widetilde{\mathcal J}(f_m)=\sum_{j=1}^J\left[G_jw_j+\frac12(H_j+\lambda)w_j^2\right]+\gamma_{\mathrm{split}}J.}\tag{9.61}
+$$
+
+We assume $H_j+\lambda>0$ for the following unconstrained minimisations.
+
+### 9.9.4 Optimal regularised leaf weight and best structure score
+
+::: {.semantic-box .qf-result #prop-ch9-optimal-regularised-weights-and-structure-score}
+
+**Proposition 9.9.2 — Optimal regularised weights and structure score.**
+
+If every $H_j+\lambda>0$, the unique weights minimising the quadratic penalised objective are $w_j^\star=-G_j/(H_j+\lambda)$; substituting them yields the optimal structure score.
+
+:::
+
+**Proof.** For a *fixed partition*, the objective separates into one quadratic for each $w_j$. Differentiating its nonconstant part,
+
+$$
+\frac{d}{dw_j}\left[G_jw_j+\frac12(H_j+\lambda)w_j^2\right]=G_j+(H_j+\lambda)w_j.
+$$
+
+Therefore
+
+<span id="eq-ch9-xgb-opt-weight"></span>
+
+$$
+\boxed{w_j^\star=-\frac{G_j}{H_j+\lambda}.}\tag{9.62}
+$$
+
+Substituting back,
+
+$$
+\begin{aligned}
+G_jw_j^\star+\frac12(H_j+\lambda)(w_j^\star)^2
+ &=-\frac{G_j^2}{H_j+\lambda}+\frac12\frac{G_j^2}{H_j+\lambda}\\
+ &=\boxed{-\frac12\frac{G_j^2}{H_j+\lambda}}.
+\end{aligned}
+$$
+
+The optimised score of the given tree is consequently
+
+<span id="eq-ch9-xgb-structure"></span>
+
+$$
+\boxed{\widetilde{\mathcal J}^{\star}(T)=-\frac12\sum_{j=1}^J\frac{G_j^2}{H_j+\lambda}+\gamma_{\mathrm{split}}J.}\tag{9.63}
+$$
+
+∎
+
+A lower value is better. The global search over all possible partitions remains combinatorial, so practical algorithms make greedy split decisions subject to structural constraints and approximation choices.
+
+### 9.9.5 Derivation of the regularised split-gain formula
+
+::: {.semantic-box .qf-result #prop-ch9-regularised-split-gain}
+
+**Proposition 9.9.3 — Regularised split gain.**
+
+For positive penalised curvatures, the gain is the optimised unsplit-parent cost minus the optimised two-child cost, including the net cost of one extra leaf.
+
+:::
+
+**Proof.** Suppose a current *parent leaf* $P$ would be split into left and right children $L,R$. Additivity gives
+
+$$
+\boxed{G_P=G_L+G_R,\qquad H_P=H_L+H_R.}
+$$
+
+*Before splitting*, the parent is **one leaf with one weight** and has optimised contribution
+
+$$
+Q_P^\star=-\frac12\frac{G_P^2}{H_P+\lambda}+\gamma_{\rm split}.
+$$
+
+*After splitting*, the two children each have their own optimised leaf weight, with combined contribution
+
+$$
+Q_{L,R}^\star=-\frac12\frac{G_L^2}{H_L+\lambda}-\frac12\frac{G_R^2}{H_R+\lambda}+2\gamma_{\rm split}.
+$$
+
+Define $\mathrm{Gain}=Q_P^\star-Q_{L,R}^\star$. Subtract carefully:
+
+<span id="eq-ch9-xgb-gain"></span>
+
+$$
+\boxed{\begin{aligned}
+ \mathrm{Gain}={}&\frac12\left[
+ \frac{G_L^2}{H_L+\lambda}+
+ \frac{G_R^2}{H_R+\lambda}-
+ \frac{(G_L+G_R)^2}{H_L+H_R+\lambda}\right]
+ -\gamma_{\rm split}.
+ \end{aligned}}\tag{9.64}
+$$
+
+∎
+
+The three fractions represent the optimised quadratic improvements available from the left child, the right child and the *unsplit parent*, respectively. The last $\gamma_{\rm split}$ is the *net increase in leaf-count penalty*, because two leaves replace one.
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- The parent penalty is applied once.** The *unsplit parent* has only *one* leaf weight $w_P$ and hence only one L2 penalty $(\lambda/2)w_P^2$. Its quadratic coefficient is $H_P+\lambda=H_L+H_R+\lambda$. The *children* have *two different* weights $w_L,w_R$, each with their own denominator $H_L+\lambda$ and $H_R+\lambda$. One must compare two distinct optimised models, not add the children's denominators to construct a parent denominator.
+
+:::
+
+Figure [9.20](#fig-ch9-20) illustrates the parent and child penalties.
+
+<span id="fig-ch9-20"></span>
+
+![](figures/figure_9.20_xgboost_parent_denominator.png){fig-alt="Figure 9.20 — xgboost parent denominator"}
+
+**Figure 9.20.** The parent-denominator term in the XGBoost gain formula.
+
+### 9.9.6 Complete numerical split example: ten binary observations
+
+::: {.semantic-box .qf-example #ex-ch9-second-order-split-search}
+
+**Example 9.9.1 — Second-order split search.**
+
+Compute gradients, curvatures, optimal weights and gains for the binary sample.
+
+:::
+
+Reuse the ten observations $x_i=i$ with labels
+
+$$
+y=(0,1,0,0,0,1,1,1,0,1),\qquad F_0=0,\quad p_i=1/2.
+$$
+
+For logistic loss $g_i=p_i-y_i$, so $g_i=+0.5$ when $y_i=0$ and $-0.5$ when $y_i=1$. Every curvature is $a_i=p_i(1-p_i)=0.25$. Thus the parent has $G_P=0$ and $H_P=10(0.25)=2.5$. Choose $\lambda=1$ and $\gamma_{\rm split}=0.2$.
+
+For candidate split $x\le5.5$, the left five observations have one positive and four negatives; the right five have four positives and one negative:
+
+$$
+G_L=4(0.5)-1(0.5)=1.5,\quad H_L=1.25,\qquad
+ G_R=1(0.5)-4(0.5)=-1.5,\quad H_R=1.25.
+$$
+
+The optimal regularised leaf weights are
+
+$$
+\boxed{w_L^\star=-\frac{1.5}{2.25}=-\frac23,\qquad w_R^\star=+\frac23.}
+$$
+
+The gain is
+
+$$
+\begin{aligned}
+\mathrm{Gain}(5.5)
+ &=\frac12\left[\frac{2.25}{2.25}+\frac{2.25}{2.25}-\frac{0}{3.5}\right]-0.2\\
+ &=\boxed{0.8}.
+\end{aligned}
+$$
+
+Two alternatives illustrate greedy comparison: Table [9.11](#tab-ch9-11) compares the numerical split gains.
+
+<span id="tab-ch9-11"></span>
+
+**Table 9.11.** Second-order split comparison.
+
+| Candidate split | Aggregated statistics $(G_L,H_L;G_R,H_R)$ | Gain | Split? |
+| --- | --- | --- | --- |
+| $x\le3.5$ | $(0.5,0.75;-0.5,1.75)$ | $-0.0831$ | No |
+| $x\le4.5$ | $(1,1;-1,1.5)$ | $0.2500$ | Possible |
+| $x\le5.5$ | $(1.5,1.25;-1.5,1.25)$ | $0.8000$ | Best of shown |
+
+The $x\le3.5$ candidate is rejected by the positive-gain requirement; the $x\le4.5$ candidate improves the objective, but less than the $x\le5.5$ candidate. These are only three of the thresholds: a full greedy scan checks all admissible thresholds.
+
+With learning rate $\eta=0.3$, the *applied* score changes are $\mp0.3(2/3)=\mp0.2$. Updated probabilities are
+
+$$
+\boxed{p_1(x)=\begin{cases}\sigma(-0.2)\simeq0.4502,&x\le5.5,\\\sigma(0.2)\simeq0.5498,&x>5.5.\end{cases}}
+$$
+
+The gain $0.8$ is a gain in the *optimised regularised quadratic approximation*, not automatically an exact $0.8$ decrease in Bernoulli log loss, especially after learning-rate shrinkage. The following boosting iteration recalculates all gradients and curvatures using these new probabilities.
+
+### 9.9.7 Additional regularisation: minimum child curvature and L1 weights
+
+The minimum Hessian sum in a child can be constrained. For logistic loss $a_i=p_i(1-p_i)$, so $H_j$ measures an aggregate local curvature rather than merely the number of observations; five almost-certain outcomes can provide less curvature than five uncertain outcomes. In XGBoost this relates to `min_child_weight`. A split-penalty parameter $\gamma_{\rm split}$ can require a worthwhile gain; depth, leaf count and sampling constraints control tree complexity.
+
+Adding an L1 penalty $\alpha_{\rm L1}|w_j|$ to a leaf gives
+
+$$
+Q_j(w)=G_jw+\tfrac12(H_j+\lambda)w^2+\alpha_{\rm L1}|w|.
+$$
+
+Define the soft-thresholding operator $S_a(u)=\operatorname{sign}(u)(|u|-a)_+$. For $H_j+\lambda>0$, the minimiser is
+
+$$
+\boxed{w_j^\star=-\frac{S_{\alpha_{\rm L1}}(G_j)}{H_j+\lambda}.}
+$$
+
+As in Lasso (Chapter 5), sufficiently weak gradient signals can be shrunk exactly to zero. The XGBoost library parameter named `alpha` or `reg_alpha` refers to *L1 leaf-weight regularisation*: it should not be confused with *CART cost-complexity* $\alpha$ from Section [9.4](#sec-ch9-pruning).
+
+### 9.9.8 LightGBM: histogram-based threshold evaluation
+
+LightGBM emphasises efficient implementation of gradient-boosted trees, commonly through *histogram-based* split finding. Instead of searching all adjacent distinct values of a continuous predictor, the algorithm discretizes it into a smaller collection of bins. At bin $k$, accumulate gradients and curvatures
+
+$$
+\boxed{G_k^{\rm bin}=\sum_{i\in\text{bin }k}g_i,\qquad H_k^{\rm bin}=\sum_{i\in\text{bin }k}a_i.}
+$$
+
+For a candidate split after bin $K$, use cumulative sums
+
+$$
+G_L(K)=\sum_{k\le K}G_k^{\rm bin},\qquad H_L(K)=\sum_{k\le K}H_k^{\rm bin},
+$$
+
+and set $G_R=G_P-G_L$, $H_R=H_P-H_L$. Plug these into an appropriate split-gain criterion. Using $K$ bins rather than all original numeric values can substantially reduce split-search work, though split locations are approximated by bin boundaries. Histogram-based approaches are also supported by other modern boosting implementations; they are not unique to LightGBM.
+
+### 9.9.9 LightGBM: the distinction between level-wise and leaf-wise growth
+
+The central tree-growth distinction is *which existing leaf to split next*. In level-wise growth, eligible nodes are expanded by depth in a broadly breadth-first fashion. In *leaf-wise (best-first)* growth, each available leaf's best candidate split gain is evaluated; the leaf with the *largest* gain is expanded next, even when this creates an unbalanced tree. **LightGBM uses leaf-wise, best-first growth by default.**
+
+For instance, if three current leaves have best available gains $(0.8,0.2,1.7)$, a leaf-wise algorithm chooses the third leaf. It then reevaluates the new candidate set; it does not have to expand the first two leaves simply to keep the tree balanced. The same structural freedom can overfit small regions, so `num_leaves`, `max_depth` and `min_data_in_leaf` are important.
+
+Figure [9.21](#fig-ch9-21) contrasts two growth policies.
+
+<span id="fig-ch9-21"></span>
+
+![](figures/figure_9.21_levelwise_leafwise_growth.png){fig-alt="Figure 9.21 — levelwise leafwise growth"}
+
+**Figure 9.21.** Idealised balanced level-wise growth versus potentially unbalanced leaf-wise growth.
+
+### 9.9.10 LightGBM: GOSS and EFB are efficiency techniques
+
+*Gradient-based One-Side Sampling (GOSS)* preferentially retains observations with large gradient magnitudes, samples a fraction of the small-gradient observations and reweights the sampled contributions to approximate split statistics. The intuition is that large-gradient observations may convey important information about where the current predictor remains poorly fitted. GOSS is an *optional* sampling strategy, not a universal claim about every LightGBM configuration.
+
+*Exclusive Feature Bundling (EFB)* compresses sparse feature columns that are mutually or approximately mutually exclusive (rarely nonzero simultaneously), reducing the effective feature count while preserving most useful split information. Neither GOSS nor EFB changes the basic definition of the predictive loss or the fact that the algorithm builds a sequence of correction trees.
+
+### 9.9.11 CatBoost: categorical encoding and the permutation $\pi$
+
+A categorical predictor, such as a horse's *trainer identity*, needs to be made usable for numerical split search. One possible derived feature is a smoothed historical success rate. But using the *whole* training dataset to compute each observation's category mean can expose the observation's *own* target in its predictor, creating direct target leakage.
+
+CatBoost's ordered target-statistic principle introduces a permutation $\pi$ of the training indices $\{1,\ldots,n\}$. The notation $\pi(k)$ means *the index of the observation placed at position $k$ in the permutation*; $k$ is not necessarily chronological time. For example, if the chronological order is $(Z_1,Z_2,Z_3,Z_4)$ but $\pi=(3,1,4,2)$, then the permutation order is $(Z_3,Z_1,Z_4,Z_2)$. Here $\pi(1)=3$ and $\pi(2)=1$. It is possible that $\pi(1000)=1$: the oldest observation is then placed last in the permutation of 1000 rows.
+
+Let $c_i$ denote the categorical identity and $y_i$ the binary target.
+
+::: {.semantic-box .qf-definition #def-ch9-catorderedTS}
+
+**Definition 9.9.4 — Smoothed ordered target statistic.**
+
+For a category at position $k$ in a specified permutation, define
+
+<span id="eq-ch9-catorderedTS"></span>
+
+$$
+TS_{\pi(k)}=\frac{\displaystyle\sum_{s<k}\mathbf1_{\{c_{\pi(s)}=c_{\pi(k)}\}}y_{\pi(s)}+a p_0}
+ {\displaystyle\sum_{s<k}\mathbf1_{\{c_{\pi(s)}=c_{\pi(k)}\}}+a},\qquad a>0.\tag{9.65}
+$$
+
+:::
+
+Here $p_0$ is a prior success-rate estimate, and $a$ controls its strength. *Earlier* means *earlier in the permutation*, not automatically earlier in chronological time. The formula is illustrative of ordered smoothed target encoding; CatBoost supports several types of categorical transformation.
+
+The quantity $TS_{\pi(k)}$ is a *numerical predictor encoding the category*, not a new target label. In particular, different training rows with the *same trainer* can receive different statistics because different earlier rows are available. To see this, take $p_0=0.1$, $a=2$ and permutation-ordered rows: Table [9.12](#tab-ch9-12) shows the encoded values at each permutation position.
+
+<span id="tab-ch9-12"></span>
+
+**Table 9.12.** Ordered categorical statistics.
+
+| Position $k$ | Trainer | Outcome $y$ | Available earlier A outcomes | Encoded $TS$ |
+| --- | --- | --- | --- | --- |
+| 1 | A | $1$ | none | $0.2/2=0.10$ |
+| 2 | B | $0$ | none | $0.2/2=0.10$ |
+| 3 | A | $0$ | $(1)$ | $1.2/3=0.40$ |
+| 4 | A | $1$ | $(1,0)$ | $1.2/4=0.30$ |
+
+Each row excludes its own target but can use earlier permutation-ordered targets. Thus Trainer A does not receive a single full-sample win rate.
+
+Figure [9.22](#fig-ch9-22) contrasts chronological and permutation order.
+
+<span id="fig-ch9-22"></span>
+
+![](figures/figure_9.22_catboost_ordered_statistics.png){fig-alt="Figure 9.22 — catboost ordered statistics"}
+
+**Figure 9.22.** Chronological order compared with the permutation $\pi=(3,1,4,2)$. The highlighted records $Z_1$ and $Z_3$ exchange their relative order: $Z_3$ is later chronologically but appears before $Z_1$ in the permutation. Ordered categorical statistics are therefore not automatically point-in-time predictors.
+
+### 9.9.12 Chronological caution: ordered statistics are not automatically point-in-time features
+
+The no-self-target property of ordered statistics is not the same as a *point-in-time* property. In the example $\pi=(3,1,4,2)$, observation $Z_1$ can use the target of $Z_3$ in an encoding based on earlier permutation positions, even though $Z_3$ occurs *later chronologically*. Thus a random permutation does not by itself justify historical prediction at each observation's timestamp. Also, earlier event timestamps do not guarantee earlier *label availability*: a label observed only after some delay may still be unknown at a prediction cutoff.
+
+CatBoost offers `has_time=True`, documented to use the input observation order (or a specified Timestamp order) rather than random permutations during categorical transformation and tree-structure selection. This is relevant to ordered data but is *not itself* a substitute for chronological validation, point-in-time feature construction, purging overlapping target windows, or correct label-availability logic. An additional distinction is the difference between *within-training ordered encoding* and out-of-fold evaluation: both require explicit data-splitting decisions to estimate genuine future performance.
+
+### 9.9.13 CatBoost ordered boosting: prediction shift is a different issue
+
+Target-statistic leakage is a *preprocessing* issue that can arise with several algorithms. A subtler phenomenon is *prediction shift* during standard boosting. At iteration $m$, logistic boosting computes
+
+$$
+r_{im}=y_i-\sigma(F_{m-1}(x_i)).
+$$
+
+But $F_{m-1}$ was learned on the training sample including $(x_i,y_i)$, so $F_{m-1}(x_i)$ is an *in-sample* prediction. Its distribution may differ from that of the prediction for a genuinely unseen observation with similar characteristics. This can distort the distribution of pseudo-residuals used for subsequent boosting steps. It is a source of finite-sample prediction shift, *not* a proof that conventional gradient descent on the training loss is mathematically invalid.
+
+For an illustrative positive observation $y_i=1$, a severely overfitted training prediction $p_i=0.99$ yields pseudo-residual $0.01$, whereas a corresponding independent-sample prediction $p=0.60$ would yield $0.40$. The discrepancy reflects the difference between training-conditional and fresh-observation prediction behaviour; the numerical values are only an illustration.
+
+CatBoost's *ordered boosting* principle constructs prefix-based estimates under an ordering, so the score used when evaluating an observation's target need not have been fitted directly using that very target. A schematic expression is
+
+$$
+r_{\pi(k),m}^{\rm ordered}
+ =y_{\pi(k)}-\sigma\bigl(F_{m-1}^{(<k)}(x_{\pi(k)})\bigr).
+$$
+
+Here $F_{m-1}^{(<k)}$ denotes the *conceptual prefix-trained estimate*; this is not a claim that the software retrains a fully independent model for every row. CatBoost uses more efficient approximation and sharing mechanisms. The principle resembles out-of-fold prediction in stacking but is not equivalent to chronological purging.
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Prediction shift and comparative performance.** Standard XGBoost and LightGBM legitimately compute gradients at their *training* predictions while optimising a well-defined in-sample objective. A train/test prediction-distribution discrepancy may affect generalisation, especially with high-capacity learners, but standard regularisation, shrinkage and validation can still produce excellent models. Ordered boosting specifically aims to reduce one such shift; it does not guarantee CatBoost will beat other libraries. In addition, leakage from full-sample category encoding is *not inherent* to XGBoost: it can be prevented by properly cross-fitted or chronological target encoding.
+
+:::
+
+### 9.9.14 CatBoost symmetric (oblivious) trees
+
+CatBoost's default *symmetric* tree-growing policy uses the *same splitting condition at all nodes of a given depth*. A complete symmetric tree of depth $d$ has $2^d$ terminal leaves. This permits especially efficient traversal at prediction time. Alternative tree-growing policies also exist; symmetric growth is a default, not an absolute restriction.
+
+Figure [9.23](#fig-ch9-23) illustrates a shared condition at each tree depth.
+
+<span id="fig-ch9-23"></span>
+
+![](figures/figure_9.23_symmetric_tree.png){fig-alt="Figure 9.23 — symmetric tree"}
+
+**Figure 9.23.** A symmetric depth-two tree has one splitting condition shared across the second level.
+
+### 9.9.15 Comparison: three software implementations of tree boosting
+
+Table [9.13](#tab-ch9-13) compares the three implementations.
+
+<span id="tab-ch9-13"></span>
+
+**Table 9.13.** Boosted-tree implementations.
+
+|  | XGBoost | LightGBM | CatBoost |
+| --- | --- | --- | --- |
+| Core method | Regularised gradient-boosted trees | Efficient histogram-based GBDT | GBDT with categorical and ordered-training methods |
+| Growth | Several tree methods and constraints | Leaf-wise/best-first by default | Symmetric by default; alternatives exist |
+| Special methods | Second-order split gain, leaf penalties | Histograms; optional GOSS; EFB | Ordered target statistics and ordered boosting |
+| Categorical data | Native support in selected modes | Native split support | Extensive native categorical processing |
+| Main caveat | Tune tree/leaf regularisation | Leaf-wise trees can become deep and unbalanced | Random permutation order is not inherently chronological |
+
+No algorithm is universally best: splitting, regularisation, feature distributions, categorical representations, configuration and sample size interact. The table highlights differences, not mutually exclusive capabilities.
+
+### 9.9.16 A complete leakage-aware use case for financial prediction
+
+Suppose we estimate $p^\star(x)=P(Y=1\mid X=x)$ from market variables, historical performance and categorical information such as trainer identity. The whole procedure should be separated into four layers:
+
+1.  **Data:** Define forecast timestamps, label availability, target windows and point-in-time feature computation. For a category's historical success rate, use only outcomes available at each forecast time.
+
+2.  **Validation:** Hold back a final chronological test period; within development data, use walk-forward or appropriately purged folds, with embargo where required by the design. Prevent preprocessing from using validation targets.
+
+3.  **Fitting:** Train candidate XGBoost/LightGBM/CatBoost models with their own regularisation, sampling, tree-growth policies and early stopping, evaluating predictive metrics on development validation.
+
+4.  **Decision evaluation:** Assess discrimination (e.g. AUC), probabilistic calibration (Brier/log loss), coherence for mutually exclusive events and decision performance after accounting for actual constraints. Evaluate once on the untouched test period.
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- Second-order tree boosting.** XGBoost's split gain compares the one-weight parent against two-weight children (hence $H_L+H_R+\lambda$ in the parent denominator). LightGBM grows best-first by default. CatBoost's ordered statistics and ordered boosting address within-training categorical-target and gradient issues, respectively; neither replaces chronological features, purging or forward evaluation.
+
+:::
+
+[Further reading:]{style="color: muted"} [XGBoost model tutorial](https://xgboost.readthedocs.io/en/stable/tutorials/model.html); [XGBoost parameters](https://xgboost.readthedocs.io/en/stable/parameter.html); [LightGBM features](https://lightgbm.readthedocs.io/en/stable/Features.html) and [parameters](https://lightgbm.readthedocs.io/en/stable/Parameters.html); [CatBoost paper (Prokhorenkova et al., 2018)](https://arxiv.org/abs/1706.09516); [CatBoost training parameters](https://catboost.ai/docs/en/references/training-parameters/common). These are pedagogical descriptions rather than software pseudocode.
+
+## 9.10 Model evaluation and interpretation {#sec-ch9-evaluation}
+
+### 9.10.1 Three questions: discrimination, calibration and decision utility
+
+Once a tree or ensemble has been fitted, lowering the training objective is not evidence that it will perform well on new observations. We distinguish three questions:
+
+1.  **Discrimination:** does the model rank positive outcomes above negative outcomes?
+
+2.  **Calibration:** are predicted probabilities numerically reliable?
+
+3.  **Decision utility:** are the decisions informed by these predictions beneficial after payoffs, costs, and constraints?
+
+A strong ranking model can be poorly calibrated, and a statistically accurate prediction model need not generate valuable decisions. For financial prediction, training, validation, and final test data must be separated according to the information actually available at each forecast timestamp (Chapter 6); ordinary out-of-bag error does not enforce chronology.
+
+### 9.10.2 ROC-AUC: a ranking probability, not a probability-accuracy metric
+
+Recall the pairwise AUC identity from Section [7.7](chapter-07.qmd#sec-logistic-classification). Let $S^+$ and $S^-$ be independent scores drawn from their respective positive- and negative-class distributions. Then
+
+<span id="eq-ch9-auc"></span>
+
+$$
+\boxed{\mathrm{AUC}=P(S^+>S^-)+\tfrac12P(S^+=S^-).}\tag{9.66}
+$$
+
+The second term assigns half credit to ties. For any strictly increasing $g$, the ranking is unchanged, and hence $\mathrm{AUC}(g(S))=\mathrm{AUC}(S)$. In particular, transforming a calibrated-looking probability $p\in(0,1)$ to $p^2$ preserves ranking but changes its numerical meaning. A model can therefore have outstanding AUC yet unreliable expected-value estimates. Precision–recall ranking measures may complement AUC for rare positive outcomes; event-grouped ranking metrics can also be useful when only one winner is possible per event.
+
+### 9.10.3 Reliability, probability bins and proper scoring rules
+
+Recall the calibration condition from Section [7.9](chapter-07.qmd#sec-logistic-calibration). For a binary outcome $Y\in\{0,1\}$ and a forecast $\widehat P\in[0,1]$, the population calibration condition is
+
+<span id="eq-ch9-calibration"></span>
+
+$$
+\boxed{\mathbb{E}[Y\mid\widehat P]=\widehat P.}\tag{9.67}
+$$
+
+This is a conditional-frequency statement, not a claim that an individual outcome must equal its predicted probability. To construct a reliability diagram, partition predictions into bins $B_k$ and calculate
+
+$$
+\overline p_k=\frac1{|B_k|}\sum_{i\in B_k}\hat p_i,
+ \qquad
+ \overline y_k=\frac1{|B_k|}\sum_{i\in B_k}y_i.
+$$
+
+Plot $(\overline p_k,\overline y_k)$ against the ideal diagonal $\overline y=\overline p$, and inspect the sample size in every bin. Finite-sample fluctuations and coarse binning can make reliability diagrams misleading if interpreted without uncertainty.
+
+Two important strictly proper scoring rules are the *Brier score* and Bernoulli *log loss*:
+
+<span id="eq-ch9-brier"></span>
+<span id="eq-ch9-logloss"></span>
+
+$$
+\mathrm{BS}=\frac1n\sum_{i=1}^n(\hat p_i-y_i)^2,\tag{9.68}
+$$
+
+$$
+
+ \mathrm{LL}=-\frac1n\sum_{i=1}^n\left[y_i\log\hat p_i+(1-y_i)\log(1-\hat p_i)\right].\tag{9.69}
+$$
+
+Strict propriety means that reporting the true conditional probability minimises expected score under the data-generating distribution. Log loss strongly penalises very confident incorrect forecasts; both scoring rules assess more than calibration alone.
+
+### 9.10.4 Derivation of the Brier decomposition: reliability, resolution, uncertainty
+
+::: {.semantic-box .qf-result #prop-ch9-brier-decomposition}
+
+**Proposition 9.10.1 — Brier decomposition.**
+
+Let $Y$ be binary, $\widehat P\in[0,1]$, $q(\widehat P)=\mathbb{E}[Y\mid\widehat P]$ and $\pi=\mathbb{E}[Y]$. Expected Brier loss is reliability minus resolution plus uncertainty, namely $\mathbb{E}[(\widehat P-q(\widehat P))^2]-\operatorname{Var}(q(\widehat P))+\pi(1-\pi)$.
+
+:::
+
+**Proof.** Let $\pi=\mathbb{E}[Y]=P(Y=1)$ and define $q(\widehat P)=\mathbb{E}[Y\mid\widehat P]$. We begin with population expected squared probability error,
+
+$$
+\mathbb{E}[(Y-\widehat P)^2]=\mathbb{E}\bigl[\mathbb{E}[(Y-\widehat P)^2\mid\widehat P]\bigr].
+$$
+
+Add and subtract $q=q(\widehat P)$ within the square:
+
+$$
+Y-\widehat P=(Y-q)+(q-\widehat P).
+$$
+
+The conditional cross term vanishes because $\mathbb{E}[Y-q\mid\widehat P]=0$. Consequently,
+
+$$
+\begin{aligned}
+\mathbb{E}[(Y-\widehat P)^2\mid\widehat P]
+ &=\mathbb{E}[(Y-q)^2\mid\widehat P]+(q-\widehat P)^2\\
+ &=\operatorname{Var}(Y\mid\widehat P)+(q-\widehat P)^2.
+\end{aligned}
+$$
+
+Taking expectations gives
+
+<span id="eq-ch9-brier-mid"></span>
+
+$$
+\mathbb{E}[(Y-\widehat P)^2]
+ =\mathbb{E}[\operatorname{Var}(Y\mid\widehat P)]+\mathbb{E}[(q(\widehat P)-\widehat P)^2].\tag{9.70}
+$$
+
+Apply the law of total variance:
+
+$$
+\operatorname{Var}(Y)=\mathbb{E}[\operatorname{Var}(Y\mid\widehat P)]+\operatorname{Var}(q(\widehat P)).
+$$
+
+Since $Y$ is Bernoulli, $\operatorname{Var}(Y)=\pi(1-\pi)$. Substituting into [(9.70)](#eq-ch9-brier-mid) yields
+
+<span id="eq-ch9-brier-decomp"></span>
+
+$$
+\boxed{\underbrace{\mathbb{E}[(Y-\widehat P)^2]}_{\text{Brier score}}
+ =\underbrace{\mathbb{E}[(\widehat P-q(\widehat P))^2]}_{\text{reliability}}
+ -\underbrace{\operatorname{Var}(q(\widehat P))}_{\text{resolution}}
+ +\underbrace{\pi(1-\pi)}_{\text{uncertainty}}.}\tag{9.71}
+$$
+
+∎
+
+**Reliability** is smaller for more calibrated probabilities; **resolution** is larger when predictions separate subgroups with different true event frequencies; **uncertainty** depends on the unconditional prevalence. Thus a lower Brier score need not imply better calibration alone.
+
+::: {.semantic-box .qf-example #ex-ch9-brier}
+
+**Example 9.10.1 — Numerical verification of the Brier decomposition.**
+
+Take eight observations, four forecast at $0.2$ with outcomes $(0,0,0,1)$ and four forecast at $0.8$ with outcomes $(1,1,1,0)$. Then the conditional frequencies are $0.25$ and $0.75$, and $\pi=0.5$. The three terms are
+
+$$
+\mathrm{REL}=\tfrac12(0.2-0.25)^2+\tfrac12(0.8-0.75)^2=0.0025,
+$$
+
+$$
+\mathrm{RES}=\tfrac12(0.25-0.5)^2+\tfrac12(0.75-0.5)^2=0.0625,
+ \qquad \mathrm{UNC}=0.25.
+$$
+
+Hence $\mathrm{BS}=0.0025-0.0625+0.25=0.19$, in agreement with the direct computation
+
+$$
+\frac{6(0.2)^2+2(0.8)^2}{8}=0.19.
+$$
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Binning and exact decomposition.** This is a population identity, with a corresponding exact grouped empirical identity when we group identical forecast values. If broader bins contain distinct predictions, the naive three-term binned approximation generally requires additional within-bin terms. Do not mistake a coarse reliability diagram for an exact population decomposition.
+
+:::
+
+### 9.10.5 Impurity and permutation feature importance
+
+For a fitted tree $T$, impurity-based importance of predictor $j$ adds the weighted impurity reductions at nodes splitting on $j$:
+
+<span id="eq-ch9-impurity-importance"></span>
+
+$$
+\mathrm{FI}_j(T)=\sum_{t:j(t)=j}\frac{n_t}{n}\Delta(t).\tag{9.72}
+$$
+
+This quantifies the splitting criterion's training improvement, not the causal contribution or independently validated utility of the predictor. It can favour numerical predictors with many possible thresholds, and correlated predictors can compete for credit.
+
+A more performance-directed diagnostic is *permutation importance*. Given validation risk $\hat R$ and risk $\hat R_j^{\mathrm{perm}}$ after shuffling predictor $j$ across validation observations,
+
+<span id="eq-ch9-perm-importance"></span>
+
+$$
+\boxed{\mathrm{PI}_j=\hat R_j^{\mathrm{perm}}-\hat R.}\tag{9.73}
+$$
+
+For a loss function, large positive values mean disrupting that feature harms predictive performance. Repeating the permutation provides a measure of Monte Carlo variation. However, if variables are correlated, permuting one may create unrealistic feature combinations and the remaining predictors may substitute for it. Grouped or conditional permutation procedures can be more informative. Retraining a model without a feature group is an ablation experiment, and asks a different question from permutation importance.
+
+### 9.10.6 SHAP: local additive attribution from Shapley values
+
+Impurity and permutation importance are often aggregated across a dataset. SHAP aims to explain an *individual* model output through a decomposition
+
+<span id="eq-ch9-shap-add"></span>
+
+$$
+\boxed{f(x)=\phi_0+\sum_{j=1}^p\phi_j(x).}\tag{9.74}
+$$
+
+The baseline $\phi_0$ and feature contributions $\phi_j(x)$ depend on the value function used to represent a coalition of known features. One marginal-background choice is
+
+<span id="eq-ch9-shap-v"></span>
+
+$$
+v_x(S)=\mathbb{E}_{X_{-S}}[f(x_S,X_{-S})],
+ \quad S\subseteq N=\{1,\ldots,p\}.\tag{9.75}
+$$
+
+Here unknown features are integrated over a specified background distribution, without generally preserving their conditional dependence on the supplied values. A different, conditional choice is $v_x^{\mathrm{cond}}(S)=\mathbb{E}[f(X)\mid X_S=x_S]$. These can yield different explanations when features are correlated.
+
+For a particular feature $j$, consider its marginal contribution when a coalition $S$ is already known:
+
+$$
+v_x(S\cup\{j\})-v_x(S).
+$$
+
+Among the $p!$ feature permutations, exactly $|S|!(p-|S|-1)!$ put the features in $S$ before $j$ and the other features after $j$. Hence Shapley attribution averages the marginal contribution over all possible permutations:
+
+::: {.semantic-box .qf-definition #def-ch9-shap-formula}
+
+**Definition 9.10.2 — Shapley feature attribution.**
+
+For the chosen coalition value function, define the contribution of feature $j$ by
+
+<span id="eq-ch9-shap-formula"></span>
+
+$$
+\phi_j(x)=\sum_{S\subseteq N\setminus\{j\}}
+ \frac{|S|!(p-|S|-1)!}{p!}
+ [v_x(S\cup\{j\})-v_x(S)].\tag{9.76}
+$$
+
+:::
+
+The factorial coefficient is the probability that a uniformly random permutation puts exactly $S$ before $j$. Shapley values distribute interaction-related contributions across features according to these permutation averages.
+
+### 9.10.7 Complete two-feature SHAP calculation, with interaction
+
+::: {.semantic-box .qf-example #ex-ch9-shapley-values-with-interaction}
+
+**Example 9.10.2 — Shapley values with interaction.**
+
+Evaluate all coalitions for a two-feature model and recover its local additive attribution.
+
+:::
+
+Suppose $X_1,X_2$ are independent Bernoulli$(1/2)$ variables and
+
+$$
+f(x_1,x_2)=2x_1+x_2+3x_1x_2.
+$$
+
+Explain the point $x=(1,1)$, for which $f(1,1)=6$. Using the marginal-background definition [(9.75)](#eq-ch9-shap-v),
+
+$$
+\begin{aligned}
+v(\varnothing)&=\mathbb{E}[2X_1+X_2+3X_1X_2]=1+\tfrac12+\tfrac34=2.25,\\
+ v(\{1\})&=\mathbb{E}[f(1,X_2)]=2+4(1/2)=4,\\
+ v(\{2\})&=\mathbb{E}[f(X_1,1)]=1+5(1/2)=3.5,\\
+ v(\{1,2\})&=f(1,1)=6.
+\end{aligned}
+$$
+
+For two features there are two equally likely orders, so
+
+$$
+\begin{aligned}
+\phi_1&=\tfrac12[4-2.25]+\tfrac12[6-3.5]=\boxed{2.125},\\
+ \phi_2&=\tfrac12[3.5-2.25]+\tfrac12[6-4]=\boxed{1.625}.
+\end{aligned}
+$$
+
+The additive identity holds exactly:
+
+$$
+\boxed{\underbrace{2.25}_{\phi_0}+\underbrace{2.125}_{\phi_1}+\underbrace{1.625}_{\phi_2}=6.}
+$$
+
+Figure [9.24](#fig-ch9-24) shows the local additive attribution.
+
+<span id="fig-ch9-24"></span>
+
+![](figures/figure_9.24_shap_waterfall.png){fig-alt="Figure 9.24 — shap waterfall"}
+
+**Figure 9.24.** A local SHAP waterfall on the model-output scale. Each step adds a feature's Shapley attribution to the baseline.
+
+The interaction $3x_1x_2$ makes an arbitrary single-order decomposition ambiguous; Shapley values allocate its effect by averaging over feature orders. Computing every subset becomes expensive in high dimensions; specialised TreeSHAP algorithms exploit tree structure to accelerate calculations under specific feature-perturbation assumptions.
+
+### 9.10.8 SHAP output scales, feature dependence and causal interpretation
+
+If a logistic tree ensemble outputs a raw log-odds score $F(x)$, then $F(x)=\phi_0+\sum_j\phi_j(x)$ is an attribution in *log-odds units*, not percentage points. For instance, $F=-1+2-0.5=0.5$ corresponds to $p=\sigma(0.5)\simeq0.6225$, but the contribution $+2$ is not a 200-percentage-point change. Probability-scale SHAP conventions require a separate value-function and output specification; one cannot apply the sigmoid independently to each SHAP value.
+
+Conditional and marginal SHAP values can differ markedly under dependence. If $X_2=X_1$ almost surely yet $f(x_1,x_2)=x_1$, knowing $X_2$ reveals $X_1$ under conditional SHAP, so $X_2$ can receive credit despite the function never explicitly using it. Under an independent marginal intervention, $X_2$ contributes nothing. These explain different notions of feature information. Neither establishes causal effects.
+
+A common global summary is $I_j^{\mathrm{SHAP}}=n^{-1}\sum_i|\phi_j(x_i)|$. This is average *attribution magnitude*, not the change in validation performance from removing a feature. A predictor may have large SHAP attribution while not improving out-of-sample accuracy.
+
+### 9.10.9 Partial dependence, ICE and dependence caveats
+
+Partial dependence studies how a fitted prediction function changes as feature $X_j$ varies.
+
+::: {.semantic-box .qf-definition #def-ch9-pdp}
+
+**Definition 9.10.3 — Partial dependence.**
+
+For a specified background marginal distribution, define
+
+<span id="eq-ch9-pdp"></span>
+
+$$
+PD_j(z)=\mathbb{E}_{X_{-j}}[\hat f(z,X_{-j})],\qquad
+ \widehat{PD}_j(z)=\frac1n\sum_{i=1}^n\hat f(z,x_{i,-j}).\tag{9.77}
+$$
+
+:::
+
+ICE examines the corresponding change for an individual observation.
+
+::: {.semantic-box .qf-definition #def-ch9-ice}
+
+**Definition 9.10.4 — Individual conditional expectation curve.**
+
+For a fixed background observation, define
+
+<span id="eq-ch9-ice"></span>
+
+$$
+ICE_{ij}(z)=\hat f(z,x_{i,-j}).\tag{9.78}
+$$
+
+:::
+
+The PDP averages ICE curves, potentially hiding strong interactions if the effect is positive for some observations and negative for others. Both methods can create implausible combinations if predictors are highly correlated. Accumulated local effects (ALE) is a complementary approach based on local changes over portions of the feature distribution where observations actually occur; for piecewise-constant trees, ALE is usually implemented through finite differences and bins rather than smooth derivatives.
+
+### 9.10.10 Model diagnostics and financial decision performance
+
+Interpretation is not a substitute for leakage-aware validation. Examine training–validation gaps, performance across chronological periods, stability of feature importance, sparse terminal leaves, repeated use of correlated predictors, and failure to extrapolate beyond observed split thresholds. A strong explanation of an invalid or overfit model is not evidence that its relationships will persist.
+
+To connect probability prediction to decisions, consider a hypothetical fixed-odds one-unit bet with decimal odds $o$. Net profit is $o-1$ if successful and $-1$ otherwise. If true success probability is $p$, expected net profit is
+
+<span id="eq-ch9-ev"></span>
+
+$$
+\boxed{\mathbb{E}[\Pi\mid X=x]=p(o-1)-(1-p)=po-1,\qquad p_{\mathrm{break\ even}}=1/o.}\tag{9.79}
+$$
+
+For $o=5$, a forecast $\hat p=0.25$ implies estimated expected profit $+0.25$ per unit. If the true probability is $p=0.18$, actual expected profit is $-0.10$. Thus calibration in the decision-relevant probability region may change the sign of the trade. This simplified fixed-odds example is *not* a complete pari-mutuel betting model, where final dividends and market impact may be uncertain. Decision performance should account for execution, costs, liquidity, risk constraints, grouping and dependence across bets.
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- Prediction and explanation.** Discrimination (e.g. AUC) concerns ranking; calibration concerns the numeric reliability of probabilities; proper scoring rules combine several dimensions of probabilistic accuracy; decision utility concerns payoffs and actions. Impurity, permutation, SHAP, PDP and ICE methods answer different interpretive questions. In particular, model dependence, predictive dependence and causal influence must not be conflated.
+
+:::
+
+## 9.11 Model comparison and learning principles {#sec-ch9-synthesis}
+
+### 9.11.1 The population target and a common learning framework
+
+Suppose $(X,Y)$ comes from a joint population distribution and the training sample is $\mathcal D=\{(X_i,Y_i)\}_{i=1}^n$. Given a prediction rule $f$, we care about future performance rather than merely interpolating observed targets. Under squared error, the population-optimal regression function is
+
+<span id="eq-ch9-mean-target"></span>
+
+$$
+\boxed{f^\star(x)=\mathbb{E}[Y\mid X=x].}\tag{9.80}
+$$
+
+To derive this, write $\mu(x)=\mathbb{E}[Y\mid X=x]$ and expand
+
+$$
+\mathbb{E}[(Y-a)^2\mid X=x]=\operatorname{Var}(Y\mid X=x)+[\mu(x)-a]^2.
+$$
+
+Only the second term depends on $a$, so $a=\mu(x)$ is optimal. For binary cross entropy, the population-optimal probability is similarly $p^\star(x)=P(Y=1\mid X=x)$, as derived in Chapter 7.
+
+A useful schematic learning objective is
+
+<span id="eq-ch9-unified-erm"></span>
+
+$$
+\hat f\in\arg\min_{f\in\mathcal H}
+ \left\{\frac1n\sum_{i=1}^n\ell(Y_i,f(X_i))+\lambda\Omega(f)\right\}.\tag{9.81}
+$$
+
+The class $\mathcal H$ determines representable functions; $\ell$ determines the predictive objective; $\Omega$ controls complexity. This is not literally the single global objective solved by every algorithm (random forests, in particular, use randomised tree fitting and averaging), but it supplies a unified conceptual language.
+
+### 9.11.2 Representations: linear models, trees and ensembles
+
+Table [9.14](#tab-ch9-14) summarises the model representations.
+
+<span id="tab-ch9-14"></span>
+
+**Table 9.14.** Model representations.
+
+| Model | Representation | Structural assumption or construction |
+| --- | --- | --- |
+| Linear regression | $\beta_0+x^\top\beta$ | Affine conditional mean |
+| Logistic regression | $\sigma(\beta_0+x^\top\beta)$ | Affine log-odds |
+| CART | $\sum_j c_j\mathbf1_{\{x\in R_j\}}$ | Adaptive piecewise-constant partitions |
+| Random forest | $B^{-1}\sum_bT_b(x)$ | Randomized trees averaged for stability |
+| Gradient boosting | $F_0(x)+\eta\sum_{m=1}^M f_m(x)$ | Sequential loss-reducing corrections |
+
+A restrictive, approximately correct function class can outperform a flexible one on finite data because the latter incurs estimation variance. Conversely, a more flexible function class may be necessary when the true relationship contains nonlinearities and interactions that the simpler model cannot represent.
+
+### 9.11.3 Linear extrapolation and tree predictions
+
+::: {.semantic-box .qf-example #ex-ch9-linear-extrapolation-and-tree-predictions}
+
+**Example 9.11.1 — Linear extrapolation and tree predictions.**
+
+Compare predictions outside the training range for a linear model and a regression tree.
+
+:::
+
+Suppose $Y=2+3X+\varepsilon$, where $\mathbb{E}[\varepsilon\mid X]=0$. The four noiseless observations are
+
+$$
+(x_i,y_i)=(1,5),(2,8),(3,11),(4,14).
+$$
+
+OLS recovers $\hat f(x)=2+3x$, giving $\hat f(7)=23$. A tree with four singleton response leaves instead predicts the last observed response, $14$, for sufficiently large $x$. The tree fits the training observations exactly but cannot extrapolate the slope.
+
+Figure [9.25](#fig-ch9-25) compares the two extrapolation behaviours.
+
+<span id="fig-ch9-25"></span>
+
+![](figures/figure_9.25_tree_extrapolation.png){fig-alt="Figure 9.25 — tree extrapolation"}
+
+**Figure 9.25.** A correct linear extrapolation versus the constant continuation of an ordinary regression-tree leaf.
+
+More generally, standard regression-forest averages of leaf responses stay within the observed training-response range when each leaf predicts an ordinary response mean. A finite boosted tree ensemble need not remain within the response range, but fixing the other features and moving one feature beyond all learned split thresholds eventually produces a constant prediction in that direction, not automatic linear extrapolation. These are *inductive-bias* differences, not unconditional performance rankings.
+
+### 9.11.4 Interactions and exclusive-OR classification
+
+::: {.semantic-box .qf-example #ex-ch9-exclusive-or-classification}
+
+**Example 9.11.2 — Exclusive-OR classification.**
+
+Show that an affine decision boundary cannot separate XOR labels; then construct a model with an interaction.
+
+:::
+
+Consider the binary exclusive-OR truth table: Table [9.15](#tab-ch9-15) records the XOR labels.
+
+<span id="tab-ch9-15"></span>
+
+**Table 9.15.** Exclusive-OR truth table.
+
+| $x_1$ | $x_2$ | $y=x_1\oplus x_2$ | $x_1x_2$ | Comment |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | 0 | 0 | Neither active |
+| 0 | 1 | 1 | 0 | Exactly one active |
+| 1 | 0 | 1 | 0 | Exactly one active |
+| 1 | 1 | 0 | 1 | Both active |
+
+Standard logistic regression has score $F(x_1,x_2)=\beta_0+\beta_1x_1+\beta_2x_2$ and predicts class $1$ when $F>0$ at threshold $1/2$. Exact classification of XOR would require
+
+$$
+\beta_0<0,\quad \beta_0+\beta_1>0,\quad
+ \beta_0+\beta_2>0,\quad \beta_0+\beta_1+\beta_2<0.
+$$
+
+Adding the second and third inequalities gives $2\beta_0+\beta_1+\beta_2>0$, while adding the first and last gives $2\beta_0+\beta_1+\beta_2<0$. Contradiction: the four corners cannot be separated by an affine boundary in $(x_1,x_2)$.
+
+**Add the interaction feature.**
+
+Now allow
+
+<span id="eq-ch9-xor-interaction"></span>
+
+$$
+\boxed{F(x_1,x_2)=\beta_0+\beta_1x_1+\beta_2x_2+\beta_{12}x_1x_2.}\tag{9.82}
+$$
+
+Take $\beta_0=-1$, $\beta_1=\beta_2=2$, $\beta_{12}=-4$. Then
+
+<span id="eq-ch9-xor-score"></span>
+
+$$
+\boxed{F(x_1,x_2)=-1+2x_1+2x_2-4x_1x_2.}\tag{9.83}
+$$
+
+Evaluate the four possible inputs: Table [9.16](#tab-ch9-16) verifies the interaction-model scores.
+
+<span id="tab-ch9-16"></span>
+
+**Table 9.16.** Exclusive-OR interaction model.
+
+| $(x_1,x_2)$ | $F(x)$ | $\sigma(F(x))$ | Predicted label | Correct XOR label |
+| --- | --- | --- | --- | --- |
+| $(0,0)$ | $-1$ | $0.269$ | 0 | 0 |
+| $(0,1)$ | $+1$ | $0.731$ | 1 | 1 |
+| $(1,0)$ | $+1$ | $0.731$ | 1 | 1 |
+| $(1,1)$ | $-1$ | $0.269$ | 0 | 0 |
+
+The interaction equals $1$ *only* when both inputs equal $1$. The two positive linear terms raise the score when either feature is active; the interaction penalty $-4x_1x_2$ reverses that increase when both are active.
+
+Figure [9.26](#fig-ch9-26) shows the XOR arrangement in predictor space.
+
+<span id="fig-ch9-26"></span>
+
+![](figures/figure_9.26_xor_pattern.png){fig-alt="Figure 9.26 — xor pattern"}
+
+**Figure 9.26.** The XOR classification pattern in the original feature space.
+
+In fact, on binary inputs,
+
+<span id="eq-ch9-xor-poly"></span>
+
+$$
+\boxed{x_1\oplus x_2=x_1+x_2-2x_1x_2.}\tag{9.84}
+$$
+
+There is a stronger linear-algebra explanation: the four functions $1,x_1,x_2,x_1x_2$ form a basis for *all* real-valued functions on the four-point set $\{0,1\}^2$. The design matrix, with rows ordered $(0,0),(0,1),(1,0),(1,1)$, is
+
+$$
+A=\begin{pmatrix}
+ 1&0&0&0\\
+ 1&0&1&0\\
+ 1&1&0&0\\
+ 1&1&1&1
+ \end{pmatrix}.
+$$
+
+It is invertible (subtract its first row from the others and expand), so any four specified real scores can be represented by some coefficient vector. The interaction feature supplies the missing expressive direction.
+
+::: {.semantic-box .qf-warning}
+
+**Classification versus probability fit.** The coefficients above reproduce XOR *labels* exactly at threshold $1/2$; their sigmoid probabilities are $0.269$ and $0.731$, not exactly $0$ and $1$. For deterministic XOR, arbitrarily large scaled coefficients send the probabilities toward $0$ and $1$, so ordinary unregularised logistic likelihood has no finite optimum under perfect separation. This is the same separation phenomenon studied in Chapter 7. In practice, regularisation constrains the fit.
+
+:::
+
+A depth-two decision tree represents XOR through two successive splits, without manually constructing the interaction feature. Conversely, adding nonlinear transformations or interactions lets simple regression models capture many otherwise nonlinear patterns. There is no universal reason a tree must outperform a thoughtfully specified regression model.
+
+### 9.11.5 Bias, variance and model-specific regularisation
+
+For squared-error prediction with $Y=f^\star(X)+\varepsilon$ and $\mathbb{E}[\varepsilon\mid X]=0$, the expected test error at fixed $x$ decomposes as
+
+<span id="eq-ch9-bias-var-synth"></span>
+
+$$
+\mathbb{E}[(Y-\hat f(x))^2\mid X=x]=\sigma_\varepsilon^2(x)+\operatorname{Bias}(\hat f(x))^2+\operatorname{Var}(\hat f(x)),\tag{9.85}
+$$
+
+where randomness includes new test noise and the training sample. Different models control complexity differently: Table [9.17](#tab-ch9-17) summarises the model-specific complexity controls.
+
+<span id="tab-ch9-17"></span>
+
+**Table 9.17.** Model complexity and regularisation.
+
+| Method | Main complexity controls |
+| --- | --- |
+| Ridge/Lasso/Elastic Net | Coefficient shrinkage and sparsity |
+| PCR | Number of retained singular-vector directions |
+| CART | Maximum depth, leaf size, cost-complexity pruning |
+| Random forest | Base-tree restrictions, randomised feature sets, number of averaged trees |
+| Boosting | Step size, iteration count, individual-tree complexity and leaf penalties |
+
+Recall $\operatorname{Var}(\overline T_B)=\sigma_T^2[\rho+(1-\rho)/B]$ under common tree variance and pairwise correlation. Random forests reduce finite-ensemble variation through averaging, although shared training-sample variability remains. Boosting instead performs iterative functional optimisation and can overfit as additional trees accumulate. The number of trees has substantively different roles in these methods.
+
+### 9.11.6 Ridge and PCR as two spectral regularisers
+
+Let the centred design matrix have reduced SVD $X=U\Sigma V^\top$, with positive singular values $\sigma_1\ge\cdots\ge\sigma_r>0$. For a full-column-rank design, ordinary least squares can be written as
+
+$$
+\hat\beta_{\rm OLS}=\sum_{j=1}^r\frac{u_j^\top y}{\sigma_j}v_j.
+$$
+
+Small singular values may amplify noise. With objective $\|y-X\beta\|_2^2+\lambda\|\beta\|_2^2$, Ridge yields
+
+<span id="eq-ch9-ridge-svd"></span>
+
+$$
+\boxed{\hat\beta_{\rm Ridge}=\sum_{j=1}^r\frac{\sigma_j}{\sigma_j^2+\lambda}(u_j^\top y)v_j.}\tag{9.86}
+$$
+
+Keeping only the first $k\le r$ components gives principal-component regression
+
+<span id="eq-ch9-pcr-svd"></span>
+
+$$
+\boxed{\hat\beta_{\rm PCR}=\sum_{j=1}^k\frac{u_j^\top y}{\sigma_j}v_j.}\tag{9.87}
+$$
+
+Ridge provides *continuous* spectral shrinkage; PCR applies *hard truncation*. Importantly, PCA ranks feature-space variance, not predictor–response association: a low-variance direction may still contain useful predictive information. Tree ensembles do not invert $X^\top X$, but correlated predictors still affect split allocation, explanations and generalisation.
+
+### 9.11.7 Validation-based model selection has its own selection bias
+
+Suppose we compare $K$ models by validation risk $\hat R_{\rm val}(k)$ and select $\hat k=\arg\min_k\hat R_{\rm val}(k)$. Assume each fixed candidate's risk estimate is unbiased: $\mathbb{E}[\hat R_{\rm val}(k)]=R(k)$. Then the winning validation estimate satisfies
+
+<span id="eq-ch9-selection-optimism"></span>
+
+$$
+\boxed{\mathbb{E}\left[\min_k\hat R_{\rm val}(k)\right]\le\min_kR(k).}\tag{9.88}
+$$
+
+To prove this, note $\min_k\hat R_{\rm val}(k)\le\hat R_{\rm val}(j)$ for every fixed $j$. Taking expectations gives $\mathbb{E}[\min_k\hat R_{\rm val}(k)]\le R(j)$, hence the stated inequality. This is why tuning many models and reporting their best validation result creates an optimistically selected number. Nested validation or a genuinely untouched chronological test period is needed to assess the procedure after selection.
+
+::: {.semantic-box .qf-example #ex-ch9-metric-conflict}
+
+**Example 9.11.3 — Conflicting validation metrics.**
+
+Suppose logistic regression achieves AUC $0.75$ and log loss $0.49$; a random forest achieves AUC $0.78$ and log loss $0.50$; and a boosted model achieves AUC $0.80$ and log loss $0.56$. Which wins? If the *prespecified* goal is ranking, the boosted model ranks best by the observed AUC; if it is probability accuracy, logistic regression has lowest observed log loss. These are fictional numbers. Calibration may help the boosted predictions, but cannot be assumed to recover the gap. The metric and decision objective must precede the comparison.
+
+:::
+
+### 9.11.8 Complete leakage-aware modelling workflow
+
+For financial data, a typical disciplined procedure is:
+
+1.  **Define the forecast:** Fix prediction timestamps, outcome windows, information availability, metrics, payoff model and decision rules. Build only features available at prediction time.
+
+2.  **Reserve a test period:** Hold out later chronological data before exploration and tuning. Never use the final test labels for feature engineering, calibration, threshold selection or early stopping.
+
+3.  **Form validation folds:** Within development data, use walk-forward or another appropriate time-aware procedure. Purge candidate training observations whose label-information windows overlap validation windows; add embargo where the fold geometry and dependence require it.
+
+4.  **Fit candidate pipelines:** Fit transformations, imputation, encoding, regularisation and models using each fold's eligible training data only. Compare linear/logistic models, Ridge/Lasso/PCR, trees and ensembles where appropriate.
+
+5.  **Tune and calibrate:** Select hyperparameters and boosting stopping rounds from development validation. Fit calibration from held-out or cross-fitted development predictions and evaluate the *entire pipeline* without reuse of its evaluation targets.
+
+6.  **Assess final performance:** Refit the selected development procedure as appropriate and evaluate on the untouched test period. Report discrimination, probability accuracy, stability, decision utility and uncertainty with respect to the relevant temporal/group dependence.
+
+Figure [9.27](#fig-ch9-27) illustrates the fold-specific modelling pipeline.
+
+<span id="fig-ch9-27"></span>
+
+![](figures/figure_9.27_purged_training_fold.png){fig-alt="Figure 9.27 — purged training fold"}
+
+**Figure 9.27.** Purging acts on the fold's candidate training rows; the clean training subset is then passed to the model, whose own bootstrap or boosting mechanism remains distinct from validation.
+
+An OOB random-forest prediction is not intrinsically chronological. Similarly, a CatBoost target permutation or ordered-boosting mechanism does not automatically ensure that all labels and features are available at each historical forecast time. Validation integrity is a property of the *whole pipeline*, not of a model name.
+
+### 9.11.9 Grouped outcomes: coherent probability vectors
+
+For an event with $K$ mutually exclusive candidates and exactly one winner, define $Y_j=\mathbf1_{\{j\text{ wins}\}}$. Then $\sum_jY_j=1$. A coherent conditional probability vector satisfies
+
+<span id="eq-ch9-coherent-probs"></span>
+
+$$
+\boxed{p_j\ge0,\qquad\sum_{j=1}^Kp_j=1.}\tag{9.89}
+$$
+
+Independent binary models yield $\widetilde p_j$ that need not sum to one. Post-hoc normalisation $p_j=\widetilde p_j/\sum_k\widetilde p_k$ enforces coherence when the denominator is positive, but changes the probabilities and does not guarantee calibration. A groupwise score model can instead use softmax,
+
+<span id="eq-ch9-softmax"></span>
+
+$$
+\boxed{p_j=\frac{e^{s_j}}{\sum_{k=1}^Ke^{s_k}},\qquad
+ \ell_{\rm event}=-\log p_w=-s_w+\log\sum_{k=1}^Ke^{s_k},}\tag{9.90}
+$$
+
+where $w$ identifies the winning candidate. This changes the learning problem from independent binary outcomes to a grouped probability problem. Ranking within groups, calibration and expected-value decisions should then be evaluated using the intended information and payoff structure.
+
+### 9.11.10 Ablations and evidence of genuine incremental predictive information
+
+Feature-importance rankings are not a reliable substitute for testing incremental predictive value. Let $\hat f_{\rm full}$ be a model trained with all predictors and $\hat f_{-G}$ a model *retrained* without group $G$. On common evaluation observations, define
+
+<span id="eq-ch9-ablation"></span>
+
+$$
+\boxed{\Delta_G=\hat R(\hat f_{-G})-\hat R(\hat f_{\rm full}).}\tag{9.91}
+$$
+
+Positive $\Delta_G$ indicates lower observed loss for the full model, but the difference has uncertainty, especially under temporal or within-event dependence. This ablation asks about incremental *performance after retraining*, whereas permutation importance asks how the *existing fitted model* responds to disruption, and SHAP measures attribution of its outputs. Neither automatically establishes causality.
+
+### 9.11.11 Choice of model baselines
+
+Table [9.18](#tab-ch9-18) collects candidate baselines for common modelling settings.
+
+<span id="tab-ch9-18"></span>
+
+**Table 9.18.** Candidate modelling approaches.
+
+| Setting | Plausible baseline | Reason |
+| --- | --- | --- |
+| Limited data, approximately affine relationship | Ridge/logistic | Strong inductive bias; manageable variance |
+| Many collinear numerical predictors | Ridge or PCR | Spectral shrinkage or dimensionality reduction |
+| Sparse high-dimensional inputs | Lasso/Elastic Net | Sparse or grouped shrinkage |
+| Simple threshold-driven rule | CART | Interpretable regions |
+| Nonlinear tabular interactions | Random forest | Flexible partitions stabilised by averaging |
+| Strong complex tabular signal | GBDT | Loss-driven iterative fitting |
+| High-cardinality categorical features | CatBoost or other encoded models | Specialised categorical handling |
+| Time-dependent outcomes | Any suitable model plus time-aware design | Validation and information timing are independent of model label |
+
+These are *candidates*, not a universal ranking; actual choice follows careful validation against a predefined loss and decision objective.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis --- From adaptive partitions to model comparison.** Chapter 4 establishes statistical learning, expected risk and bias–variance. Chapter 5 controls coefficient complexity through regularisation. Chapter 6 develops validation and selection without information leakage. Chapter 7 derives likelihood-based classification and calibration. Chapter 8 studies PCA/SVD, spectral directions and dimension reduction. Chapter 9 generalises the prediction-function class through adaptive partitions, bagging and sequential loss optimisation, and compares explanation methods and decision performance.
+
+*Suitable function class $+$ appropriate complexity control $+$ honest evaluation.*
+
+Chapter 10 develops supplementary topics that extend this common learning framework.
+
+:::
