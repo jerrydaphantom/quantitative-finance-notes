@@ -1,0 +1,853 @@
+---
+title: "Chapter 5 — Regularisation and Model Complexity"
+number-sections: false
+---
+
+<span id="chap-regularization"></span>
+
+**Motivation.** Chapter 4 showed that the training loss of a fitted predictor can be optimistic about its future loss. Regularisation modifies the fitting objective to favour solutions with controlled complexity. In particular, it can introduce estimation bias while reducing variance. The trade-off is about expected predictive performance, not about obtaining the smallest possible training SSE.
+
+**Scope.** We derive ridge, Lasso and Elastic Net under a common squared-loss convention, explain their optimisation and statistical properties, and connect their geometry to shrinkage and sparsity. We conclude with practical model choices and an optional Hilbert-space extension.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 5.1 | Common penalties and the data-fit term. |
+| 5.2 | Ridge normal equations and uniqueness. |
+| 5.3 | Eigenvector shrinkage and numerical conditioning. |
+| 5.4 | Constrained ridge and convex KKT optimality. |
+| 5.5 | Conditional coefficient bias, variance and mean-squared error. |
+| 5.6 | Lasso and convex subgradients. |
+| 5.7 | Soft thresholding and coordinate descent. |
+| 5.8 | Geometry of the sparsity penalty. |
+| 5.9 | Elastic Net and correlated predictors. |
+| 5.10 | Method comparison, scaling, inference and leakage. |
+| 5.11 | Finite-dimensional operators and Tikhonov regularisation. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Throughout this chapter, $y\in\mathbb{R}^n$, $X\in\mathbb{R}^{n\times p}$, and $\beta\in\mathbb{R}^p$ refer to the response, design matrix, and *penalised slope coefficients*. We assume the response and predictor columns are centred. An intercept, if needed, is fit separately and is *not* penalised. Standardising predictor columns is usually appropriate before comparing regularisation coefficients. We use the unnormalised squared loss $\|y-X\beta\|_2^2$; a convention with $n^{-1}$ in front of the loss rescales the numerical penalty parameters. Write $x_j$ for column $j$ of $X$, $G=X^\top X$, and $I$ for the identity of the appropriate dimension. All penalty parameters are nonnegative unless a strictly positive value is required. In statistical calculations, condition on the design and regard the true coefficient vector and tuning parameter as fixed.
+
+## 5.1 Common penalties and the data-fit term {#sec-regularization-motivation}
+
+::: {.semantic-box .qf-definition}
+
+**Definition 5.1.1 — Three common penalties.**
+
+$$
+\begin{aligned}
+\text{Ridge:}\quad & \|y-X\beta\|_2^2+\lambda\|\beta\|_2^2,\\
+\text{Lasso:}\quad & \|y-X\beta\|_2^2+\lambda\|\beta\|_1,\\
+\text{Elastic Net:}\quad & \|y-X\beta\|_2^2+\lambda_1\|\beta\|_1+\lambda_2\|\beta\|_2^2.
+\end{aligned}
+$$
+
+The expressions differ in their coefficient penalty, *not* in their squared-error data-fitting term. Other normalisations in software are equivalent after adjusting tuning parameters appropriately.
+
+:::
+
+## 5.2 Ridge regression: derivation and uniqueness
+
+### 5.2.1 Matrix calculus and the regularised normal equations
+
+Ridge regression minimises
+
+<span id="eq-ridge-objective"></span>
+
+$$
+\hat\beta_\lambda\in\arg\min_{\beta\in\mathbb{R}^p}\{\|y-X\beta\|^2+\lambda\beta^\top\beta\},\qquad\lambda\ge0.\tag{5.1}
+$$
+
+Expand the loss as
+
+$$
+L(\beta)=y^\top y-2\beta^\top X^\top y+\beta^\top X^\top X\beta+\lambda\beta^\top\beta.
+$$
+
+Since $X^\top X$ is symmetric, differentiation gives
+
+$$
+\nabla L(\beta)=-2X^\top y+2(X^\top X+\lambda I)\beta,
+\qquad \nabla^2L(\beta)=2(X^\top X+\lambda I).
+$$
+
+Stationarity yields $(X^\top X+\lambda I)\hat\beta_\lambda=X^\top y$ and therefore, for $\lambda>0$,
+
+<span id="eq-ridge-solution"></span>
+
+$$
+\boxed{\hat\beta_\lambda=(X^\top X+\lambda I)^{-1}X^\top y.}\tag{5.2}
+$$
+
+At $\lambda=0$, the solution is unique only when $X$ has full column rank. The term $\lambda I$ is what distinguishes the ridge equations from the OLS normal equations.
+
+### 5.2.2 Positive definiteness and the Loewner order
+
+The notation $A\succ0$ for a real symmetric matrix means *strictly positive definite*:
+
+$$
+A\succ0\quad\Longleftrightarrow\quad v^\top Av>0\ \text{for every }v\ne0.
+$$
+
+Similarly $A\succeq0$ denotes positive semidefiniteness; these symbols refer to quadratic forms, not elementwise inequalities. For every $v\ne0$ and $\lambda>0$,
+
+$$
+v^\top(X^\top X+\lambda I)v=\|Xv\|^2+\lambda\|v\|^2>0.
+$$
+
+Hence $X^\top X+\lambda I\succ0$, including when $X$ is rank-deficient or $p>n$. **Existence.** Since $L(\beta)\ge\lambda\|\beta\|^2$, for $\lambda>0$ we have $L(\beta)\to\infty$ as $\|\beta\|\to\infty$: the objective is coercive. Choose $R$ so that $L(\beta)>L(0)$ whenever $\|\beta\|>R$. The continuous function $L$ attains a minimum on the compact closed ball of radius $R$ by the extreme value theorem. That minimum is global, since outside the ball the loss exceeds $L(0)$.
+
+**Uniqueness.** The Hessian $2(G+\lambda I)$ is positive definite, so the restriction of $L$ to every nonconstant line has strictly positive second derivative. Thus $L$ is strictly convex. If distinct minimisers $\beta_1,\beta_2$ attained value $m$, strict convexity would give $L((\beta_1+\beta_2)/2)<m$, a contradiction.
+
+Alternatively, the normal equations and expansion of the quadratic give directly
+
+$$
+L(\beta)-L(\hat\beta_\lambda)=(\beta-\hat\beta_\lambda)^\top(G+\lambda I)(\beta-\hat\beta_\lambda),
+$$
+
+which is strictly positive unless $\beta=\hat\beta_\lambda$. This also proves global optimality and uniqueness.
+
+## 5.3 Spectral shrinkage and numerical conditioning
+
+### 5.3.1 Ridge in the eigenvector coordinates
+
+By the spectral theorem, the positive-semidefinite Gram matrix admits an orthogonal eigendecomposition
+
+$$
+X^\top X=V\Lambda V^\top,\qquad
+ \Lambda=\operatorname{diag}(\mu_1,\ldots,\mu_p),\quad\mu_j\ge0,\quad V^\top V=VV^\top=I.
+$$
+
+For $\lambda>0$, $\lambda I=V(\lambda I)V^\top$, and therefore
+
+$$
+(X^\top X+\lambda I)^{-1}=V(\Lambda+\lambda I)^{-1}V^\top.
+$$
+
+If $X$ has full column rank, OLS is unique and its normal equations give $X^\top y=X^\top X\hat\beta_{\mathrm{OLS}}$. Substituting into ridge,
+
+$$
+\begin{aligned}
+\hat\beta_\lambda
+ &= (X^\top X+\lambda I)^{-1}X^\top X\hat\beta_{\mathrm{OLS}}\\
+ &=V(\Lambda+\lambda I)^{-1}\underbrace{V^\top V}_{I}\Lambda V^\top\hat\beta_{\mathrm{OLS}}\\
+ &=\boxed{V\operatorname{diag}\!\left(\frac{\mu_j}{\mu_j+\lambda}\right)V^\top\hat\beta_{\mathrm{OLS}}}.
+\end{aligned}
+$$
+
+Define rotated coefficients $\theta=V^\top\beta$ and $\hat\theta=V^\top\hat\beta$. Write $D=\operatorname{diag}(\mu_j/(\mu_j+\lambda))$. In general $VDV^\top\ne D$: matrix factors cannot be commuted. Instead multiply on the left by $V^\top$:
+
+$$
+\hat\theta_\lambda=V^\top VD V^\top\hat\beta_{\mathrm{OLS}}=D\hat\theta_{\mathrm{OLS}}.
+$$
+
+The $j$th eigen-direction obeys
+
+<span id="eq-ridge-shrink"></span>
+
+$$
+\boxed{\hat\theta_{\lambda,j}=\frac{\mu_j}{\mu_j+\lambda}\hat\theta_{\mathrm{OLS},j}.}\tag{5.3}
+$$
+
+The factor $\mu_j/(\mu_j+\lambda)$ lies in $(0,1)$ for $\mu_j,\lambda>0$. A smaller $\mu_j$ produces *stronger proportional shrinkage*. These are directions in the eigenvector basis; individual original-coordinate coefficients need not share these factors.
+
+### 5.3.2 Condition numbers and the variance of rotated OLS coefficients
+
+For $X$ of full column rank, $\kappa_2(X^\top X)=\mu_{\max}/\mu_{\min}$, whereas
+
+$$
+\boxed{\kappa_2(X^\top X+\lambda I)=\frac{\mu_{\max}+\lambda}{\mu_{\min}+\lambda}}.
+$$
+
+Positive ridge regularisation improves the condition number when $\mu_{\max}>\mu_{\min}$. This is a numerical conditioning statement; statistical stability requires a separate covariance calculation.
+
+Under the classical fixed-design regression assumptions $\mathbb{E}[\varepsilon\mid X]=0$ and $\operatorname{Cov}(\varepsilon\mid X)=\sigma^2 I$, with full column rank,
+
+$$
+\operatorname{Cov}(\hat\beta_{\mathrm{OLS}}\mid X)=\sigma^2(X^\top X)^{-1}.
+$$
+
+Because $V$ is deterministic conditional on $X$,
+
+$$
+\begin{aligned}
+\operatorname{Cov}(\hat\theta_{\mathrm{OLS}}\mid X)
+ &=V^\top\operatorname{Cov}(\hat\beta_{\mathrm{OLS}}\mid X)V\\
+ &=\sigma^2V^\top(V\Lambda^{-1}V^\top)V
+ =\boxed{\sigma^2\Lambda^{-1}}.
+\end{aligned}
+$$
+
+Thus, for $\mu_j>0$,
+
+<span id="eq-ols-rotated-variance"></span>
+
+$$
+\boxed{\operatorname{Var}(\hat\theta_{\mathrm{OLS},j}\mid X)=\frac{\sigma^2}{\mu_j}.}\tag{5.4}
+$$
+
+Small eigenvalues create large sampling variance in the corresponding coefficient directions. Equation [(5.3)](#eq-ridge-shrink) shows why ridge suppresses those directions more aggressively.
+
+### 5.3.3 Diagonal ridge shrinkage
+
+::: {.semantic-box .qf-example}
+
+**Example 5.3.1 — Diagonal ridge shrinkage.**
+
+Suppose $G=\operatorname{diag}(9,1)$ and $X^\top y=(18,2)^\top$.
+
+**Step 1: OLS.**
+
+$$
+\hat\beta_{\mathrm{OLS}}=G^{-1}X^\top y=\operatorname{diag}(1/9,1)(18,2)^\top=(2,2)^\top.
+$$
+
+**Step 2: Ridge with $\lambda=1$.**
+
+$$
+\hat\beta_{\lambda=1}=(G+I)^{-1}X^\top y=\operatorname{diag}(1/10,1/2)(18,2)^\top=(1.8,1)^\top.
+$$
+
+**Step 3: Interpretation.** The shrinkage factors are $9/(9+1)=0.9$ and $1/(1+1)=0.5$, so the first component is reduced by $10\%$ and the second by $50\%$. The coefficient axes coincide with the Gram eigenvectors here; for correlated columns one must rotate using $V$.
+
+:::
+
+## 5.4 Constrained ridge and Karush–Kuhn–Tucker theory
+
+### 5.4.1 Penalised versus constrained formulations
+
+Another way to regulate coefficient magnitude is
+
+<span id="eq-ridge-constraint"></span>
+
+$$
+\min_{\beta\in\mathbb{R}^p}\|y-X\beta\|^2\quad\text{subject to}\quad\|\beta\|^2\le t,\qquad t\ge0.\tag{5.5}
+$$
+
+The squared radius $t$ is specified in the constrained formulation; $\lambda$ is specified in the penalised formulation. For corresponding values the minimisers coincide, although the mapping need not be one-to-one in degenerate cases.
+
+### 5.4.2 The KKT theorem for convex optimisation
+
+For a differentiable convex objective $f(x)$ and differentiable convex constraints $g_i(x)\le0$, define the Lagrangian
+
+$$
+\mathcal L(x,\lambda)=f(x)+\sum_{i=1}^m\lambda_i g_i(x),\qquad\lambda_i\ge0.
+$$
+
+::: {.semantic-box .qf-result #thm-ch5-kkt}
+
+**Theorem 5.4.1 — Convex KKT optimality.**
+
+Let $f,g_1,\ldots,g_m:\mathbb{R}^p\to\mathbb{R}$ be differentiable convex functions, and assume the convex problem
+
+$$
+\min_{x\in\mathbb{R}^p}f(x)\qquad\text{subject to }g_i(x)\le0\ (i=1,\ldots,m)
+$$
+
+has an attained minimum. Suppose *Slater's condition* holds: there is a point $\bar x$ for which $g_i(\bar x)<0$ for *every* inequality constraint. Then a feasible $x^*$ is globally optimal *if and only if* there exist multipliers $\lambda_1^*,\ldots,\lambda_m^*$ such that
+
+$$
+\begin{aligned}
+\text{stationarity:}\quad &\nabla f(x^*)+\sum_{i=1}^m\lambda_i^*\nabla g_i(x^*)=0,\\
+\text{primal feasibility:}\quad &g_i(x^*)\le0,\\
+\text{dual feasibility:}\quad &\lambda_i^*\ge0,\\
+\text{complementary slackness:}\quad &\lambda_i^*g_i(x^*)=0\quad(i=1,\ldots,m).
+\end{aligned}
+$$
+
+The stationarity equation is $\nabla_x\mathcal L(x^*,\lambda^*)=0$. The sign of each multiplier depends on writing constraints as $g_i(x)\le0$; reversing the inequality reverses the convention.
+
+:::
+
+**What the theorem asserts.** Under Slater's condition, *necessity* means every optimum admits such multipliers. In a differentiable convex problem, *sufficiency* means any feasible point and multipliers satisfying all four conditions already certify a global optimum; sufficiency does not need Slater's condition. For nonconvex problems, a KKT point need not be a global minimiser. For equality constraints, stationarity also includes equality-constraint multipliers, whose signs are unrestricted.
+
+**Interpretation of complementary slackness.** If $g_i(x^*)<0$ (inactive), then $\lambda_i^*=0$. If $g_i(x^*)=0$ (active), the multiplier *may* be positive or zero. KKT therefore extends ordinary Lagrange multipliers by distinguishing active and inactive inequalities.
+
+**Proof.** \[Proof of sufficiency\] Suppose $(x^*,\lambda^*)$ satisfies KKT and $x$ is any feasible competitor. Since $\lambda_i^*\ge0$ and $g_i(x)\le0$,
+
+$$
+f(x)\ge \mathcal L(x,\lambda^*).
+$$
+
+The Lagrangian is convex in $x$ and has zero gradient at $x^*$, hence $\mathcal L(x,\lambda^*)\ge\mathcal L(x^*,\lambda^*)$. Complementary slackness gives $\mathcal L(x^*,\lambda^*)=f(x^*)$. Therefore
+
+$$
+\boxed{f(x)\ge\mathcal L(x,\lambda^*)\ge\mathcal L(x^*,\lambda^*)=f(x^*)},
+$$
+
+so $x^*$ is a global minimiser. This proves sufficiency, *not* the general theorem asserting necessity. Necessity under Slater's condition is quoted here (see Boyd and Vandenberghe, *Convex Optimization*, 2004, Section 5.5.3). ∎
+
+### 5.4.3 Applying KKT to ridge
+
+For [(5.5)](#eq-ridge-constraint) let $g(\beta)=\beta^\top\beta-t$. The Lagrangian is
+
+$$
+\mathcal L(\beta,\lambda)=\|y-X\beta\|^2+\lambda(\|\beta\|^2-t).
+$$
+
+The four KKT conditions become
+
+$$
+\begin{aligned}
+\text{stationarity: }&(X^\top X+\lambda I)\beta=X^\top y,\\
+\text{primal feasibility: }&\|\beta\|^2\le t,\\
+\text{dual feasibility: }&\lambda\ge0,\\
+\text{complementary slackness: }&\lambda(\|\beta\|^2-t)=0.
+\end{aligned}
+$$
+
+For $t>0$, $\beta=0$ is strictly feasible and Slater's condition applies; KKT is necessary and sufficient. If $\lambda=0$ the norm constraint does not require a penalisation multiplier, and if $\lambda>0$ the boundary $\|\beta\|^2=t$ is active. Conversely, a ridge solution with $\lambda>0$ solves the constrained problem for $t=\|\hat\beta_\lambda\|^2$.
+
+::: {.semantic-box .qf-warning}
+
+**Active need not mean a strictly positive multiplier.** Complementary slackness asserts $\lambda g(\beta)=0$. An active constraint can sometimes have $\lambda=0$. Also, when $t=0$, the only feasible point is $\beta=0$ and strict feasibility fails, so the Slater argument should not be invoked.
+
+:::
+
+### 5.4.4 Geometric picture of the constrained problem
+
+Assume full column rank and let $h=\beta-\hat\beta_{\mathrm{OLS}}$ be the displacement from OLS. The OLS residual $e=y-X\hat\beta_{\mathrm{OLS}}$ satisfies $X^\top e=0$. Therefore
+
+$$
+\begin{aligned}
+\|y-X\beta\|^2&=\|e-Xh\|^2\\
+&=e^\top e-2h^\top X^\top e+h^\top Gh\\
+&=\|e\|^2+h^\top Gh.
+\end{aligned}
+$$
+
+The level set at excess SSE $c>0$ is consequently
+
+$$
+(\beta-\hat\beta_{\mathrm{OLS}})^\top G(\beta-\hat\beta_{\mathrm{OLS}})=c.
+$$
+
+The displacement identifies the centre as OLS, not zero. With $u=V^\top(\beta-\hat\beta_{\mathrm{OLS}})$, diagonalisation gives
+
+$$
+u^\top\Lambda u=\sum_j\mu_j u_j^2=c,
+ \qquad \sum_j\frac{u_j^2}{c/\mu_j}=1.
+$$
+
+This is an ellipsoid with axes $v_j$ and semi-axis lengths $\sqrt{c/\mu_j}$; small eigenvalues produce elongated contours. In contrast, the constraint $\sum_j\beta_j^2\le t$ is a ball centred at zero with radius $\sqrt t$. In two dimensions it is a disk. If OLS is outside it, the smallest attainable loss contour contacts the boundary at the ridge solution. Figure [5.1](#fig-ch5-ridge-contours) illustrates this; Section [5.8](#sec-ch5-sparsity-geometry) compares the Lasso constraint.
+
+<span id="fig-ch5-ridge-contours"></span>
+
+![](figures/figure_5.1_ridge_loss_contours.png){fig-alt="Figure 5.1 — ridge loss contours"}
+
+**Figure 5.1.** Ridge geometry with radius $\sqrt t=1.2$. (a) $G=\operatorname{diag}(4,1)$ and $\hat\beta_{\mathrm{OLS}}=(2.3,1.5)^\top$; the dashed contour touches the disk at the computed optimum. (b) Three-dimensional extension with $G=\operatorname{diag}(4,1,2)$ and $\hat\beta_{\mathrm{OLS}}=(2.3,1.5,1)^\top$; the blue loss ellipsoid touches the teal feasible ball at the computed ridge optimum (amber).
+
+## 5.5 Ridge coefficient bias, variance, and mean-squared error
+
+### 5.5.1 Exact conditional bias and covariance
+
+Assume $\lambda>0$, $y=X\beta+\varepsilon$, $\mathbb{E}[\varepsilon\mid X]=0$, and $\operatorname{Cov}(\varepsilon\mid X)=\sigma^2I$. Then
+
+$$
+\begin{aligned}
+\hat\beta_\lambda
+ &=(G+\lambda I)^{-1}G\beta+(G+\lambda I)^{-1}X^\top\varepsilon,
+ \qquad G=X^\top X,\\
+\operatorname{Bias}(\hat\beta_\lambda\mid X)
+ &=-\boxed{\lambda(G+\lambda I)^{-1}\beta},\\
+\operatorname{Cov}(\hat\beta_\lambda\mid X)
+ &=\boxed{\sigma^2(G+\lambda I)^{-1}G(G+\lambda I)^{-1}}.
+\end{aligned}
+$$
+
+To derive these identities, take the conditional expectation of the estimator decomposition. The noise term has mean zero. Subtracting $\beta$ gives the bias. For the covariance, let $A=(G+\lambda I)^{-1}X^\top$. Since $A$ and the first term are fixed conditional on $X$, the covariance transformation rule gives
+
+$$
+\begin{aligned}
+\operatorname{Cov}(\hat\beta_\lambda\mid X)&=A\operatorname{Cov}(\varepsilon\mid X)A^\top\\
+&=\sigma^2(G+\lambda I)^{-1}X^\top X[(G+\lambda I)^{-1}]^\top.
+\end{aligned}
+$$
+
+For any invertible $B$, transposing $BB^{-1}=I$ gives $(B^{-1})^\top B^\top=I$, hence $(B^{-1})^\top=(B^\top)^{-1}$. Since $G^\top=G$, the inverse of $G+\lambda I$ is symmetric. Substituting $X^\top X=G$ now yields the displayed covariance.
+
+The bias identity follows from $(G+\lambda I)^{-1}G=I-\lambda(G+\lambda I)^{-1}$. Here "bias" means conditional expectation of the estimator minus the true parameter. Ridge generally trades increased bias for reduced sampling variance.
+
+### 5.5.2 A coefficient-coordinate MSE calculation
+
+Rotate into Gram eigenvector coordinates $\theta=V^\top\beta$. Substituting the spectral decomposition into the preceding estimator and multiplying by $V^\top$ gives
+
+$$
+\begin{aligned}
+\hat\theta_\lambda&=V^\top V(\Lambda+\lambda I)^{-1}V^\top V\Lambda V^\top\beta\\
+&\quad+V^\top V(\Lambda+\lambda I)^{-1}V^\top X^\top\varepsilon\\
+&=(\Lambda+\lambda I)^{-1}\Lambda\theta
+ +(\Lambda+\lambda I)^{-1}V^\top X^\top\varepsilon.
+\end{aligned}
+$$
+
+Both matrix factors in the first term are diagonal, and the $j$th row of $V^\top$ is $v_j^\top$. For each $\mu_j>0$,
+
+$$
+\hat\theta_{\lambda,j}
+ =\frac{\mu_j}{\mu_j+\lambda}\theta_j
+ +\frac{v_j^\top X^\top\varepsilon}{\mu_j+\lambda}.
+$$
+
+Conditional on $X$, the vector $Xv_j$ is fixed. Applying the scalar covariance transformation rule and using $Gv_j=\mu_jv_j$, $v_j^\top v_j=1$, we obtain
+
+$$
+\begin{aligned}
+\operatorname{Var}(v_j^\top X^\top\varepsilon\mid X)&=(Xv_j)^\top\operatorname{Cov}(\varepsilon\mid X)(Xv_j)\\
+&=\sigma^2 v_j^\top Gv_j=\sigma^2\mu_j.
+\end{aligned}
+$$
+
+Taking conditional expectations and subtracting $\theta_j$ gives the bias; dividing the noise variance by $(\mu_j+\lambda)^2$ gives the estimator variance:
+
+$$
+\operatorname{Bias}(\hat\theta_{\lambda,j}\mid X)=-\frac{\lambda\theta_j}{\mu_j+\lambda},\qquad
+ \operatorname{Var}(\hat\theta_{\lambda,j}\mid X)=\frac{\sigma^2\mu_j}{(\mu_j+\lambda)^2}.
+$$
+
+Therefore
+
+<span id="eq-ridge-coordinate-mse"></span>
+
+$$
+\boxed{\mathbb{E}[(\hat\theta_{\lambda,j}-\theta_j)^2\mid X]
+ =\frac{\lambda^2\theta_j^2+\sigma^2\mu_j}{(\mu_j+\lambda)^2}.}\tag{5.6}
+$$
+
+For $\lambda=0$ this reduces to the OLS variance $\sigma^2/\mu_j$. For $\lambda\to\infty$ it tends to $\theta_j^2$, the squared error from always estimating zero.
+
+Differentiating [(5.6)](#eq-ridge-coordinate-mse) gives
+
+$$
+\frac{\partial}{\partial\lambda}\operatorname{MSE}_j(\lambda)
+ =\frac{2\mu_j(\lambda\theta_j^2-\sigma^2)}{(\mu_j+\lambda)^3}.
+$$
+
+If $\theta_j\ne0$, the minimising penalty for *that coordinate* is $\lambda_j^*=\sigma^2/\theta_j^2$. If $\theta_j=0$ and $\sigma^2>0$, the coordinate MSE decreases toward zero as the penalty tends to infinity. These oracle penalties differ across coordinates and require unknown parameters; one common fitted ridge $\lambda$ cannot generally equal all of them.
+
+<span id="fig-ch5-ridge-mse"></span>
+
+![](figures/figure_5.2_ridge_bias_variance.png){fig-alt="Figure 5.2 — ridge bias variance"}
+
+**Figure 5.2.** Exact conditional coefficient MSE, squared bias and variance for $\sigma^2=1$. The marked oracle minima occur at $\lambda=25,0.25,0.25$, respectively. Panel axis ranges differ to make each trade-off visible; these are theoretical curves, not fitted data.
+
+Figure [5.2](#fig-ch5-ridge-mse) shows that changing the true signal changes the optimal penalty, whereas changing the Gram eigenvalue changes the shape and magnitude of the curves.
+
+### 5.5.3 Ridge can help or hurt
+
+::: {.semantic-box .qf-example}
+
+**Example 5.5.1 — Ridge can help or hurt.**
+
+Let $G=\operatorname{diag}(9,1)$, $\sigma^2=1$, $\lambda=1$ and $\theta=(2,0.2)^\top$.
+
+**Step 1: OLS.** The total squared coefficient MSE is $\sigma^2/\mu_1+\sigma^2/\mu_2=1/9+1=1.1111\ldots$.
+
+**Step 2: Weak second signal.** Applying equation [(5.6)](#eq-ridge-coordinate-mse),
+
+$$
+\begin{aligned}
+\operatorname{MSE}_1(1)&=\frac{1^2(2)^2+9}{(9+1)^2}=0.13,\\
+\operatorname{MSE}_2(1)&=\frac{1^2(0.2)^2+1}{(1+1)^2}=0.26.
+\end{aligned}
+$$
+
+Total ridge MSE is $0.13+0.26=0.39$.
+
+**Step 3: Strong second signal.** If $\theta=(2,2)^\top$, the first MSE is unchanged, but the second is $(1^2(2)^2+1)/(1+1)^2=1.25$. Total ridge MSE is $0.13+1.25=1.38>1.1111\ldots$. The same penalty can help or hurt depending on the signal.
+
+:::
+
+Coefficient MSE and test *prediction* MSE are distinct objectives: at new $x$, the relevant parameter error is $x^\top(\hat\beta-\beta)$.
+
+## 5.6 Lasso regression and subgradients
+
+### 5.6.1 The $L^1$ penalty and its nondifferentiability
+
+Lasso solves
+
+<span id="eq-lasso-objective"></span>
+
+$$
+\boxed{\hat\beta_{\mathrm{lasso}}\in\arg\min_\beta
+ \{\|y-X\beta\|^2+\lambda\|\beta\|_1\}},\qquad
+ \|\beta\|_1=\sum_{j=1}^p|\beta_j|.\tag{5.7}
+$$
+
+We write $\in\arg\min$ to allow the possibility of nonunique coefficient minimisers. The difference from ridge is the absolute-value penalty, which is convex but nondifferentiable at zero.
+
+### 5.6.2 Definition and derivation of the absolute-value subgradient
+
+::: {.semantic-box .qf-definition}
+
+**Definition 5.6.1 — Subgradient and subdifferential.**
+
+A vector $g$ is a *subgradient* of a convex function $f$ at $x$ if
+
+$$
+f(z)\ge f(x)+g^\top(z-x)\qquad\text{for all }z.
+$$
+
+The set of all such vectors is the *subdifferential* $\partial f(x)$. For differentiable convex functions, it contains only $\nabla f(x)$.
+
+:::
+
+At $\beta=0$, a number $s$ is a subgradient of $|\beta|$ precisely when $|z|\ge sz$ for every real $z$. Positive $z$ implies $s\le1$ and negative $z$ implies $s\ge-1$. Consequently
+
+<span id="eq-abs-subgrad"></span>
+
+$$
+\boxed{\partial|\beta|=\begin{cases}
+ \{1\},&\beta>0,\\[-1mm]
+ [-1,1],&\beta=0,\\[-1mm]
+ \{-1\},&\beta<0.
+ \end{cases}}\tag{5.8}
+$$
+
+The interval at zero allows the nonsmooth penalty to balance a continuum of loss gradients; this is the mathematical origin of exact zeros.
+
+### 5.6.3 Fermat's rule and Lasso optimality
+
+::: {.semantic-box .qf-result #thm-ch5-fermat}
+
+**Theorem 5.6.2 — Fermat's rule for convex functions.**
+
+If $f:\mathbb{R}^p\to(-\infty,\infty]$ is proper and convex, and $x^*$ lies in its effective domain, then
+
+$$
+x^*\in\arg\min_x f(x)\quad\Longleftrightarrow\quad0\in\partial f(x^*).
+$$
+
+This is the nonsmooth counterpart of the familiar first-order condition $\nabla f(x^*)=0$ for a differentiable convex function.
+
+:::
+
+**Proof.** By definition, $g\in\partial f(x^*)$ if and only if
+
+$$
+f(z)\ge f(x^*)+g^\top(z-x^*)\qquad\text{for all }z.
+$$
+
+Setting $g=0$ makes the inequality $f(z)\ge f(x^*)$ for every $z$, *exactly* the definition that $x^*$ globally minimises $f$. Thus the equivalence follows immediately from the subgradient definition; there is no assumption that $f$ is differentiable at $x^*$. ∎
+
+**Applying the rule.** Write $F(\beta)=\|y-X\beta\|^2+\lambda\|\beta\|_1$. The first term is differentiable and convex, and the second is convex. The subdifferential sum rule here gives $\partial F(\beta)=-2X^\top(y-X\beta)+\lambda\partial\|\beta\|_1$. Fermat's rule therefore yields
+
+<span id="eq-lasso-kkt"></span>
+
+$$
+\boxed{0\in-2X^\top(y-X\hat\beta)+\lambda\partial\|\hat\beta\|_1.}\tag{5.9}
+$$
+
+Equivalently, with residual $e=y-X\hat\beta$, there exists $s\in\mathbb{R}^p$ satisfying $2X^\top e=\lambda s$ and $s_j\in\partial|\hat\beta_j|$. Hence
+
+$$
+\begin{cases}
+ 2x_j^\top e=\lambda\operatorname{sign}(\hat\beta_j),&\hat\beta_j\ne0,\\
+ |2x_j^\top e|\le\lambda,&\hat\beta_j=0.
+ \end{cases}
+$$
+
+These are the Lasso coordinate KKT/subgradient conditions. Compare OLS, where all residual inner products $x_j^\top e$ vanish. In a penalised solution, residual correlation with predictors can remain because it is balanced by the penalty. The zero inequality is *necessary* for a coefficient known to be zero; by itself it does not force uniqueness or prescribe an entire solution.
+
+## 5.7 Soft thresholding and coordinate descent
+
+### 5.7.1 Derivation in one dimension
+
+Consider
+
+$$
+\min_{b\in\mathbb{R}}(z-b)^2+\lambda|b|.
+$$
+
+For $b>0$, stationarity gives $b=z-\lambda/2$ and requires $z>\lambda/2$. For $b<0$, it gives $b=z+\lambda/2$ and requires $z<-\lambda/2$. At $b=0$, the subgradient condition $0\in-2z+\lambda[-1,1]$ holds when $|z|\le\lambda/2$. The complete solution is
+
+<span id="eq-soft-thresh"></span>
+
+$$
+\boxed{S(z,\tau)=\operatorname{sign}(z)(|z|-\tau)_+,\qquad
+ \hat b=S(z,\lambda/2),\quad(a)_+=\max(a,0).}\tag{5.10}
+$$
+
+Thus every $z$ in a whole interval is mapped to exactly zero. By contrast, the analogous one-dimensional ridge solution is $b=z/(1+\lambda)$, which is nonzero for $z\ne0$ and finite $\lambda$.
+
+<span id="fig-ch5-soft-threshold"></span>
+
+![](figures/figure_5.3_soft_thresholding.png){fig-alt="Figure 5.3 — soft thresholding"}
+
+**Figure 5.3.** Soft thresholding with $\lambda=2$ ($\tau=1$), compared with the identity and one-dimensional ridge $z/(1+\lambda)$. The shaded interval maps to exactly zero under Lasso.
+
+### 5.7.2 Orthogonal predictors
+
+If $X^\top X=\operatorname{diag}(d_1,\ldots,d_p)$ with $d_j>0$ and $c_j=x_j^\top y$, the objective separates into
+
+$$
+y^\top y+\sum_j\bigl(d_j\beta_j^2-2c_j\beta_j+\lambda|\beta_j|\bigr).
+$$
+
+Hence
+
+<span id="eq-lasso-orthog"></span>
+
+$$
+\boxed{\hat\beta_j=\frac{S(c_j,\lambda/2)}{d_j}},
+ \qquad \hat\beta_j=0\ \Longleftrightarrow\ |c_j|\le\lambda/2.\tag{5.11}
+$$
+
+::: {.semantic-box .qf-example}
+
+**Example 5.7.1 — Orthogonal Lasso and ridge.**
+
+For $G=\operatorname{diag}(9,1)$, $X^\top y=(18,2)^\top$, and $\lambda=4$:
+
+**Step 1: OLS.**
+
+$$
+\hat\beta_{\mathrm{OLS}}=G^{-1}X^\top y=(18/9,2/1)^\top=(2,2)^\top.
+$$
+
+**Step 2: Ridge.**
+
+$$
+\hat\beta_\lambda=(G+4I)^{-1}X^\top y=(18/13,2/5)^\top.
+$$
+
+**Step 3: Lasso.** The threshold is $\lambda/2=2$. Equation [(5.11)](#eq-lasso-orthog) gives
+
+$$
+\begin{aligned}
+\hat\beta_1&=S(18,2)/9=(18-2)/9=16/9,\\
+\hat\beta_2&=S(2,2)/1=\max(2-2,0)=0.
+\end{aligned}
+$$
+
+Thus $\hat\beta_{\mathrm{lasso}}=(16/9,0)^\top$: Lasso eliminates the second coefficient, whereas ridge shrinks both.
+
+:::
+
+### 5.7.3 Coordinate descent with correlated predictors
+
+For a general design with nonzero predictor columns, fix all coefficients except $\beta_j$ and set $r_j=y-\sum_{k\ne j}x_k\beta_k$. Ignoring constants, the coordinate objective is
+
+$$
+\|x_j\|^2\beta_j^2-2(x_j^\top r_j)\beta_j+\lambda|\beta_j|.
+$$
+
+The *coordinate update* is thus
+
+<span id="eq-lasso-coordinate-descent"></span>
+
+$$
+\boxed{\beta_j\ \longleftarrow\ \frac{S(x_j^\top r_j,\lambda/2)}{\|x_j\|^2}.}\tag{5.12}
+$$
+
+The arrow $\longleftarrow$ is an *assignment*, not an equality between two simultaneously evaluated expressions: compute the right-hand side using the *current* coefficients, then replace the current $\beta_j$ by that value. The partial residual $r_j$ excludes the $j$th predictor, but includes the latest values of all other coefficients.
+
+::: {.semantic-box .qf-reminder}
+
+**Algorithm (cyclic coordinate descent for Lasso, $\|x_j\|>0$).**
+
+1.  Choose an initial coefficient vector $\beta^{(0)}$, for example $0$.
+
+2.  For $j=1,\ldots,p$ in turn, form $r_j=y-\sum_{k\ne j}x_k\beta_k$ using the current coefficients; replace $\beta_j$ using equation [(5.12)](#eq-lasso-coordinate-descent).
+
+3.  Repeat these full passes (*sweeps*) until the objective decrease or coefficient changes satisfy a prescribed numerical tolerance; verify the subgradient optimality conditions when practical.
+
+Each coordinate step *exactly minimises the objective with respect to that one coordinate*, with all others held fixed. The objective therefore cannot increase at an exact update.
+
+:::
+
+**Coordinate descent is not ordinary gradient descent.** Gradient descent updates *all* coordinates by a derivative-based step, e.g.
+
+$$
+\beta^{(k+1)}=\beta^{(k)}-\eta\nabla F(\beta^{(k)})
+$$
+
+when $F$ is differentiable. Ordinary gradient descent is not directly defined at the nonsmooth zero coordinates of Lasso. Coordinate descent instead solves a one-dimensional optimisation problem exactly at each step; soft thresholding naturally handles the nondifferentiability. Another alternative is *proximal gradient descent*, which applies a gradient step to the smooth squared-error part and then a soft-thresholding step to the entire coefficient vector.
+
+For convex Lasso, cyclic exact-coordinate minimisation converges to a global minimum value under standard conditions (and a uniquely determined coefficient vector when strict convexity holds). If columns are perfectly collinear, optimal *coefficients* need not be unique; one should not confuse convergence in objective value with uniqueness of coefficients.
+
+## 5.8 Geometric interpretation of $L^1$ sparsity {#sec-ch5-sparsity-geometry}
+
+In two dimensions, the constrained ridge feasible set is a disk $\beta_1^2+\beta_2^2\le t$, whereas the Lasso constraint $|\beta_1|+|\beta_2|\le t$ is a diamond. For a positive-definite Gram matrix, OLS loss contours are ellipses centred at the unconstrained least-squares solution. The smallest attainable ellipse can touch an axis-aligned *corner* of the Lasso diamond, producing one coefficient exactly zero. This geometric argument explains a common tendency, not a theorem that *every* Lasso solution is sparse: contact can also occur on a non-axis edge.
+
+<span id="fig-ch5-penalty-geometry"></span>
+
+![](figures/figure_5.4_ridge_lasso_geometry.png){fig-alt="Figure 5.4 — ridge lasso geometry"}
+
+**Figure 5.4.** Common SSE contours and identical axis intercepts $1.2$: ridge has squared radius $t=1.44$ and Lasso has $L^1$ bound $1.2$. The dashed contours show the computed optima, with both ridge coefficients nonzero but the second Lasso coefficient zero.
+
+Figure [5.1](#fig-ch5-ridge-contours) introduces the ridge geometry; Figure [5.3](#fig-ch5-soft-threshold) shows the analytical counterpart of corner contact: a whole interval of inputs is mapped to zero. The analytic subgradient condition [(5.9)](#eq-lasso-kkt), not Figure [5.4](#fig-ch5-penalty-geometry) alone, supplies the rigorous optimality criterion for zero coefficients.
+
+## 5.9 Elastic Net: combining sparsity with stabilisation
+
+### 5.9.1 Objective and KKT conditions
+
+Elastic Net combines the $L^1$ and squared $L^2$ penalties:
+
+<span id="eq-elastic-net-objective"></span>
+
+$$
+\boxed{\hat\beta_{\mathrm{EN}}\in\arg\min_{\beta}\bigl\{
+ \|y-X\beta\|^2+\lambda_1\|\beta\|_1+\lambda_2\|\beta\|^2\bigr\}.}\tag{5.13}
+$$
+
+For $\lambda_1,\lambda_2\ge0$, Lasso is the case $\lambda_2=0$ and ridge is the case $\lambda_1=0$. If $\lambda_2>0$, the quadratic part is strongly convex, so the full Elastic Net objective has a unique coefficient minimiser even if the design matrix is rank deficient.
+
+For a minimiser $\hat\beta$, the subgradient optimality condition is
+
+$$
+\boxed{0\in-2X^\top(y-X\hat\beta)+2\lambda_2\hat\beta+\lambda_1\partial\|\hat\beta\|_1.}
+$$
+
+With $e=y-X\hat\beta$, each coordinate satisfies
+
+$$
+2x_j^\top e=2\lambda_2\hat\beta_j+\lambda_1s_j,
+ \qquad s_j\in\partial|\hat\beta_j|.
+$$
+
+At $\hat\beta_j=0$, the squared penalty contributes no derivative, and the necessary zero-coordinate condition remains $|2x_j^\top e|\le\lambda_1$.
+
+### 5.9.2 Elastic Net coordinate update
+
+For $\|x_j\|^2+\lambda_2>0$, fixing other coordinates and setting $r_j=y-\sum_{k\ne j}x_k\beta_k$ yields, up to constants,
+
+$$
+(\|x_j\|^2+\lambda_2)\beta_j^2-2(x_j^\top r_j)\beta_j+\lambda_1|\beta_j|.
+$$
+
+Therefore
+
+<span id="eq-elastic-net-cd"></span>
+
+$$
+\boxed{\beta_j\ \longleftarrow\
+ \frac{S(x_j^\top r_j,\lambda_1/2)}{\|x_j\|^2+\lambda_2}.}\tag{5.14}
+$$
+
+The numerator can set a coefficient exactly to zero; the denominator introduces additional ridge-type shrinkage.
+
+### 5.9.3 Why correlated features can behave differently
+
+Suppose two predictor columns are identical, $x_1=x_2=x$, so the fitted response depends only on their sum $s=\beta_1+\beta_2$. For fixed $s$, the Lasso penalty obeys the triangle inequality
+
+$$
+|\beta_1|+|\beta_2|\ge|s|.
+$$
+
+Whenever $\beta_1,\beta_2$ have the same sign and sum to $s$, equality holds. Thus the Lasso objective can be indifferent between many allocations, including $(s,0)$ and $(s/2,s/2)$. It *may* select one feature and drop the other, but this is not guaranteed for all implementations or all datasets.
+
+For Elastic Net with $\lambda_2>0$, a fixed sum also contributes $\lambda_2(\beta_1^2+\beta_2^2)$, and
+
+$$
+\beta_1^2+\beta_2^2=\frac{s^2}{2}+\frac{(\beta_1-\beta_2)^2}{2}\ge\frac{s^2}{2},
+$$
+
+with equality *only* when $\beta_1=\beta_2=s/2$. The squared penalty therefore favours equal coefficients for perfectly duplicated columns. This gives a precise example of the *grouping effect*.
+
+### 5.9.4 Regularisation with duplicated signals
+
+::: {.semantic-box .qf-example}
+
+**Example 5.9.1 — Duplicated signals.**
+
+Take $x_1=x_2=x$ with $x^\top x=4$ and $x^\top y=8$. For fixed sum $s=\beta_1+\beta_2$, the data-fit term is $y^\top y-16s+4s^2$. Let $\lambda_1=4$ and $\lambda_2=2$.
+
+:::
+
+*Lasso only* ($\lambda_2=0$): the minimiser is nonnegative since replacing negative $s$ by $|s|$ decreases the linear term without changing the penalties. For $s\ge0$, minimise $4s^2-16s+4s$. The derivative is $8s-12$ and the second derivative is $8>0$. Setting the derivative to zero gives the optimal sum $s=12/8=1.5$, and every nonnegative split $\beta_1+\beta_2=1.5$ is optimal. In particular $(1.5,0)$ and $(0.75,0.75)$ yield the same value.
+
+*Elastic Net*: for a fixed $s$, the quadratic penalty is minimised at $\beta_1=\beta_2=s/2$. By the same sign argument, the remaining objective for $s\ge0$ is
+
+$$
+4s^2-16s+4s+2\left(\frac{s^2}{2}\right)
+ =5s^2-12s+\text{constant}.
+$$
+
+The derivative is $10s-12$ and the second derivative is $10>0$. Setting the derivative to zero gives the minimiser $s=12/10=1.2$ and hence
+
+$$
+\boxed{\hat\beta_{\mathrm{EN}}=(0.6,0.6)^\top.}
+$$
+
+The combined penalty yields a unique, symmetric solution. With near-duplicates rather than exact duplicates, Elastic Net often stabilises grouped coefficients, although grouping behaviour depends on tuning and feature scaling.
+
+## 5.10 Comparing methods and practical statistical considerations
+
+### 5.10.1 Which method for which modelling objective?
+
+<span id="tab-ch5-penalties"></span>
+
+**Table 5.1.** Comparison of ridge, Lasso and Elastic Net.
+
+| **Property** | **Ridge** | **Lasso** | **Elastic Net** |
+| --- | --- | --- | --- |
+| Penalty | Squared $L^2$ | $L^1$ | Both penalties |
+| Exact zero coefficients | Generally no | Possible | Possible |
+| Unique with rank deficiency | Yes ($\lambda>0$) | Not always | Yes ($\lambda_2>0$) |
+| Correlated signals | Spreads weights | Can select one | Encourages grouping |
+| Typical solver | Linear system | Coordinate descent | Coordinate descent |
+
+Ridge is a natural baseline when many weak signals may contribute to prediction and multicollinearity is substantial. Lasso is attractive when interpretability and sparse feature selection matter, especially if relatively few signals are genuinely relevant. Elastic Net is useful when one seeks both sparsity and stability among correlated features. These are tendencies, not universal guarantees of better out-of-sample performance.
+
+### 5.10.2 Scaling, intercepts, and the meaning of $\lambda$
+
+The penalties are functions of coefficient magnitudes. Replacing a predictor by $100x_j$ divides the coefficient needed for the same fitted values by $100$, changing its penalty unless scaling is controlled. Consequently, standardise predictors using statistics learned from the *training portion only*; apply those same transformations to validation/test data. Centred calculations usually exclude the intercept from regularisation. Check software conventions: for example $\|y-X\beta\|^2$, $\|y-X\beta\|^2/n$, and $\|y-X\beta\|^2/(2n)$ require different numeric $\lambda$ values to represent the same trade-off.
+
+### 5.10.3 Selection, inference, and temporal leakage
+
+A coefficient selected to be nonzero by Lasso is not automatically statistically significant under a classical unadjusted OLS $t$-test: selection depends on the observed responses, and naive post-selection inference can be invalid. Also, a sparse fit need not be optimal for calibrated probabilities, ranking, or trading PnL. In time-ordered financial data, select regularisation parameters using an appropriate chronological and leakage-aware validation protocol; Chapter 6 develops these methods carefully.
+
+## 5.11 Finite-dimensional operators and the Hilbert-space extension
+
+### 5.11.1 Why matrices are sufficient for the main quantitative-finance notes
+
+The present regression calculations use a data matrix $X:\mathbb{R}^p\to\mathbb{R}^n$. This is already a linear operator, and its Euclidean adjoint is the transpose $X^\top$. Finite-dimensional matrix methods are the right default for practical predictive modelling, regression, covariance estimation, factor models, and most quant interviews: they are computationally concrete and capture the main statistical issues. They do *not* assert that all statistical learning problems are intrinsically finite-dimensional. In Chapter 4, for example, conditional expectation was an $L^2$ orthogonal projection onto a potentially infinite-dimensional closed subspace.
+
+### 5.11.2 Optional operator-theoretic bridge: Tikhonov regularisation
+
+Let $H_1,H_2$ be real Hilbert spaces and let $T:H_1\to H_2$ be bounded and linear. The analogue of ridge is
+
+$$
+f_\lambda=\arg\min_{f\in H_1}\bigl\{\|y-Tf\|_{H_2}^2+\lambda\|f\|_{H_1}^2\bigr\},\qquad \lambda>0.
+$$
+
+Because the Fréchet derivative of the objective in direction $h$ is
+
+$$
+-2\langle T^*(y-Tf),h\rangle_{H_1}+2\lambda\langle f,h\rangle_{H_1},
+$$
+
+stationarity gives the *operator normal equation*
+
+<span id="eq-hilbert-tikhonov"></span>
+
+$$
+\boxed{(T^*T+\lambda I)f_\lambda=T^*y.}\tag{5.15}
+$$
+
+For all $f\in H_1$,
+
+$$
+\langle(T^*T+\lambda I)f,f\rangle
+ =\|Tf\|_{H_2}^2+\lambda\|f\|_{H_1}^2\ge\lambda\|f\|_{H_1}^2.
+$$
+
+The bilinear form $a(f,h)=\langle(T^*T+\lambda I)f,h\rangle$ is bounded and coercive, and the functional $h\mapsto\langle T^*y,h\rangle$ is bounded. The Lax–Milgram theorem (quoted) therefore guarantees a unique $f_\lambda$ for every $y\in H_2$; equivalently, $T^*T+\lambda I$ has a bounded inverse. The finite-dimensional case is exactly $T=X$ and $T^*=X^\top$. This bridge connects ridge to inverse problems, functional data analysis, and kernel methods, but no infinite-dimensional machinery is needed to understand the core calculations of this unit.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis.**
+
+$$
+\begin{aligned}
+\hat\beta_{\mathrm{ridge}}&=(X^\top X+\lambda I)^{-1}X^\top y,\\
+\hat\theta_{\lambda,j}&=\frac{\mu_j}{\mu_j+\lambda}\hat\theta_{\mathrm{OLS},j},\\
+\operatorname{MSE}(\hat\theta_{\lambda,j})&=\frac{\lambda^2\theta_j^2+\sigma^2\mu_j}{(\mu_j+\lambda)^2},\\
+\hat\beta_j^{\mathrm{lasso}}&=\frac{S(x_j^\top y,\lambda/2)}{\|x_j\|^2}\quad\text{for orthogonal }X,\\
+\beta_j^{\mathrm{EN}}&\longleftarrow\frac{S(x_j^\top r_j,\lambda_1/2)}{\|x_j\|^2+\lambda_2}.
+\end{aligned}
+$$
+
+Regularisation changes the estimation problem intentionally. Chapter 6 will explain how to select penalty strengths and model families without leakage or optimistic reuse of evaluation data.
+
+:::

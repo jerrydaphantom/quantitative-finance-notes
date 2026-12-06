@@ -1,0 +1,866 @@
+---
+title: "Chapter 6 — Model Selection and Validation"
+number-sections: false
+---
+
+<span id="chap-model-validation"></span>
+
+**Motivation.** Chapter 5 showed how regularisation can improve predictive performance even when it increases training loss. Choosing the penalty, features and model complexity therefore requires an evaluation procedure that measures performance beyond the fitting sample. In financial forecasting, the timing and availability of information are as important as the choice of model.
+
+**Scope.** We develop holdout, cross-validation and nested selection procedures, derive the exact OLS leave-one-out shortcut, and adapt validation to time-indexed financial data. We conclude with the effects of regime change, repeated model search and serial dependence on evaluation.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 6.1 | Foundations of model validation. |
+| 6.2 | K-fold cross-validation and expected risk. |
+| 6.3 | Leave-one-out cross-validation and the OLS shortcut. |
+| 6.4 | Model selection, nested CV and selection optimism. |
+| 6.5 | Time-indexed information and look-ahead bias. |
+| 6.6 | Validation with financial data. |
+| 6.7 | Training-window length and regime changes. |
+| 6.8 | Uncertainty under serial dependence. |
+| 6.9 | End-to-end evaluation protocol. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Write $Z_i=(X_i,Y_i)$ for an observation, $\mathcal D_m$ for a training sample of size $m$, $\ell$ for the prediction loss, $\mathcal A_\lambda$ for a fitting algorithm and $R(f)$ for the risk of a fixed predictor on a fresh observation. In the independent-data sections, folds are chosen independently of the observed values unless stated otherwise. In the financial-data sections, $t$ indexes the prediction time, $a_i$ is the actual label availability time, and $\mathcal F_t$ denotes available information. The fixed OLS design matrix $X$ in Section [6.3](#sec-loocv-sm) is distinguished from a random predictor vector $X_i$.
+
+## 6.1 Foundations of model validation
+
+### 6.1.1 Training loss and the need for validation
+
+The purpose of model selection is to choose a *procedure* that generalises, rather than to identify the estimator with the smallest training loss. For ridge with unscaled squared-error loss,
+
+$$
+\hat\beta_\lambda=\arg\min_\beta\{\|y-X\beta\|^2+\lambda\|\beta\|^2\},\quad \lambda\geq0.
+$$
+
+If the design is full column rank, the candidate $\lambda=0$ gives OLS. Since OLS minimises the unpenalised training loss over every coefficient vector,
+
+$$
+\|y-X\hat\beta_{\rm OLS}\|^2\leq\|y-X\hat\beta_\lambda\|^2\quad\text{for all }\lambda\geq0.
+$$
+
+Thus minimising *training* SSE over ridge penalties can always choose $\lambda=0$: the criterion cannot measure regularisation's benefit in reducing out-of-sample error. We need predictions on data not used to fit the coefficients.
+
+### 6.1.2 Training, validation and test sets {#sec-train-validation-test}
+
+For independent observations $Z_i=(X_i,Y_i)$, the *training* set estimates the model's parameters, the *validation* set selects its hyperparameters and architecture, and a *test* set is reserved for evaluating the selected procedure. The proportions in Figure [6.1](#fig-split) are illustrative, not a universal requirement.
+
+<span id="fig-split"></span>
+
+![](figures/figure_6.1_train_validation_test_split.png){fig-alt="Figure 6.1 — train validation test split"}
+
+**Figure 6.1.** A clearly separated 60/20/20 train–validation–test partition for independent observations. For financial data, valid chronological information is more important than these illustrative proportions.
+
+For a finite candidate set $\Lambda$, a simple holdout protocol fits $\hat f_\lambda$ on the training data and chooses
+
+$$
+\hat\lambda=\arg\min_{\lambda\in\Lambda}\widehat R_{\rm val}(\lambda),\qquad
+ \widehat R_{\rm val}(\lambda)=\frac{1}{n_{\rm val}}
+ \sum_{i\in{\rm val}}\ell(Y_i,\hat f_\lambda(X_i)).
+$$
+
+Only after fixing the selection procedure should we evaluate on the untouched test set. Under i.i.d. observations and independent splitting,
+
+$$
+\mathbb{E}[\widehat R_{\rm test}\mid\mathcal D_{\rm development}]
+ =R\bigl(\hat f_{\hat\lambda}\bigr),
+$$
+
+where $R(f)=\mathbb{E}_{Z'}[\ell(Z',f)]$ and $Z'$ is a fresh independent observation. Taking expectations again uses the tower property. *Reusing* the test set to redesign the model invalidates this simple conditional expectation interpretation for the revised procedure.
+
+Independent random splits may be unsuitable for financial forecasting. Returns, volatility, realised labels and engineered features can be serially dependent; labels can span several future dates; and the data-generating law can change over time. A feature constructed with future prices is invalid even if it performs well on every fold: validation cannot fix a flawed information set. We formalise the prediction-time restriction in Section [6.5](#sec-filtration-validation).
+
+## 6.2 K-fold cross-validation {#sec-kfold}
+
+### 6.2.1 Definition and construction
+
+::: {.semantic-box .qf-definition #def-ch6-kfold-score}
+
+**Definition 6.2.1 — K-fold cross-validation score.**
+
+Let $\mathcal D_n=(Z_1,\ldots,Z_n)$ be an ordered sample, with $Z_i=(X_i,Y_i)$. Partition the observation indices into $K$ nonempty, pairwise disjoint folds $I_1,\ldots,I_K$ whose union is $\{1,\ldots,n\}$. For a fixed hyperparameter $\lambda$, let $\mathcal D_n^{(-k)}$ be the ordered sample outside fold $k$ and define
+
+$$
+\hat f_\lambda^{(-k)}=\mathcal A_\lambda(\mathcal D_n^{(-k)}).
+$$
+
+The observation-weighted K-fold score is
+
+<span id="eq-kfold-score"></span>
+
+$$
+\widehat R_{\rm CV}(\lambda)=\frac1n\sum_{k=1}^K\sum_{i\in I_k}\ell(Y_i,\hat f_\lambda^{(-k)}(X_i)).\tag{6.1}
+$$
+
+:::
+
+Define the individual fold score by
+
+$$
+C_k(\lambda)=\frac1{|I_k|}\sum_{i\in I_k}\ell(Y_i,\hat f_\lambda^{(-k)}(X_i)).
+$$
+
+Then
+
+$$
+\widehat R_{\rm CV}(\lambda)=\sum_{k=1}^K\frac{|I_k|}{n}C_k(\lambda).
+$$
+
+For equal-sized folds, $|I_k|=n/K$, this reduces to $K^{-1}\sum_{k=1}^K C_k(\lambda)$. Independence is not required for the definition; the expected-risk proposition below imposes i.i.d. observations and equal-sized folds. Each observation is used for evaluation exactly once and never for fitting within its own fold. Figure [6.2](#fig-kfold) shows the pattern for $K=5$.
+
+<span id="fig-kfold"></span>
+
+![](figures/figure_6.2_five_fold_cross_validation.png){fig-alt="Figure 6.2 — five fold cross validation"}
+
+**Figure 6.2.** Five-fold cross-validation. Each partition is held out once; the remaining four are training data. Column labels make the rotation of the held-out fold explicit.
+
+### 6.2.2 The learning procedure and its expected risk {#sec-cv-risk-estimand}
+
+::: {.semantic-box .qf-definition}
+
+**Definition 6.2.2 — Expected learning-procedure risk.**
+
+For a learning algorithm $\mathcal A$ trained on $m$ observations, define
+
+$$
+\mathcal R_m(\mathcal A)=\mathbb{E}_{\mathcal D_m}\big[R(\mathcal A(\mathcal D_m))\big],
+ \quad R(f)=\mathbb{E}_{Z'}[\ell(Z',f)].
+$$
+
+This is *expected risk across random training sets*, rather than conditional risk for one already-fitted model.
+
+:::
+
+::: {.semantic-box .qf-result}
+
+**Proposition 6.2.3 — Expected K-fold CV risk.**
+
+Suppose $Z_1,\ldots,Z_n$ are i.i.d., folds are fixed independently of their values and the loss is integrable. For a prespecified $\lambda$ and equal-sized folds, with $m=n(1-1/K)$,
+
+<span id="eq-cv-risk-target"></span>
+
+$$
+\mathbb{E}[\widehat R_{\rm CV}(\lambda)]=\mathcal R_m(\mathcal A_\lambda).\tag{6.2}
+$$
+
+:::
+
+**Proof.** Conditional on the data used to train fold $k$, its validation observations are independent and identically distributed with a fresh population observation. Thus
+
+$$
+\mathbb{E}\left[\frac{K}{n}\sum_{i\in I_k}\ell(Z_i,\hat f_\lambda^{(-k)})\ \Big|\ \mathcal D_{\rm train}^{(-k)}\right]
+ =R(\hat f_\lambda^{(-k)}).
+$$
+
+Apply the tower property, average over the random training sample of size $m$, then average over $k$. All folds have the same expected risk, so equation [(6.2)](#eq-cv-risk-target) follows. ∎
+
+::: {.semantic-box .qf-warning}
+
+**Training-size distinction.** After selection, a final model may be refitted on all $n$ development observations. Its expected risk is $\mathcal R_n$, not necessarily $\mathcal R_m$. In addition, the fold scores are correlated because their training sets overlap: for $C_k$ denoting fold loss,
+
+$$
+\operatorname{Var}\left(\frac1K\sum_k C_k\right)=\frac1{K^2}\left(\sum_k\operatorname{Var}(C_k)+2\sum_{j<k}\operatorname{Cov}(C_j,C_k)\right).
+$$
+
+Consequently, treating folds as independent replicates can misstate uncertainty.
+
+:::
+
+## 6.3 Leave-one-out cross-validation {#sec-loocv-sm}
+
+For $K=n$, leave-one-out CV (LOOCV) fits $n$ models of size $n-1$, validating once on each omitted observation. For ordinary least squares there is an exact shortcut.
+
+### 6.3.1 The rank-one inverse identity
+
+::: {.semantic-box .qf-result}
+
+**Theorem 6.3.1 — Sherman–Morrison.**
+
+Let $A\in\mathbb{R}^{p\times p}$ be invertible and $u,v\in\mathbb{R}^p$. If $1+v^\top A^{-1}u\neq0$, then $A+uv^\top$ is invertible and
+
+<span id="eq-SM"></span>
+
+$$
+(A+uv^\top)^{-1}=A^{-1}-\frac{A^{-1}uv^\top A^{-1}}{1+v^\top A^{-1}u}.\tag{6.3}
+$$
+
+:::
+
+**Proof.** \[Proof 1 (constructive derivation from a linear system)\] For an arbitrary $b\in\mathbb{R}^p$, consider the rank-one modified system
+
+$$
+(A+uv^\top)x=b.
+$$
+
+Multiplying by $A^{-1}$ and rearranging gives
+
+$$
+x=A^{-1}b-A^{-1}u(v^\top x).
+$$
+
+The decisive observation is that $v^\top x$ is a *scalar*, even though $x$ is a vector. Set $t=v^\top x$. Then
+
+$$
+x=A^{-1}b-A^{-1}ut.
+$$
+
+Multiplying by $v^\top$ reduces the problem to one scalar equation:
+
+$$
+t=v^\top A^{-1}b-(v^\top A^{-1}u)t,
+ \qquad (1+v^\top A^{-1}u)t=v^\top A^{-1}b.
+$$
+
+The nonzero-denominator assumption therefore implies
+
+$$
+t=\frac{v^\top A^{-1}b}{1+v^\top A^{-1}u}.
+$$
+
+Substituting back,
+
+$$
+\begin{aligned}
+ x&=A^{-1}b-\frac{A^{-1}u\,v^\top A^{-1}b}{1+v^\top A^{-1}u}\\
+ &=\left(A^{-1}-\frac{A^{-1}uv^\top A^{-1}}{1+v^\top A^{-1}u}\right)b.
+ \end{aligned}
+$$
+
+Indeed, the displayed candidate satisfies $v^\top x=t$ by the scalar equation above, and hence
+
+$$
+(A+uv^\top)x=b-ut+u(v^\top x)=b.
+$$
+
+Every right-hand side $b$ therefore has a unique solution represented by the same linear map; that map is the inverse in equation [(6.3)](#eq-SM). ∎
+
+**Proof.** \[Proof 2 (direct verification)\] Independently verify the candidate inverse. Put $q=v^\top A^{-1}u$ and let $B$ denote the right-hand side of equation [(6.3)](#eq-SM). Then
+
+$$
+\begin{aligned}
+(A+uv^\top)B
+&=I-\frac{uv^\top A^{-1}}{1+q}+uv^\top A^{-1}-\frac{u(v^\top A^{-1}u)v^\top A^{-1}}{1+q}\\
+&=I+uv^\top A^{-1}\left(1-\frac1{1+q}-\frac q{1+q}\right)=I.
+\end{aligned}
+$$
+
+A square matrix with a right inverse is invertible, and that right inverse is the ordinary inverse. ∎
+
+Specialising to $v=-u$ gives
+
+<span id="eq-SMminus"></span>
+
+$$
+\boxed{(A-uu^\top)^{-1}=A^{-1}+\frac{A^{-1}uu^\top A^{-1}}{1-u^\top A^{-1}u}.}\tag{6.4}
+$$
+
+### 6.3.2 Derivation of the OLS leave-one-out residual formula
+
+Let $A=X^\top X$, $b=X^\top y$, and let $x_i$ now denote the *column vector of predictors for observation $i$* (the transpose of row $i$ of $X$). Define $e_i=y_i-x_i^\top\hat\beta$ and $h_{ii}=x_i^\top A^{-1}x_i$. Assume the full and leave-one-out designs have full column rank. Removing row $i$ changes the normal equations to
+
+$$
+(A-x_ix_i^\top)\hat\beta^{(-i)}=b-x_iy_i.
+$$
+
+Insert equation [(6.4)](#eq-SMminus) and use $b=A\hat\beta$ to simplify:
+
+$$
+\boxed{\hat\beta^{(-i)}=\hat\beta-\frac{A^{-1}x_i e_i}{1-h_{ii}}.}
+$$
+
+Hence
+
+$$
+\begin{aligned}
+ y_i-x_i^\top\hat\beta^{(-i)}
+ &= e_i+\frac{x_i^\top A^{-1}x_i\,e_i}{1-h_{ii}}\\
+ &=\boxed{\frac{e_i}{1-h_{ii}}}.
+ \end{aligned}
+$$
+
+The matrix determinant lemma gives $\det(A-x_ix_i^\top)=\det(A)(1-h_{ii})$. Both Gram matrices are positive definite by the rank assumptions, so their determinants are positive and $1-h_{ii}>0$. Therefore
+
+<span id="eq-loo-shortcut"></span>
+
+$$
+\boxed{\widehat R_{\rm LOOCV}^{\rm OLS}=\frac1n\sum_{i=1}^n\left(\frac{e_i}{1-h_{ii}}\right)^2.}\tag{6.5}
+$$
+
+This is the same squared leave-one-out residual appearing as the HC3 sandwich weight in Unit I; its *use* differs: HC3 estimates coefficient uncertainty, while LOOCV measures predictive loss. The rank-one inverse proof belongs here because the identity directly enables this computational shortcut.
+
+## 6.4 Model selection and selection optimism
+
+### 6.4.1 Jensen's inequality and selection optimism {#sec-jensen-selection}
+
+Let $\Lambda=\{\lambda_1,\ldots,\lambda_M\}$ and select $\hat\lambda=\arg\min_\lambda\widehat R_{\rm CV}(\lambda)$. The reported minimum CV score uses the same observations both to choose and to assess the hyperparameter.
+
+::: {.semantic-box .qf-result}
+
+**Proposition 6.4.1 — Selection optimism inequality.**
+
+Provided expectations exist,
+
+<span id="eq-cv-jensen"></span>
+
+$$
+\mathbb{E}\left[\min_{\lambda\in\Lambda}\widehat R_{\rm CV}(\lambda)\right]
+\leq \min_{\lambda\in\Lambda}\mathbb{E}[\widehat R_{\rm CV}(\lambda)].\tag{6.6}
+$$
+
+:::
+
+**Proof.** \[Proof via concavity and Jensen\] Define $g(z_1,\ldots,z_M)=\min_jz_j$. For $a,b\in\mathbb{R}^M$ and $t\in[0,1]$, each coordinate obeys
+
+$$
+ta_j+(1-t)b_j\geq t\min_i a_i+(1-t)\min_i b_i.
+$$
+
+Taking the minimum over $j$ proves
+
+$$
+g(ta+(1-t)b)\geq tg(a)+(1-t)g(b),
+$$
+
+so $g$ is concave. Jensen's inequality for concave functions says $\mathbb{E}[g(Z)]\leq g(\mathbb{E}[Z])$. Take $Z_j=\widehat R_{\rm CV}(\lambda_j)$ to obtain equation [(6.6)](#eq-cv-jensen). ∎
+
+An equally elementary argument is that $\min_jZ_j\leq Z_k$ for each fixed $k$; take expectations, then minimise over $k$. This inequality captures optimism in the *selected score*, but by itself is not a precise bias formula for the final refitted estimator.
+
+### 6.4.2 Nested cross-validation {#sec-nested-cv}
+
+::: {.semantic-box .qf-definition}
+
+**Definition 6.4.2 — Model-selection procedure.**
+
+Write $\mathcal A_\lambda(\mathcal D)$ for the predictor fitted to $\mathcal D$ with hyperparameter $\lambda$. Define the *model-selection algorithm*
+
+$$
+\hat\lambda(\mathcal D)=\arg\min_{\lambda\in\Lambda}\widehat R_{{\rm CV},\mathcal D}(\lambda),
+ \qquad
+ \boxed{\mathcal S(\mathcal D)=\mathcal A_{\hat\lambda(\mathcal D)}(\mathcal D).}
+$$
+
+The selected $\hat\lambda(\mathcal D)$ is random because it depends on $\mathcal D$. The procedure $\mathcal S$ includes all feature selection, preprocessing, hyperparameter tuning and refitting rules fixed in advance.
+
+:::
+
+Nested CV uses inner folds to choose hyperparameters *within an outer training set* and an outer fold to evaluate the resulting fitted selection procedure. Figure [6.3](#fig-nested) shows one iteration with an illustrative three-fold inner split.
+
+<span id="fig-nested"></span>
+
+![](figures/figure_6.3_nested_cross_validation.png){fig-alt="Figure 6.3 — nested cross validation"}
+
+**Figure 6.3.** One iteration of nested CV. The inner folds partition only the outer-training set; the outer-test block is consulted after hyperparameter selection and refitting.
+
+For outer fold $k$, let $\mathcal D_{\rm train}^{(-k)}$ omit $I_k^{\rm out}$. On this dataset alone, run inner CV and choose
+
+$$
+\hat\lambda^{(-k)}=\arg\min_{\lambda\in\Lambda}\widehat R_{\rm inner}^{(k)}(\lambda).
+$$
+
+Refit on the *entire* outer training set,
+
+$$
+\hat f^{(-k)}=\mathcal A_{\hat\lambda^{(-k)}}(\mathcal D_{\rm train}^{(-k)}),
+$$
+
+then evaluate only on the previously untouched outer fold:
+
+<span id="eq-nested-estimate"></span>
+
+$$
+\boxed{\widehat R_{\rm nested}=\frac1n\sum_{k=1}^{K_{\rm out}}\sum_{i\in I_k^{\rm out}}
+ \ell(Y_i,\hat f^{(-k)}(X_i)).}\tag{6.7}
+$$
+
+Different outer folds may select different hyperparameters: this reflects the randomness of the selection procedure. After the assessment, the final hyperparameter is ordinarily selected afresh on the full development dataset, not by taking the most common outer-fold selection.
+
+::: {.semantic-box .qf-result}
+
+**Proposition 6.4.3 — Risk estimated by nested CV.**
+
+Under i.i.d. sampling, data-independent equally sized outer folds, integrable losses, and a fixed fully specified selection procedure $\mathcal S$,
+
+$$
+\mathbb{E}[\widehat R_{\rm nested}]=\mathcal R_m(\mathcal S),\quad m=n(1-1/K_{\rm out}).
+$$
+
+:::
+
+**Proof.** Conditioning on outer-training data fixes $\hat\lambda^{(-k)}$ and $\hat f^{(-k)}$, as neither uses outer-test observations. Independence therefore gives
+
+$$
+\mathbb{E}[\widehat R_{\rm outer}^{(k)}\mid\mathcal D_{\rm train}^{(-k)}]=R(\mathcal S(\mathcal D_{\rm train}^{(-k)})).
+$$
+
+Take unconditional expectations by the tower property; each outer-training sample has size $m$, so each fold expectation is $\mathcal R_m(\mathcal S)$. Average over folds to finish. ∎
+
+Nested CV corrects the *evaluation design* for tuning-induced optimism but does not ensure small estimation variance, independent outer losses, or equality between risk for training size $m$ and risk for the final full-size fitted model. Fitting imputation, scaling or PCA *before* folding is leakage: those operations must be learned inside each relevant training fold.
+
+### 6.4.3 Multiple model searches and the winner's curse {#sec-search-multiplicity}
+
+Suppose two candidate models have identical true risk $R$ and noisy, unbiased validation estimates $\hat R_j=R+\varepsilon_j$, with independent errors $\varepsilon_1,\varepsilon_2\sim N(0,\tau^2)$. Using
+
+$$
+\min(a,b)=\frac{a+b-|a-b|}{2},
+$$
+
+we obtain
+
+$$
+\mathbb{E}[\min(\hat R_1,\hat R_2)]
+ =R-\frac12\mathbb{E}|\varepsilon_1-\varepsilon_2|.
+$$
+
+As $\varepsilon_1-\varepsilon_2\sim N(0,2\tau^2)$, and a $N(0,s^2)$ variable satisfies
+
+$$
+\mathbb{E}|Z|=2\int_0^\infty\frac{z}{s\sqrt{2\pi}}e^{-z^2/(2s^2)}\,dz
+ =s\sqrt{\frac2\pi},
+$$
+
+we conclude
+
+<span id="eq-exact-winner"></span>
+
+$$
+\boxed{\mathbb{E}[\min(\hat R_1,\hat R_2)]=R-\frac{\tau}{\sqrt\pi}.}\tag{6.8}
+$$
+
+Thus even two equally good candidates produce an optimistically selected score. The effect scales with validation noise.
+
+Let $Z_1,\ldots,Z_M\overset{\mathrm{iid}}{\sim} N(0,1)$ and set $W_M=\max_{1\le j\le M}Z_j$. By symmetry, $\mathbb{E}[\min_j Z_j]=-\mathbb{E}[W_M]$. Independence gives the *exact* CDF
+
+$$
+\Pr(W_M\le x)=\prod_{j=1}^M\Pr(Z_j\le x)=\Phi(x)^M,
+$$
+
+so its density is $M\phi(x)\Phi(x)^{M-1}$ and the expectation can be written as
+
+$$
+\mathbb{E}[W_M]=M\int_{-\infty}^\infty x\phi(x)\Phi(x)^{M-1}\,dx.
+$$
+
+There is no simple elementary formula for this integral. To find its scale for large $M$, consider the threshold $b_M$ above which we expect about one observation:
+
+$$
+M\Pr(Z>b_M)=M[1-\Phi(b_M)]\approx 1.
+$$
+
+The normal upper tail satisfies the *Mills asymptotic* $1-\Phi(b)\sim \phi(b)/b$ as $b\to\infty$, so
+
+$$
+\frac{M}{b_M\sqrt{2\pi}}e^{-b_M^2/2}\approx1
+ \quad\Longrightarrow\quad
+ \frac{b_M^2}{2}\approx\log M-\log b_M-\tfrac12\log(2\pi).
+$$
+
+The lower-order terms are smaller than $\log M$, suggesting $b_M\sim\sqrt{2\log M}$. This threshold argument locates a typical maximum; the following short argument justifies using the same leading order for its *expectation*.
+
+**Proof.** \[Proof of the leading asymptotic\] For $t>0$, $e^{tW_M}\le\sum_j e^{tZ_j}$, so Jensen's inequality for $\log$ and the Gaussian moment-generating function give
+
+$$
+\mathbb{E}[W_M]\le \frac{\log M}{t}+\frac t2.
+$$
+
+Optimising at $t=\sqrt{2\log M}$ yields $\mathbb{E}[W_M]\le\sqrt{2\log M}$. For any $\varepsilon\in(0,1)$, set $a_M=(1-\varepsilon)\sqrt{2\log M}$. The Gaussian tail asymptotic implies $M[1-\Phi(a_M)]\to\infty$, and therefore $\Pr(W_M\le a_M)=\Phi(a_M)^M\le e^{-M[1-\Phi(a_M)]}\to0$. Moreover, $W_M\ge Z_1$ implies $\mathbb{E}[(-W_M)_+]\le\mathbb{E}[(-Z_1)_+]=1/\sqrt{2\pi}$, so
+
+$$
+\mathbb{E}[W_M]\ge a_M\Pr(W_M\ge a_M)-\frac1{\sqrt{2\pi}}.
+$$
+
+Dividing by $\sqrt{2\log M}$ and letting $M\to\infty$, then $\varepsilon\downarrow0$, completes the argument:
+
+<span id="eq-gaussian-max-asymptotic"></span>
+
+$$
+\boxed{\mathbb{E}[\min_jZ_j]\sim-\sqrt{2\log M},\qquad
+ \mathbb{E}[\min_j\hat R_j]\approx R-\tau\sqrt{2\log M}.}\tag{6.9}
+$$
+
+∎
+
+The approximation is *leading-order*, not a finite-$M$ correction. For $M=2$, the exact expected minimum is $-1/\sqrt\pi\approx-0.564$, whereas $-\sqrt{2\log2}\approx-1.177$. In actual research, candidate validation scores are usually correlated, so this independent-noise calculation is primarily a warning about adaptive search, not a formula to subtract from a backtest. A held-out test set also loses its independent-evaluation role if repeatedly consulted during revisions.
+
+## 6.5 Time-indexed information and look-ahead bias {#sec-filtration-validation}
+
+We now briefly introduce the measure-theoretic vocabulary used to define *available information*. This is enough for validation and look-ahead bias; a later time-series and stochastic-processes unit will develop filtrations, martingales and dependence more systematically.
+
+### 6.5.1 Probability spaces, events, and sigma-algebras
+
+A probability model begins with a *probability space* $(\Omega,\mathscr F,\mathbb P)$. The sample space $\Omega$ consists of possible outcomes $\omega$; an *event* in the probability space is a member of $\mathscr F$, a collection of subsets of $\Omega$.
+
+::: {.semantic-box .qf-definition}
+
+**Definition 6.5.1 — Sigma-algebra.**
+
+A family $\mathscr F\subseteq 2^\Omega$ is a $\sigma$-algebra if
+
+1.  $\Omega\in\mathscr F$;
+
+2.  $A\in\mathscr F$ implies its complement $A^c\in\mathscr F$;
+
+3.  whenever $A_1,A_2,\ldots\in\mathscr F$, their countable union $\bigcup_{k=1}^\infty A_k$ lies in $\mathscr F$.
+
+In particular, $\varnothing\in\mathscr F$, and countable intersections belong to $\mathscr F$ by De Morgan's laws. A probability measure $\mathbb P:\mathscr F\to[0,1]$ satisfies $\mathbb P(\Omega)=1$ and countable additivity for pairwise disjoint events.
+
+:::
+
+The *trivial* sigma-algebra $\{\varnothing,\Omega\}$ represents no distinction between possible outcomes; the full power set $2^\Omega$ distinguishes every event when $\Omega$ is finite. A smaller sigma-algebra may be interpreted as *less information*: fewer events can be decided from what is observed.
+
+::: {.semantic-box .qf-example}
+
+**Example 6.5.1 — Two successive coin tosses.**
+
+Let $\Omega=\{HH,HT,TH,TT\}$ and let $\mathscr F=2^\Omega$. Before either toss, take $\mathscr F_0=\{\varnothing,\Omega\}$. After observing the first toss, the information is
+
+$$
+\mathscr F_1=\{\varnothing,\Omega,\{HH,HT\},\{TH,TT\}\}.
+$$
+
+After both tosses, the information is $\mathscr F_2=2^\Omega$. Thus $\mathscr F_0\subseteq\mathscr F_1\subseteq\mathscr F_2$. The event "the first toss is heads" belongs to $\mathscr F_1$, but "the second toss is heads" does not.
+
+:::
+
+**Measurability.**
+
+Let $\mathcal B(\mathbb{R})$ denote the *Borel sigma-algebra*, generated by the open subsets of $\mathbb{R}$. A real-valued function $X:\Omega\to\mathbb{R}$ is a *random variable* if it is $(\mathscr F,\mathcal B(\mathbb{R}))$-measurable, meaning
+
+$$
+\boxed{\{\omega\in\Omega:X(\omega)\in B\}\in\mathscr F
+ \quad\text{for every }B\in\mathcal B(\mathbb{R}).}
+$$
+
+More generally, $X$ is $\mathcal G$-measurable for a sub-sigma-algebra $\mathcal G\subseteq\mathscr F$ if the same preimage condition holds with $\mathcal G$ in place of $\mathscr F$. Intuitively, knowing the information encoded by $\mathcal G$ suffices to determine $X$. For a random vector $X:\Omega\to\mathbb{R}^p$, we use the corresponding Borel sigma-algebra $\mathcal B(\mathbb{R}^p)$.
+
+The notation $\sigma(X)$ means the *smallest sigma-algebra making $X$ measurable*: it is generated by the events $\{X\in B\}$ for Borel sets $B$. If $X$ is $\mathcal G$-measurable, then $\sigma(X)\subseteq\mathcal G$. Measurability is preserved by ordinary Borel-measurable transformations: for example, if $X_1$ and $X_2$ are $\mathcal G$-measurable, then $X_1+X_2$ and $X_1X_2$ are $\mathcal G$-measurable. This formalises the idea of computing features from data already known.
+
+In the coin-toss example, let $H_1=\{HH,HT\}$ and $H_2=\{HH,TH\}$ denote the events "first toss is heads" and "second toss is heads". The indicator $\mathbf 1_{H_1}$ is $\mathscr F_1$-measurable, but $\mathbf 1_{H_2}$ is not: first-toss information cannot yet distinguish whether the second toss is heads.
+
+### 6.5.2 Filtrations, adapted processes, and legitimate forecasts
+
+::: {.semantic-box .qf-definition}
+
+**Definition 6.5.2 — Filtration and adaptation.**
+
+A *filtration* $(\mathcal F_t)_{t\geq0}$ is a family of sub-sigma-algebras of $\mathscr F$ satisfying
+
+$$
+\mathcal F_s\subseteq\mathcal F_t\quad\text{whenever }s\leq t.
+$$
+
+A stochastic process $(X_t)$ is *adapted* to this filtration if $X_t$ is $\mathcal F_t$-measurable for every $t$. The filtration represents the growth of available information over time.
+
+:::
+
+In a market example, $\mathcal F_t$ could be generated by observations released by time $t$ (prices, executed trades, macroeconomic announcements), together with any other legitimately known information. Actual publication timestamps and later data revisions matter: a historical database need not represent what was known at a past cutoff.
+
+For a forecast made *after observing the time-$t$ data*, the correct information constraint is
+
+<span id="eq-predictable"></span>
+
+$$
+\boxed{\hat Y_{t+1}=\hat f_t(X_t)\quad\text{is }\mathcal F_t\text{-measurable}.}\tag{6.10}
+$$
+
+The features $X_t$, fitted model parameters, selected hyperparameters and any fitted preprocessing transformations must all be determined from $\mathcal F_t$-available information (and any independent algorithmic randomness properly accounted for). This is an *adaptedness* condition at the decision time. In discrete-time stochastic-process terminology, a position $q_{t+1}$ chosen using $\mathcal F_t$ is often called *predictable*; by contrast, $\mathcal F_t$-measurability of $q_t$ is merely adaptation. The index convention must match when the trade is decided and executed.
+
+### 6.5.3 Conditional expectation and an example of look-ahead bias
+
+For integrable $Y$, the conditional expectation $U=\mathbb{E}[Y\mid\mathcal G]$ is (up to almost-sure equality) the $\mathcal G$-measurable random variable characterised by
+
+$$
+\boxed{\int_A U\,d\mathbb P=\int_A Y\,d\mathbb P
+ \qquad\text{for every }A\in\mathcal G.}
+$$
+
+Under squared-error loss and $Y\in L^2$, $\mathbb{E}[Y\mid\mathcal F_t]$ is the best $\mathcal F_t$-measurable predictor of $Y$ in mean squared error, as proved in Chapter 4. The realised future value of $Y$ need not be $\mathcal F_t$-measurable; the conditional prediction is.
+
+::: {.semantic-box .qf-example}
+
+**Example 6.5.2 — Trailing and future-return features.**
+
+If $r_t$ becomes known by the close of time $t$, the trailing moving-average feature $20^{-1}\sum_{j=0}^{19}r_{t-j}$ is $\mathcal F_t$-measurable. By contrast, a feature containing the future return $r_{t+1}$ is not generally $\mathcal F_t$-measurable and produces look-ahead bias. Similarly, computing a normalisation parameter from the entire historical sample before a walk-forward split can incorporate information unavailable at that cutoff. Cross-validation cannot cure this violation: the *dataset construction* must respect the filtration.
+
+:::
+
+## 6.6 Validation with financial data
+
+### 6.6.1 Expanding and rolling windows {#sec-walkforward}
+
+Walk-forward evaluation trains on historical information and evaluates on later dates. Let $\tau_k$ be an evaluation cutoff. An *expanding* window uses all eligible history through $\tau_k$; a *rolling* window uses only a fixed recent duration $W$:
+
+$$
+\mathcal D_{\rm expanding}^{(k)}=\{Z_i:t_i<\tau_k,\ a_i\leq\tau_k\},
+ \quad
+ \mathcal D_{\rm rolling}^{(k)}=\{Z_i:\tau_k-W\leq t_i<\tau_k,\ a_i\leq\tau_k\},
+$$
+
+where $a_i$ is the availability time of observation $i$'s label; strict or non-strict inequalities at an event timestamp must reflect when fitting actually occurs.
+
+<span id="fig-walkwindows"></span>
+
+![](figures/figure_6.4_expanding_rolling_windows.png){fig-alt="Figure 6.4 — expanding rolling windows"}
+
+**Figure 6.4.** Expanding windows accumulate eligible history; rolling windows keep a fixed-width training period. A test block must remain later than the fitted model's available information.
+
+A walk-forward score is
+
+<span id="eq-walkscore"></span>
+
+$$
+\boxed{\widehat R_{\rm WF}=\frac1N\sum_{k=1}^N\ell(Y_{t_k},\hat f_{t_k}(X_{t_k})).}\tag{6.11}
+$$
+
+With $\rho_t=\mathbb{E}[\ell(Y_t,\hat f_t(X_t))\mid\mathcal F_t]$, the tower property yields
+
+$$
+\mathbb{E}[\widehat R_{\rm WF}]=\frac1N\sum_{k=1}^N\mathbb{E}[\rho_{t_k}].
+$$
+
+This is a historical average of time-specific expected losses, *not* necessarily a single stationary population risk or the future regime's risk. The model refitting frequency should match what could actually be run in deployment.
+
+### 6.6.2 Label maturity, purging and embargoing {#sec-purge}
+
+Forward-looking financial labels may share underlying returns. Moreover, a label may not yet be observable when its features are available. The following example illustrates both issues.
+
+::: {.semantic-box .qf-example}
+
+**Example 6.6.1 — Overlapping three-day returns.**
+
+Suppose the three-day forward cumulative-return label is
+
+$$
+Y_t=r_{t+1}+r_{t+2}+r_{t+3}.
+$$
+
+Then $Y_7=r_8+r_9+r_{10}$ and $Y_8=r_9+r_{10}+r_{11}$ overlap in their underlying returns. At the close of day 10, with no additional publication delay, $Y_7$ is known but $Y_8$ is not. A training example is eligible at fitting time $\tau$ only if its actual label availability time $a_i\leq\tau$; its feature timestamp being before $\tau$ is insufficient.
+
+:::
+
+**Purging direct interval overlap.**
+
+Represent observation $i$'s label information interval by $I_i=[s_i,e_i]$. When a CV method places observations on both sides of a test block in training, *purging* removes training examples whose label intervals overlap a test label interval:
+
+<span id="eq-purge"></span>
+
+$$
+\boxed{\mathcal I_{\rm train}^{\rm purged}=\{i\in\mathcal I_{\rm train}:I_i\cap I_j=\varnothing\ \forall j\in\mathcal I_{\rm test}\}.}\tag{6.12}
+$$
+
+With closed intervals, overlap occurs exactly when $s_i\leq e_j$ and $s_j\leq e_i$. Conventions at touching endpoints should track the actual sharing of information. The top row of Figure [6.5](#fig-purging) represents the return dates used to construct a held-out label, not the feature timestamp or the entire test fold. For illustration, let $Y_{\rm test}=\sum_{t=10}^{14}r_t$ and let the three candidate training labels be sums of returns over $[6,9]$, $[8,12]$ and $[13,17]$, respectively. The first shares no returns; the second shares days 10–12; the third shares days 13–14. Only the first survives the direct-overlap rule.
+
+<span id="fig-purging"></span>
+
+![](figures/figure_6.5_label_information_overlap.png){fig-alt="Figure 6.5 — label information overlap"}
+
+**Figure 6.5.** Label information intervals: the shaded test band covers days 10–14, and amber highlights returns shared with candidate training labels. Each cell represents a discrete return date. Nonoverlap alone does not guarantee independence.
+
+Even if daily returns are independent with common variance $\sigma_r^2$, shared returns induce dependence. For candidate B,
+
+$$
+\begin{aligned}
+\operatorname{Cov}(Y_B,Y_{\rm test})
+ &=\sum_{t=8}^{12}\sum_{s=10}^{14}\operatorname{Cov}(r_t,r_s)\\
+ &=\sum_{t=10}^{12}\operatorname{Var}(r_t)=3\sigma_r^2.
+\end{aligned}
+$$
+
+Purging therefore removes direct sharing of label information; label maturity separately requires that every training label be observable at fitting time. In forward-only evaluation, future candidate C would already be excluded by chronology.
+
+**Embargoing and why it differs from purging.**
+
+An additional *embargo* can exclude training examples just after a held-out test block, for example those starting in $(T,T+\Delta]$ when the test period ends at $T$. This can mitigate nearby contamination not captured by direct label overlap, especially from trailing-window features or persistent dependencies. Its duration should follow the feature and label construction. In strictly forward-only walk-forward validation there are no *post-test* training observations to embargo; instead, a pre-test gap or label-maturity cutoff may be appropriate. Neither operation alone proves independence.
+
+## 6.7 Training-window length and regime changes {#sec-drift}
+
+Suppose $Y_t=\theta_t+\varepsilon_t$, with independent mean-zero errors of variance $\sigma^2$, and a regime shift from $\theta_{\rm old}$ to $\theta_{\rm new}$. Consider estimating the *current* parameter by averaging $m$ old-regime observations and $k$ new-regime observations. The expected average is
+
+$$
+\mathbb{E}[\hat\theta]=\frac{m\theta_{\rm old}+k\theta_{\rm new}}{m+k},
+$$
+
+so relative to $\theta_{\rm new}$,
+
+$$
+\operatorname{Bias}(\hat\theta)=\frac{m}{m+k}(\theta_{\rm old}-\theta_{\rm new}),
+ \quad \operatorname{Var}(\hat\theta)=\frac{\sigma^2}{m+k}.
+$$
+
+By the bias–variance identity,
+
+<span id="eq-drift-mse"></span>
+
+$$
+\boxed{\operatorname{MSE}(\hat\theta)=\frac{m^2(\theta_{\rm old}-\theta_{\rm new})^2}{(m+k)^2}+\frac{\sigma^2}{m+k}.}\tag{6.13}
+$$
+
+More old data reduce variance but can increase bias. Set $\Delta=\theta_{\rm old}-\theta_{\rm new}$, with $k>0$ and $\sigma^2>0$. Temporarily treating $m\geq0$ as continuous, differentiate:
+
+$$
+\begin{aligned}
+\frac{\mathrm d}{\mathrm dm}\operatorname{MSE}(\hat\theta)
+ &=\frac{2mk\Delta^2}{(m+k)^3}-\frac{\sigma^2}{(m+k)^2}\\
+ &=\frac{(2k\Delta^2-\sigma^2)m-k\sigma^2}{(m+k)^3}.
+\end{aligned}
+$$
+
+If $2k\Delta^2>\sigma^2$, the derivative changes sign from negative to positive at the unique continuous optimum
+
+$$
+m^*=\frac{k\sigma^2}{2k\Delta^2-\sigma^2}.
+$$
+
+Otherwise the MSE decreases with $m$ and has no finite optimum on the unbounded domain. In practice, the available history bounds $m$ and the observation count is an integer: compare the feasible neighbouring integers around the continuous optimum, or use the largest available count in the decreasing case. Figure [6.6](#fig-driftcurve) fixes $k=20$, $\sigma^2=1$ and compares three illustrative shift magnitudes. The original $|\Delta|=1$ case is retained. The smaller shifts allow more old data to be useful; window length is therefore itself a model-selection problem.
+
+<span id="fig-driftcurve"></span>
+
+![](figures/figure_6.6_regime_shift_mse.png){fig-alt="Figure 6.6 — regime shift mse"}
+
+**Figure 6.6.** Squared bias, variance and total MSE for $|\Delta|=0.2,0.3,1$, with $k=20$ and $\sigma^2=1$. Dots indicate continuous optima ($m^*\approx33.33,7.69,0.51$). The third panel zooms in on small $m$ to reveal the initial decrease; axis scales differ across panels.
+
+## 6.8 Uncertainty under serial dependence {#sec-uncertainty}
+
+### 6.8.1 Weak stationarity: the minimal time-series vocabulary
+
+A *time series* is a sequence of random variables $(L_t)_{t\in\mathbb Z}$ indexed by time. The variables may be dependent, unlike our initial i.i.d. framework. A process is *weakly stationary* (or *covariance stationary*) when it has finite second moments and
+
+1.  a time-independent mean $\mathbb{E}[L_t]=\mu$;
+
+2.  a covariance that depends only on the lag $h$, not the calendar time:
+
+    
+
+$$
+\operatorname{Cov}(L_t,L_{t-h})=\gamma(h).
+$$
+
+The function $\gamma$ is its *autocovariance function*; in particular $\gamma(0)=\operatorname{Var}(L_t)$ is constant and $\gamma(-h)=\gamma(h)$. When $\gamma(0)>0$, the *autocorrelation* is $\rho(h)=\gamma(h)/\gamma(0)$. A stationary process can have nonzero $\gamma(h)$ for $h\ne0$: stationarity does *not* mean independence. In contrast, *strict stationarity* requires the whole joint distribution of any finite sequence to remain unchanged under a common time shift, a requirement on distributions rather than only moments. Strict stationarity with finite second moments implies weak stationarity.
+
+::: {.semantic-box .qf-example}
+
+**Example 6.8.1 — A moving-average process.**
+
+Let $\varepsilon_t$ be i.i.d. with mean $0$ and variance $\sigma^2$, and define $U_t=\mu+\varepsilon_t+a\varepsilon_{t-1}$. Independence gives zero covariance between distinct innovations. Thus
+
+$$
+\operatorname{Var}(U_t)=\sigma^2+a^2\sigma^2,\qquad
+ \operatorname{Cov}(U_t,U_{t-1})=a\operatorname{Var}(\varepsilon_{t-1})=a\sigma^2.
+$$
+
+For $|h|\ge2$ the two innovation sets are disjoint. Combining these calculations gives
+
+$$
+\mathbb{E}[U_t]=\mu,\qquad
+\gamma_U(h)=\begin{cases}
+ (1+a^2)\sigma^2,&h=0,\\
+ a\sigma^2,&|h|=1,\\
+ 0,&|h|\ge2.
+\end{cases}
+$$
+
+Thus $(U_t)$ is weakly stationary even though adjacent observations share an innovation. This is an MA(1) process; its systematic study belongs in a later time-series unit.
+
+:::
+
+<span id="fig-maone"></span>
+
+![](figures/figure_6.7_ma1_shared_innovations.png){fig-alt="Figure 6.7 — ma1 shared innovations"}
+
+**Figure 6.7.** An MA(1) process: neighbouring observations share one random innovation, explaining the nonzero lag-one covariance.
+
+### 6.8.2 Exact variance of the average loss
+
+Let $L_1,\ldots,L_N$ be weakly stationary out-of-sample losses with $\gamma(h)=\operatorname{Cov}(L_t,L_{t-h})$, and $\bar L=N^{-1}\sum_{t=1}^NL_t$. By bilinearity of covariance,
+
+$$
+\operatorname{Var}(\bar L)=\frac1{N^2}\sum_{t=1}^N\sum_{s=1}^N\gamma(t-s).
+$$
+
+There are $N$ lag-zero pairs and $2(N-h)$ ordered pairs at absolute lag $h$. Therefore
+
+<span id="eq-loss-variance"></span>
+
+$$
+\boxed{\operatorname{Var}(\bar L)=\frac1N\left[\gamma(0)+2\sum_{h=1}^{N-1}\left(1-\frac hN\right)\gamma(h)\right].}\tag{6.14}
+$$
+
+Under independent losses, all nonzero-lag covariances vanish and this reduces to $\gamma(0)/N$. Positive serial dependence typically enlarges uncertainty.
+
+**Effective sample size.**
+
+With $\rho(h)=\gamma(h)/\gamma(0)$ and suitable absolute summability, for large $N$ we can heuristically write
+
+$$
+N_{\rm eff}\approx\frac{N}{1+2\sum_{h=1}^\infty\rho(h)}.
+$$
+
+For geometric correlation $\rho(h)=\phi^h$, $0<\phi<1$, the geometric series gives
+
+$$
+\boxed{N_{\rm eff}\approx N\frac{1-\phi}{1+\phi}.}
+$$
+
+::: {.semantic-box .qf-example}
+
+**Example 6.8.2 — Effective sample size under geometric correlation.**
+
+With $N=100$ and $\phi=0.6$, substitution gives
+
+$$
+N_{\rm eff}\approx100\frac{1-0.6}{1+0.6}=25.
+$$
+
+This is about 25 independent-equivalent observations.
+
+:::
+
+It is the autocorrelation of the *evaluated losses or performance differences*, rather than simply the returns' autocorrelation, that matters for this calculation.
+
+### 6.8.3 Comparing two forecasting methods
+
+For losses $L_t^{(A)}$ and $L_t^{(B)}$ on the same evaluation dates, use the paired difference $D_t=L_t^{(A)}-L_t^{(B)}$, with mean $\bar D$. If $D_t$ satisfies a suitable weak-dependence CLT, then
+
+$$
+\sqrt N(\bar D-\mu_D)\xrightarrow{d}N(0,\Omega_D),\quad
+ \Omega_D=\gamma_D(0)+2\sum_{h=1}^\infty\gamma_D(h).
+$$
+
+Using Bartlett weights for a Newey–West estimator,
+
+$$
+\hat\Omega_D=\hat\gamma_D(0)+2\sum_{h=1}^q\left(1-\frac{h}{q+1}\right)\hat\gamma_D(h),
+$$
+
+we form, under $H_0:\mu_D=0$,
+
+<span id="eq-paired-loss-test"></span>
+
+$$
+\boxed{T=\frac{\sqrt N\,\bar D}{\sqrt{\hat\Omega_D}}\xrightarrow{d}N(0,1),}\tag{6.15}
+$$
+
+provided the bandwidth, moment and dependence assumptions are satisfied. This is closely related to Diebold–Mariano predictive-accuracy testing. Nested models, overlapping forecasts and selection over many competitors require additional care. A small sampling standard error does not protect against future regime changes.
+
+## 6.9 End-to-end evaluation protocol {#sec-research-protocol}
+
+<span id="fig-researchworkflow"></span>
+
+![](figures/figure_6.8_evaluation_pipeline.png){fig-alt="Figure 6.8 — evaluation pipeline"}
+
+**Figure 6.8.** The evaluation pipeline is itself the learning procedure. Leakage can enter through any upstream operation, not only through the final model fit.
+
+A rigorous forecasting experiment specifies the target and its maturity time; point-in-time features; model and search space; preprocessing fit within each training fold; inner tuning and outer evaluation; realistic refitting frequency; and the final metric before inspecting outer results. In trading applications, predictive quality is not identical to economic performance. For a position rule $q_t=\pi(\hat f_t(X_t))$, realised net P&L may be
+
+$$
+\Pi_t^{\rm net}=q_tr_{t+1}-C_t,
+$$
+
+where $C_t$ includes appropriately modelled transaction and execution costs. Calibration, ranking, position sizing, turnover, risk and market impact may change which predictive model is useful.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis.** K-fold CV evaluates a learning algorithm under assumptions on the data and fold construction; nested CV assesses the complete model-selection procedure. The selected minimum validation score is optimistic because the minimum is concave (Jensen's inequality). LOOCV for OLS has a rank-one inverse shortcut. For financial data, chronological information and label availability determine admissible training sets. Purging and embargoing address specific forms of overlap but do not prove independence. Validation uncertainty must allow serial dependence, and repeated strategy searches introduce a distinct multiple-testing problem. These principles provide the evaluation framework for the classification and probability models introduced in the next chapter.
+
+:::

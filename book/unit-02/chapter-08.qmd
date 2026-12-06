@@ -1,0 +1,1453 @@
+---
+title: "Chapter 8 — Dimensionality Reduction and Principal Component Regression"
+number-sections: false
+---
+
+<span id="chap-dimensionality"></span>
+
+**Motivation.** Chapters 5–7 developed regularisation, validation and probabilistic prediction. When many predictors are correlated or poorly conditioned, a lower-dimensional representation can make estimation more stable. Principal component analysis (PCA) constructs such a representation without using the response; principal component regression (PCR) then uses selected components to predict it.
+
+**Scope.** We derive sample covariance, variance maximisation and reconstruction geometry, establish the singular value decomposition (SVD) and optimal low-rank approximation, and derive PCR as a spectral regularisation method. The chapter distinguishes reconstruction error from prediction risk and concludes with leakage-aware component selection.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 8.1 | Centred data, sample covariance, Bessel's correction and rank. |
+| 8.2 | Principal directions, projected variance and eigenvectors. |
+| 8.3 | Trace, Frobenius geometry and orthogonal reconstruction. |
+| 8.4 | Full, compact and economy SVD; construction and conditioning. |
+| 8.5 | Truncated SVD and optimal low-rank approximation. |
+| 8.6 | PCR, spectral filters and the fixed-design bias–variance trade-off. |
+| 8.7 | Scaling, component selection and practical limitations. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** The $n\times p$ data matrix $X$ has rows $x_i^\top$, with $x_i\in\mathbb{R}^p$. After centring is introduced, $X$ denotes the centred matrix unless raw data are explicitly specified. Its sample covariance is $S$; its ordered covariance eigenvalues are $\mu_j$, right singular vectors $v_j$, left singular vectors $u_j$, and positive singular values $d_j$. The rank is $r$ and $k$ denotes the number of retained directions. We use $\|\cdot\|_F$ for the Frobenius norm and $\|\cdot\|_2$ for the Euclidean or induced operator norm according to the argument. Regression penalty scaling follows Chapter 5.
+
+## 8.1 Data matrices and sample covariance {#sec-pca-setup}
+
+Let $X\in\mathbb{R}^{n\times p}$ denote observations of $p$ numerical predictors in $n$ rows. Our objectives can differ: *reconstruction* seeks a low-dimensional representation that accurately preserves $X$, whereas *prediction* seeks features useful for forecasting an outcome $Y$. PCA is an *unsupervised* reconstruction method: it considers $X$, not $Y$. This distinction will be essential when we study principal component regression.
+
+### 8.1.1 Predictor covariance and estimator covariance
+
+The sample covariance of the *predictors* is a descriptive $p\times p$ matrix. By contrast, in the homoskedastic full-rank regression model $y=X\beta+\varepsilon$ with $\operatorname{Cov}(\varepsilon\mid X)=\sigma^2I_n$, Unit I gave the *sampling covariance of the OLS estimator*
+
+$$
+\operatorname{Cov}(\hat\beta_{\mathrm{OLS}}\mid X)=\sigma^2(X^\top X)^{-1}.
+$$
+
+The inverse arises from estimation of $\beta$: since $\hat\beta-\beta=(X^\top X)^{-1}X^\top\varepsilon$, the matrix covariance transformation rule produces the inverse Gram matrix. PCA, in contrast, asks how $X$ itself varies across observations, so no inverse appears in its covariance matrix. Both formulae are correct but answer different questions.
+
+### 8.1.2 Deriving sample covariance by matrix multiplication
+
+Write the observed row vectors as $x_i^\top\in\mathbb{R}^{1\times p}$ and the sample mean as $\bar x=n^{-1}\sum_i x_i$.
+
+::: {.semantic-box .qf-definition #def-ch8-sample-covariance}
+
+**Definition 8.1.1 — Centred data and sample covariance.**
+
+Define the centred matrix
+
+$$
+X_c=\begin{pmatrix}(x_1-\bar x)^\top\\ \vdots\\(x_n-\bar x)^\top\end{pmatrix}
+ =X-\mathbf 1_n\bar x^\top.
+$$
+
+For $n\ge2$, define the sample covariance matrix by
+
+<span id="eq-ch7-samplecov"></span>
+
+$$
+S=\frac{1}{n-1}X_c^\top X_c.\tag{8.1}
+$$
+
+:::
+
+The $(j,k)$ entry of $X_c^\top X_c$ is
+
+$$
+(X_c^\top X_c)_{jk}=\sum_{i=1}^n(x_{ij}-\bar x_j)(x_{ik}-\bar x_k).
+$$
+
+But the right-hand side is $(n-1)$ times the usual sample covariance between predictors $j$ and $k$. This explains the matrix formula above.
+
+Henceforth we use $X$ for an *already centred* data matrix, so $X_c=X$ and $S=(n-1)^{-1}X^\top X$. The diagonal entries $S_{jj}$ are sample variances, while the off-diagonal entries $S_{jk}$ are covariances.
+
+### 8.1.3 The matrix Bessel identity and unbiased covariance
+
+::: {.semantic-box .qf-result #prop-ch8-bessel}
+
+**Proposition 8.1.2 — Matrix Bessel identity and unbiased sample covariance.**
+
+Assume $n\ge2$ and the row observations $x_1,\dots,x_n\in\mathbb{R}^p$ are i.i.d. with population mean $\mu$ and population covariance $\Sigma$, and have finite second moments. Then the following identity holds:
+
+<span id="eq-ch7-bessel"></span>
+
+$$
+\sum_{i=1}^n(x_i-\bar x)(x_i-\bar x)^\top
+ =\sum_{i=1}^n(x_i-\mu)(x_i-\mu)^\top
+ -n(\bar x-\mu)(\bar x-\mu)^\top.\tag{8.2}
+$$
+
+Under these assumptions, $\mathbb{E}[S]=\Sigma$. The algebraic identity itself requires no distributional assumption.
+
+:::
+
+**Proof.** Insert $+\mu-\mu$ in each centred observation: let $e_i=x_i-\bar x$ and $a=\bar x-\mu$. Then $x_i-\mu=e_i+a$. Expanding the outer products, including both cross terms, gives
+
+$$
+\begin{aligned}
+\sum_i(x_i-\mu)(x_i-\mu)^\top
+ &=\sum_i(e_i+a)(e_i+a)^\top\\
+ &=\sum_ie_ie_i^\top+\Big(\sum_ie_i\Big)a^\top
+  +a\Big(\sum_ie_i\Big)^\top+\sum_iaa^\top.
+\end{aligned}
+$$
+
+By definition of $\bar x$, $\sum_ie_i=\sum_i x_i-n\bar x=0$, so both cross terms vanish; the last term is $naa^\top$. Rearranging proves [(8.2)](#eq-ch7-bessel). This is an *aggregate* orthogonality statement, not a claim that each $e_i$ is perpendicular to $a$. In matrix form, the centred matrix $X_c$ satisfies $X_c^\top\mathbf1_n=0$, hence its Frobenius inner product with the constant-row shift $\mathbf1_na^\top$ is zero.
+
+Take expectations in [(8.2)](#eq-ch7-bessel). Independence and identical distribution give
+
+$$
+\mathbb{E}\left[\sum_i(x_i-\mu)(x_i-\mu)^\top\right]=n\Sigma,
+ \qquad \operatorname{Cov}(\bar x)=\frac{\Sigma}{n}.
+$$
+
+Since $\mathbb{E}[\bar x]=\mu$, the expectation of $n(\bar x-\mu)(\bar x-\mu)^\top$ is $n\operatorname{Cov}(\bar x)=\Sigma$. Thus
+
+$$
+\mathbb{E}\left[\sum_i(x_i-\bar x)(x_i-\bar x)^\top\right]=(n-1)\Sigma,
+ \quad\boxed{\mathbb{E}[S]=\Sigma.}
+$$
+
+∎
+
+The divisor $n-1$ makes $S$ unbiased under these conditions. Dividing by $n$ instead would rescale all PCA eigenvalues by the same positive factor and would not change the principal directions.
+
+### 8.1.4 Total variance and the trace
+
+For a square matrix $A$, its trace is the sum of its diagonal entries, $\operatorname{tr}(A)=\sum_jA_{jj}$. Consequently
+
+$$
+\boxed{\operatorname{tr}(S)=\sum_{j=1}^p\widehat\operatorname{Var}(X_j).}
+$$
+
+No orthogonality assumption is needed: cross-covariances are the *off-diagonal* entries and do not enter this sum. For instance,
+
+$$
+S=\begin{pmatrix}2&1\\1&2\end{pmatrix}
+ \quad\Longrightarrow\quad \operatorname{tr}(S)=2+2=4,
+$$
+
+even though the two predictors have covariance $1$ and correlation $1/2$. The covariance matters for the variance of a linear combination: $\operatorname{Var}(X_1+X_2)=2+2+2(1)=6$. Under a symmetric eigendecomposition $S=V\Lambda V^\top$, trace invariance under orthogonal similarity gives $\operatorname{tr}(S)=\operatorname{tr}(\Lambda)=\sum_j\mu_j$; the trace rules are recalled and proved in 000839ZQF.
+
+### 8.1.5 Rank of a centred data matrix
+
+::: {.semantic-box .qf-result #prop-ch8-centred-rank}
+
+**Proposition 8.1.3 — Rank of centred data.**
+
+For centred $X$, the rank is at most $\min(n-1,p)$; $X^\top X$ has the same rank. Consequently $S$ has at most $\min(n-1,p)$ positive eigenvalues.
+
+:::
+
+**Proof.** For centred $X$, $\mathbf1_n^\top X=0$, because every column sums to zero. Therefore the rows of $X$ are linearly dependent: the final row equals minus the sum of the preceding $n-1$ rows. Hence $\operatorname{rank}(X)\le n-1$. Since $X$ has $p$ columns, also $\operatorname{rank}(X)\le p$. Combining these bounds,
+
+<span id="eq-ch7-centerrank"></span>
+
+$$
+\boxed{\operatorname{rank}(X)\le\min(n-1,p).}\tag{8.3}
+$$
+
+Equivalently, $X^\top\mathbf1_n=0$ exhibits a nonzero vector in $\ker(X^\top)$ and rank–nullity gives $\operatorname{rank}(X)=\operatorname{rank}(X^\top)\le n-1$. Moreover $\ker(X^\top X)=\ker(X)$: if $X^\top Xv=0$, then $\|Xv\|_2^2=v^\top X^\top Xv=0$, implying $Xv=0$. Thus $X^\top X$ and $X$ have equal ranks. The covariance matrix can therefore have at most $\min(n-1,p)$ strictly positive eigenvalues. ∎
+
+With $n=50$ observations and $p=200$ features, at most 49 sample covariance eigenvalues are strictly positive; this says nothing by itself about the population's intrinsic dimension.
+
+### 8.1.6 Centring, standardisation, and information leakage
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Scale and leakage.** PCA on a covariance matrix gives importance to directions with large numerical variability, which may partly reflect measurement units. Standardising each column to unit training-sample standard deviation leads instead to PCA of the sample correlation matrix. Neither choice is universally superior. For time-indexed research, fit centring and scaling parameters *within the training period only*, then apply those parameters unchanged to validation or test observations; see Chapter [6](chapter-06.qmd#chap-model-validation).
+
+:::
+
+## 8.2 PCA as constrained variance maximisation {#sec-ch7-pca}
+
+### 8.2.1 Projected scores and the unit-length constraint
+
+::: {.semantic-box .qf-definition #def-ch8-principal-direction}
+
+**Definition 8.2.1 — Principal direction and projected scores.**
+
+Let $v\in\mathbb{R}^p$ describe a direction in feature space. Project observation $x_i$ onto $v$ to obtain the scalar $z_i=v^\top x_i$; together the score vector is $z=Xv\in\mathbb{R}^n$. Since $X$ is centred, $\bar z=0$. The first principal direction is a unit vector that maximises the sample variance of $z$.
+
+:::
+
+Its sample variance is
+
+$$
+\begin{aligned}
+s_z^2&=\frac{1}{n-1}\sum_i(v^\top x_i)^2
+ =\frac{1}{n-1}(Xv)^\top(Xv)\\
+ &=\frac{1}{n-1}v^\top X^\top Xv
+ =\boxed{v^\top Sv}.
+\end{aligned}
+$$
+
+Without constraining $v$, scaling it to $cv$ multiplies projected variance by $c^2$, and the objective is generally unbounded. We therefore require $\|v\|_2=1$, making $v$ a *direction* rather than an arbitrary scale. The orthogonal projection of a data vector $x$ onto the line $\operatorname{span}\{v\}$ is then $(v^\top x)v$. We *define* the first principal direction by
+
+<span id="eq-ch7-pca-opt"></span>
+
+$$
+\boxed{v_1\in\arg\max_{\|v\|_2=1}v^\top Sv.}\tag{8.4}
+$$
+
+The existence of a maximum follows from continuity of $v\mapsto v^\top Sv$ on the compact unit sphere.
+
+### 8.2.2 Lagrange multipliers and the first principal component
+
+The Lagrangian is $\mathcal L(v,\mu)=v^\top Sv-\mu(v^\top v-1)$. Since $S=S^\top$, stationarity gives
+
+$$
+\nabla_v\mathcal L=2Sv-2\mu v=0,
+ \qquad\boxed{Sv=\mu v.}
+$$
+
+Thus every stationary direction is an eigenvector; multiplying by $v^\top$ yields $v^\top Sv=\mu$ for unit $v$. A stationary equation alone does not identify which eigenvector yields the *global* maximum.
+
+::: {.semantic-box .qf-result #thm-ch8-first-pc}
+
+**Theorem 8.2.2 — First principal component.**
+
+Let $S\in\mathbb{R}^{p\times p}$ be symmetric positive semidefinite, with ordered eigenvalues $\mu_1\ge\cdots\ge\mu_p\ge0$. Then
+
+$$
+\max_{\|v\|_2=1}v^\top Sv=\mu_1.
+$$
+
+Every unit vector in the leading eigenspace is optimal. If $\mu_1$ is simple, the unit direction is unique up to sign; if it is repeated, every unit vector in the leading eigenspace is optimal.
+
+:::
+
+**Proof.** Choose orthonormal eigenvectors $v_1,\ldots,v_p$ and put $V=(v_1,\ldots,v_p)$, so $V^\top V=VV^\top=I_p$. For any unit candidate $v$, write $v=Va=\sum_ja_jv_j$, with $a=V^\top v$. Because an orthogonal change of basis preserves Euclidean norm,
+
+$$
+\underbrace{1}_{\|v\|_2^2}=v^\top v=a^\top V^\top Va
+ =a^\top a=\sum_{j=1}^pa_j^2.
+$$
+
+This explicitly explains the coefficient identity $\|a\|_2=1$. Now
+
+$$
+v^\top Sv=a^\top\operatorname{diag}(\mu_1,\ldots,\mu_p)a
+ =\sum_j\mu_ja_j^2\le\mu_1\sum_ja_j^2=\mu_1.
+$$
+
+Equality holds for $v=v_1$ (and for any unit vector in its eigenspace). ∎
+
+### 8.2.3 Second and subsequent principal components
+
+::: {.semantic-box .qf-result #prop-ch8-subsequent-pc}
+
+**Proposition 8.2.3 — Subsequent principal directions.**
+
+For an ordered orthonormal eigenbasis of $S$, the $k$th eigenvector maximises projected variance over unit vectors perpendicular to the preceding $k-1$ eigenvectors; the maximum is $\mu_k$.
+
+:::
+
+**Proof.** Repeating the unconstrained optimisation would choose the first direction again. Instead, the second direction must be perpendicular to $v_1$:
+
+$$
+\boxed{v_2\in\arg\max_{\|v\|=1,\ v^\top v_1=0}v^\top Sv.}
+$$
+
+Expand an admissible $v=\sum_ja_jv_j$. The new constraint gives $a_1=v^\top v_1=0$, while normalisation gives $\sum_{j=2}^pa_j^2=1$. Therefore
+
+$$
+v^\top Sv=\sum_{j=2}^p\mu_ja_j^2\le\mu_2,
+$$
+
+with equality at the eigenvector $v_2$. For general $k$, the constraints give $a_1=\cdots=a_{k-1}=0$ and $\sum_{j=k}^pa_j^2=1$. Hence $v^\top Sv=\sum_{j=k}^p\mu_ja_j^2\le\mu_k$, with equality at $v_k$. When eigenvalues are repeated, individual directions within a tied eigenspace are not unique. ∎
+
+### 8.2.4 Covariance eigenvectors and principal scores
+
+::: {.semantic-box .qf-example #ex-ch8-eigenvectors}
+
+**Example 8.2.1 — Covariance eigenvectors and explained variance.**
+
+Consider
+
+$$
+S=\begin{pmatrix}2&1\\1&2\end{pmatrix},\qquad
+ \det(S-\mu I)=(2-\mu)^2-1=0.
+$$
+
+The eigenvalues are $\mu_1=3$, $\mu_2=1$, and normalised eigenvectors may be chosen as
+
+$$
+v_1=\frac{1}{\sqrt2}\binom{1}{1},\qquad
+ v_2=\frac{1}{\sqrt2}\binom{1}{-1}.
+$$
+
+The principal score variables are $Z_1=(X_1+X_2)/\sqrt2$ and $Z_2=(X_1-X_2)/\sqrt2$; their variances are 3 and 1, and their sample covariance is zero. Since $\operatorname{tr}(S)=4$, the first component captures $3/4=75\%$ of total sample variance.
+
+:::
+
+<span id="fig-ch7-pca-axes"></span>
+
+![](figures/figure_8.1_principal_component_directions.png){fig-alt="Figure 8.1 — principal component directions"}
+
+**Figure 8.1.** A schematic scatter cloud: PCA rotates coordinates to its high- and low-variance directions. PC1 captures the largest projected spread. The sketch is illustrative, not the exact data matrix from the worked calculation.
+
+### 8.2.5 Predictor variance and predictive relevance
+
+::: {.semantic-box .qf-example #ex-ch8-low-variance-signal}
+
+**Example 8.2.2 — A low-variance predictive direction.**
+
+PCA does not use the response variable $Y$. To show the consequence rigorously, suppose that population principal scores $Z_1,Z_2$ have zero means, variances 3 and 1, and covariance zero, and that
+
+$$
+Y=Z_2+\varepsilon,\qquad \mathbb{E}\varepsilon=0,\quad
+ \operatorname{Var}(\varepsilon)=\sigma^2,
+$$
+
+with $\varepsilon$ independent of the scores. The best population affine least-squares predictor using $Z_1$ has slope
+
+$$
+\frac{\operatorname{Cov}(Z_1,Y)}{\operatorname{Var}(Z_1)}
+ =\frac{\operatorname{Cov}(Z_1,Z_2)+\operatorname{Cov}(Z_1,\varepsilon)}{3}=0,
+$$
+
+and intercept zero because $\mathbb{E} Y=\mathbb{E} Z_1=0$. It therefore predicts $\hat Y=0$. Its mean-squared error is, with every cross term shown,
+
+$$
+\mathbb{E}[(Y-0)^2]=\mathbb{E}[(Z_2+\varepsilon)^2]
+ =\mathbb{E}[Z_2^2]+2\mathbb{E}[Z_2\varepsilon]+\mathbb{E}[\varepsilon^2]
+ =1+0+\sigma^2.
+$$
+
+Using the lower-variance $Z_2$ instead gives $\hat Y=Z_2$ and error $\mathbb{E}\varepsilon^2=\sigma^2$.
+
+:::
+
+Retaining the largest variance is optimal for *unsupervised reconstruction*, not necessarily for predicting $Y$.
+
+## 8.3 Matrix trace, Frobenius norm, and reconstruction geometry {#sec-ch7-frobenius}
+
+We introduce the matrix facts needed in every reconstruction and SVD proof *before* using them. Some are familiar from Unit I; the derivations here make Chapter 8 independently readable.
+
+### 8.3.1 Trace identities from indices
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder --- Trace.** For a square $m\times m$ matrix, $\operatorname{tr}(A)=\sum_{i=1}^mA_{ii}$. Linearity follows directly from this sum.
+
+:::
+
+::: {.semantic-box .qf-result #prop-ch8-trace}
+
+**Proposition 8.3.1 — Cyclic and rank-one trace identities.**
+
+For conformable matrices $A,B$, $\operatorname{tr}(AB)=\operatorname{tr}(BA)$; for column vectors $a,b$, $\operatorname{tr}(ab^\top)=b^\top a$. Trace is invariant under orthogonal similarity.
+
+:::
+
+**Proof.** If $A\in\mathbb{R}^{m\times n}$ and $B\in\mathbb{R}^{n\times m}$, then
+
+$$
+\begin{aligned}
+\operatorname{tr}(AB)&=\sum_{i=1}^m(AB)_{ii}
+ =\sum_{i=1}^m\sum_{j=1}^nA_{ij}B_{ji}\\
+ &=\sum_{j=1}^n\sum_{i=1}^mB_{ji}A_{ij}
+ =\operatorname{tr}(BA).
+\end{aligned}
+$$
+
+This proves $\boxed{\operatorname{tr}(AB)=\operatorname{tr}(BA)}$, whenever both products are defined. It allows cyclic permutations of a conformable matrix product, *not* arbitrary permutation of factors. In particular, if $Q$ is orthogonal, $\operatorname{tr}(Q^\top AQ)=\operatorname{tr}(AQQ^\top)=\operatorname{tr}(A)$. For column vectors $a,b\in\mathbb{R}^p$, the $i$th diagonal entry of $ab^\top$ equals $a_ib_i$, so
+
+<span id="eq-ch7-outer-trace"></span>
+
+$$
+\boxed{\operatorname{tr}(ab^\top)=\sum_ia_ib_i=b^\top a.}\tag{8.5}
+$$
+
+∎
+
+We will explicitly use this *rank-one trace identity* below.
+
+### 8.3.2 Definition and basic identities of the Frobenius norm
+
+::: {.semantic-box .qf-definition #def-ch8-frobenius}
+
+**Definition 8.3.2 — Frobenius inner product and norm.**
+
+For $A,B\in\mathbb{R}^{n\times p}$, define the Frobenius inner product and norm by
+
+<span id="eq-ch7-frobdef"></span>
+
+$$
+\langle A,B\rangle_F=\sum_{i=1}^n\sum_{j=1}^pA_{ij}B_{ij}
+ =\operatorname{tr}(A^\top B),\qquad
+ \|A\|_F^2=\langle A,A\rangle_F=\sum_{i,j}A_{ij}^2.\tag{8.6}
+$$
+
+:::
+
+The trace equality follows from $(A^\top B)_{jj}=\sum_i A_{ij}B_{ij}$. Hence $\|A\|_F^2=\operatorname{tr}(A^\top A)=\operatorname{tr}(AA^\top)$. For example, $A=\bigl(\begin{smallmatrix}1&2\\3&4\end{smallmatrix}\bigr)$ has $\|A\|_F^2=1+4+9+16=30$. The Frobenius norm is just the Euclidean norm of the vector obtained by stacking all matrix entries. In contrast, the operator/spectral norm is $\|A\|_2=\sup_{\|x\|_2=1}\|Ax\|_2$, which measures the largest amplification of a single vector.
+
+For a centred data matrix $X$, $S=(n-1)^{-1}X^\top X$. Thus, without additional assumptions,
+
+<span id="eq-ch7-frobtrace"></span>
+
+$$
+\boxed{\|X\|_F^2=\operatorname{tr}(X^\top X)=(n-1)\operatorname{tr}(S).}\tag{8.7}
+$$
+
+The factor $n-1$ simply converts the sum of squared entries to total sample variance. For nonzero column vectors $a\in\mathbb{R}^n,b\in\mathbb{R}^p$, direct calculation gives
+
+$$
+\begin{aligned}
+\|ab^\top\|_F^2
+ &=\sum_{i,j}(a_ib_j)^2
+ =\Big(\sum_ia_i^2\Big)\Big(\sum_jb_j^2\Big)
+ =\boxed{\|a\|_2^2\|b\|_2^2}.
+\end{aligned}
+$$
+
+This identity also applies when one vector is zero. A rank-one outer product has $j$th column $b_ja$, so every column lies in $\operatorname{span}\{a\}$ and $\operatorname{rank}(ab^\top)\le1$, with equality if both factors are nonzero.
+
+### 8.3.3 Matrix Pythagoras and orthogonality of reconstruction components
+
+The norm satisfies the inner-product expansion
+
+$$
+\|A+B\|_F^2=\|A\|_F^2+2\langle A,B\rangle_F+\|B\|_F^2.
+$$
+
+Thus if $\langle A,B\rangle_F=0$, the squared norms add. This is Pythagoras in the $np$-dimensional space of real $n\times p$ matrices.
+
+::: {.semantic-box .qf-result #prop-ch8-frob-orthogonal}
+
+**Proposition 8.3.3 — Orthogonality of reconstruction terms.**
+
+For orthonormal $v_j$, the matrices $A_j=(Xv_j)v_j^\top$ are pairwise Frobenius-orthogonal and $\|A_j\|_F^2=\|Xv_j\|_2^2$.
+
+:::
+
+**Proof.** For orthonormal vectors $v_1,\ldots,v_p\in\mathbb{R}^p$, define the individual reconstruction matrices
+
+$$
+\boxed{A_j:=(Xv_j)v_j^\top\in\mathbb{R}^{n\times p}.}
+$$
+
+*These are the terms* meant in the statement that "the reconstruction terms are Frobenius-orthogonal." For $i\ne j$,
+
+$$
+\begin{aligned}
+\langle A_i,A_j\rangle_F
+ &=\operatorname{tr}\bigl(A_i^\top A_j\bigr)\\
+ &=\operatorname{tr}\bigl(v_i(Xv_i)^\top(Xv_j)v_j^\top\bigr)\\
+ &=\underbrace{\bigl((Xv_i)^\top(Xv_j)\bigr)}_{\text{scalar}}
+   \underbrace{\operatorname{tr}(v_iv_j^\top)}_{v_j^\top v_i}\quad\text{by (8.5)}\\
+ &=\bigl((Xv_i)^\top(Xv_j)\bigr)(v_j^\top v_i)=0.
+\end{aligned}
+$$
+
+The last equality uses $v_j^\top v_i=0$, not an unproved claim about the observations. Each term has norm
+
+$$
+\|A_j\|_F^2=\|(Xv_j)v_j^\top\|_F^2
+ =\|Xv_j\|_2^2\|v_j\|_2^2=\boxed{\|Xv_j\|_2^2},
+$$
+
+by the outer-product identity and $\|v_j\|_2=1$. ∎
+
+### 8.3.4 One-component reconstruction error {#sec-ch7-recon}
+
+::: {.semantic-box .qf-definition #def-ch8-reconstruction}
+
+**Definition 8.3.4 — One-component reconstruction.**
+
+We define both the reconstructed observation *and* the reconstructed matrix. Let the centred data matrix $X\in\mathbb{R}^{n\times p}$ have rows $x_1^\top,\ldots,x_n^\top$, and choose a unit vector $v\in\mathbb{R}^p$, $v^\top v=1$. We compress observation $x_i$ to the scalar score $z_i=v^\top x_i$ and reconstruct it by projecting back onto the line spanned by $v$:
+
+$$
+\tilde x_i:=z_iv=(v^\top x_i)v\in\mathbb{R}^p.
+$$
+
+The *reconstructed data matrix* is defined by stacking the reconstructed observations as rows, exactly as for $X$:
+
+<span id="eq-ch7-recon-matrix"></span>
+
+$$
+\widetilde X:=\begin{pmatrix}\tilde x_1^\top\\\vdots\\\tilde x_n^\top\end{pmatrix}
+ =(Xv)v^\top=Xvv^\top\in\mathbb{R}^{n\times p}.\tag{8.8}
+$$
+
+:::
+
+The dimensions are $(Xv)\in\mathbb{R}^{n\times1}$ times $v^\top\in\mathbb{R}^{1\times p}$. Thus $\widetilde X$ is an $n\times p$ matrix, not the $n\times1$ vector of scores $z=Xv$. In the original, uncentred feature coordinates, the sample mean would be added back to each reconstructed observation.
+
+::: {.semantic-box .qf-result #prop-ch8-reconstruction-error}
+
+**Proposition 8.3.5 — Projection and reconstruction error.**
+
+For a centred matrix $X$ and unit $v$, the reconstruction $Xvv^\top$ and its residual are Frobenius-orthogonal. The normalised squared reconstruction error equals $\operatorname{tr}(S)-v^\top Sv$, so maximising projected variance minimises this error.
+
+:::
+
+**Proof.** Define the residual vector $e_i:=x_i-\tilde x_i$. A direct dot-product calculation gives
+
+$$
+\begin{aligned}
+\tilde x_i^\top e_i
+ &=\bigl[(v^\top x_i)v\bigr]^\top\bigl[x_i-(v^\top x_i)v\bigr]\\
+ &=(v^\top x_i)\bigl[v^\top x_i-(v^\top x_i)v^\top v\bigr]\\
+ &=(v^\top x_i)^2(1-v^\top v)=0.
+\end{aligned}
+$$
+
+Hence $\tilde x_i\perp e_i$ for each observation. This is not merely a geometric picture: it follows algebraically from $v^\top v=1$ and the particular definition of orthogonal projection. Since $x_i=\tilde x_i+e_i$, Pythagoras gives
+
+$$
+\|x_i-\tilde x_i\|_2^2=\|x_i\|_2^2-\|\tilde x_i\|_2^2
+ =\|x_i\|_2^2-(v^\top x_i)^2\|v\|_2^2
+ =\|x_i\|_2^2-(v^\top x_i)^2.
+$$
+
+**Projection-matrix interpretation.** Put $P:=vv^\top\in\mathbb{R}^{p\times p}$. Since $v^\top v=1$,
+
+$$
+P^\top=P,\qquad P^2=v(v^\top v)v^\top=P.
+$$
+
+Thus $P$ is the orthogonal projector onto $\operatorname{span}\{v\}$, and
+
+$$
+\tilde x_i=Px_i,\quad e_i=(I_p-P)x_i,\quad
+ \widetilde X=XP,\quad E:=X-\widetilde X=X(I_p-P).
+$$
+
+We can verify the same orthogonality using $P(I_p-P)=P-P^2=0$:
+
+$$
+\tilde x_i^\top e_i=x_i^\top P^\top(I_p-P)x_i=0.
+$$
+
+There is also a matrix-level version. Because $\widetilde X=XP$ and $E=X(I_p-P)$,
+
+$$
+\begin{aligned}
+\langle\widetilde X,E\rangle_F
+ &=\operatorname{tr}\!\left((XP)^\top X(I_p-P)\right)\\
+ &=\operatorname{tr}\!\left(PX^\top X(I_p-P)\right)=0.
+\end{aligned}
+$$
+
+For the last equality, cyclically move $(I_p-P)$ to the front of the trace: $(I_p-P)P=0$. Hence matrix Pythagoras yields
+
+$$
+\boxed{\|X\|_F^2=\|\widetilde X\|_F^2+\|X-\widetilde X\|_F^2.}
+$$
+
+This is just the sum over observations of the preceding vector Pythagorean identities.
+
+**Reconstruction error.** The total squared reconstruction error is the sum of squared entrywise discrepancies:
+
+$$
+\|X-\widetilde X\|_F^2=\sum_{i=1}^n\|x_i-\tilde x_i\|_2^2
+ =\sum_{i=1}^n\sum_{j=1}^p(X_{ij}-\widetilde X_{ij})^2.
+$$
+
+Summing the vector identity, using $\sum_i\|x_i\|_2^2=\|X\|_F^2$, and recognising $\sum_i(v^\top x_i)^2=\|Xv\|_2^2=v^\top X^\top Xv$, we get
+
+$$
+\begin{aligned}
+\|X-\widetilde X\|_F^2
+ &=\|X\|_F^2-\|Xv\|_2^2\\
+ &=(n-1)\operatorname{tr}(S)-(n-1)v^\top Sv.
+\end{aligned}
+$$
+
+Therefore, for $n\ge2$,
+
+<span id="eq-ch7-variance-reconstruction"></span>
+
+$$
+\boxed{\frac{1}{n-1}\|X-(Xv)v^\top\|_F^2
+ =\operatorname{tr}(S)-v^\top Sv.}\tag{8.9}
+$$
+
+∎
+
+Since $\operatorname{tr}(S)$ is fixed, minimising squared reconstruction error is exactly equivalent to maximising retained projected variance. *This is why we keep PC1, even though it has the greatest variance*: its direction preserves the greatest squared geometric variability rather than discarding it.
+
+### 8.3.5 Two-dimensional reconstruction
+
+::: {.semantic-box .qf-example #ex-ch8-reconstruction}
+
+**Example 8.3.1 — Exact two-dimensional reconstruction.**
+
+Take the centred $3\times2$ matrix
+
+$$
+X=\sqrt2\begin{pmatrix}-1&-1\\1&0\\0&1\end{pmatrix}
+ =\begin{pmatrix}-\sqrt2&-\sqrt2\\\sqrt2&0\\0&\sqrt2\end{pmatrix}.
+$$
+
+Direct multiplication gives $X^\top X=\bigl(\begin{smallmatrix}4&2\\2&4\end{smallmatrix}\bigr)$ and, since $n-1=2$, $S=\bigl(\begin{smallmatrix}2&1\\1&2\end{smallmatrix}\bigr)$. The first score vector and reconstruction are
+
+$$
+z_1=Xv_1=\begin{pmatrix}-2\\1\\1\end{pmatrix},\qquad
+ \widetilde X_1=z_1v_1^\top=
+ \begin{pmatrix}-\sqrt2&-\sqrt2\\1/\sqrt2&1/\sqrt2\\1/\sqrt2&1/\sqrt2\end{pmatrix}.
+$$
+
+Subtract entry by entry:
+
+$$
+X-\widetilde X_1=
+ \begin{pmatrix}0&0\\1/\sqrt2&-1/\sqrt2\\-1/\sqrt2&1/\sqrt2\end{pmatrix}.
+$$
+
+Square and sum all six entries:
+
+$$
+\|X-\widetilde X_1\|_F^2
+ =0+0+\tfrac12+\tfrac12+\tfrac12+\tfrac12=2.
+$$
+
+By contrast, keeping only PC2 gives $z_2=Xv_2=(0,1,-1)^\top$ and a squared reconstruction error of $(n-1)\mu_1=2(3)=6$.
+
+:::
+
+The respective *normalised* errors are 1 and 3. PC1 retains $3/(3+1)=75\%$ of total sample variance and discards $25\%$; PC2 retains only $25\%$.
+
+<span id="fig-ch7-reconstruction-bars"></span>
+
+![](figures/figure_8.2_retained_discarded_variance.png){fig-alt="Figure 8.2 — retained discarded variance"}
+
+**Figure 8.2.** The higher-variance component is retained because it minimises *discarded* squared reconstruction error. The bars each represent the same total variance of 4, with the retained and discarded parts reversed.
+
+### 8.3.6 General projection onto $k$ principal directions
+
+::: {.semantic-box .qf-result #prop-ch8-k-reconstruction}
+
+**Proposition 8.3.6 — Reconstruction with $k$ principal directions.**
+
+For the first $k$ orthonormal covariance eigenvectors, the reconstruction $XV_kV_k^\top$ has squared error $(n-1)\sum_{j>k}\mu_j$.
+
+:::
+
+**Proof.** Let $V_k=(v_1,\ldots,v_k)$ contain the first $k$ orthonormal eigenvectors of $S$. The compressed scores are $Z_k=XV_k\in\mathbb{R}^{n\times k}$, and the reconstruction is
+
+$$
+\boxed{\widetilde X_k=Z_kV_k^\top=XV_kV_k^\top.}
+$$
+
+Because $VV^\top=I_p$ for the full eigenvector matrix, $X=\sum_{j=1}^p(Xv_j)v_j^\top$. Therefore
+
+$$
+\boxed{X-\widetilde X_k=\sum_{j=k+1}^p\underbrace{(Xv_j)v_j^\top}_{A_j}.}
+$$
+
+The *specific matrices* $A_j$ are pairwise Frobenius-orthogonal by the preceding proof. Thus matrix Pythagoras and $Sv_j=\mu_jv_j$ yield
+
+$$
+\begin{aligned}
+\|X-\widetilde X_k\|_F^2
+ &=\sum_{j=k+1}^p\|A_j\|_F^2
+ =\sum_{j=k+1}^p\|Xv_j\|_2^2\\
+ &=\sum_{j=k+1}^p v_j^\top X^\top Xv_j
+ =(n-1)\sum_{j=k+1}^p\mu_j.
+\end{aligned}
+$$
+
+The explained-variance fraction is therefore
+
+$$
+\boxed{\frac{\sum_{j=1}^k\mu_j}{\sum_{j=1}^p\mu_j}},
+$$
+
+provided the denominator is positive. ∎
+
+Later we strengthen this from optimality among orthogonal projections to optimality among *all rank-$k$ matrix approximations*.
+
+## 8.4 Full, compact, and economy singular value decompositions {#sec-ch7-svd}
+
+### 8.4.1 Definitions and dimensions
+
+::: {.semantic-box .qf-definition #def-ch8-svd}
+
+**Definition 8.4.1 — Full, compact and economy SVD.**
+
+Let $X\in\mathbb{R}^{n\times p}$ have rank $r$, and set $q=\min(n,p)$. Three related SVD conventions occur in textbooks:
+
+-   **Full SVD:** $X=U\Sigma V^\top$, where $U\in\mathbb{R}^{n\times n}$ and $V\in\mathbb{R}^{p\times p}$ are square orthogonal matrices, and $\Sigma\in\mathbb{R}^{n\times p}$ is rectangular diagonal with entries $d_1\ge\cdots\ge d_r>0$ followed by zeros.
+
+-   **Compact (rank-$r$) SVD:** $X=U_rD_rV_r^\top$ with $U_r\in\mathbb{R}^{n\times r}$, $D_r\in\mathbb{R}^{r\times r}$, $V_r\in\mathbb{R}^{p\times r}$, and $D_r=\operatorname{diag}(d_1,\ldots,d_r)$. The columns of $U_r,V_r$ are orthonormal, but they are generally not square.
+
+-   **Economy (one convention for "thin") SVD:** $X=U_qD_qV_q^\top$, with $q$ columns in each singular-vector factor and potentially $q-r$ zero singular values. Other books call the compact rank-$r$ decomposition "thin"; we will always specify dimensions.
+
+:::
+
+All three factorisations are *exact*. A *truncated* rank-$k$ SVD with $k<r$ is instead an approximation. The compact form omits zero singular-value directions, which contribute nothing to the action of $X$; the full form also describes complete orthonormal bases of the domain and codomain, including null spaces.
+
+<span id="fig-ch7-svd-dimensions"></span>
+
+![](figures/figure_8.3_full_compact_svd.png){fig-alt="Figure 8.3 — full compact svd"}
+
+**Figure 8.3.** Factor dimensions in full and compact SVD. Boxes are schematic, not drawn to scale.
+
+### 8.4.2 Existence of compact SVD
+
+::: {.semantic-box .qf-result #thm-ch8-compact-svd}
+
+**Theorem 8.4.2 — Existence of the compact SVD.**
+
+Every $X\in\mathbb{R}^{n\times p}$ with rank $r$ admits $X=U_rD_rV_r^\top$ with positive singular values $d_j$, orthonormal columns in $U_r,V_r$, and singular identities
+
+$$
+Xv_j=d_ju_j,\qquad X^\top u_j=d_jv_j\quad(1\le j\le r).
+$$
+
+:::
+
+**Proof.** Apply the finite-dimensional spectral theorem (Theorem [2.5.2](../unit-01/chapter-02.qmd#thm-ch2-spectral)) to the symmetric positive semidefinite matrix $X^\top X$. Its eigenvalues are $\alpha_j\ge0$, with orthonormal eigenvectors $v_j$. We already showed $\ker(X^\top X)=\ker(X)$, so there are exactly $r$ positive eigenvalues. Order them $\alpha_1\ge\cdots\ge\alpha_r>0$ and define $d_j=\sqrt{\alpha_j}$. Then
+
+$$
+X^\top Xv_j=d_j^2v_j,\qquad
+ \boxed{u_j=\frac{Xv_j}{d_j}}\quad(j\le r).
+$$
+
+To show orthonormality, for $i,j\le r$ compute
+
+$$
+u_i^\top u_j
+ =\frac{v_i^\top X^\top Xv_j}{d_id_j}
+ =\frac{d_j^2}{d_id_j}v_i^\top v_j
+ =\delta_{ij}.
+$$
+
+The first singular identity $Xv_j=d_ju_j$ follows by definition; the second follows by substitution:
+
+$$
+X^\top u_j=\frac{X^\top Xv_j}{d_j}=d_jv_j.
+$$
+
+For $j>r$, $X^\top Xv_j=0$, so $\|Xv_j\|^2=v_j^\top X^\top Xv_j=0$ and hence $Xv_j=0$. Now *every* $w\in\mathbb{R}^p$ expands in the orthonormal eigenbasis as
+
+$$
+w=VV^\top w=\sum_{j=1}^p(v_j^\top w)v_j.
+$$
+
+By linearity,
+
+$$
+Xw=\sum_{j=1}^p(v_j^\top w)Xv_j
+ =\sum_{j=1}^rd_ju_j(v_j^\top w).
+$$
+
+Because the equality holds for every input $w$, we obtain the operator/matrix identity
+
+$$
+\boxed{X=\sum_{j=1}^rd_ju_jv_j^\top=U_rD_rV_r^\top.}
+$$
+
+This proves the theorem. ∎
+
+### 8.4.3 Deriving full SVD from compact SVD
+
+The $r$ vectors $v_1,\ldots,v_r$ can be extended by $p-r$ orthonormal vectors forming a basis of $\ker(X)$, yielding a square orthogonal $V\in\mathbb{R}^{p\times p}$. Likewise $u_1,\ldots,u_r$ span $\operatorname{col}(X)$; extend them with an orthonormal basis of $\operatorname{col}(X)^\perp=\ker(X^\top)$ to form an orthogonal $U\in\mathbb{R}^{n\times n}$. Put the positive singular values on the first $r$ diagonal positions of the rectangular $n\times p$ matrix $\Sigma$ and set all other entries to zero. Then $U\Sigma V^\top=\sum_{j=1}^rd_ju_jv_j^\top=X$. Thus full SVD exists, and its additional zero directions carry no contribution to the matrix product.
+
+### 8.4.4 Rank-one expansion and Frobenius orthogonality
+
+Write $U_r=(u_1,\ldots,u_r)$ and $V_r^\top$ as the matrix with rows $v_j^\top$. Because $U_rD_r=(d_1u_1,\ldots,d_ru_r)$,
+
+$$
+U_rD_rV_r^\top
+ =\bigl(d_1u_1,\ldots,d_ru_r\bigr)
+ \begin{pmatrix}v_1^\top\\\vdots\\v_r^\top\end{pmatrix}
+ =\boxed{\sum_{j=1}^rd_ju_jv_j^\top}.
+$$
+
+Each nonzero $u_jv_j^\top$ is an outer product and has rank one, as proved in 000842ZQF. In fact these *rank-one matrices* are Frobenius-orthonormal:
+
+$$
+\begin{aligned}
+\langle u_iv_i^\top,u_jv_j^\top\rangle_F
+ &=\operatorname{tr}\bigl((u_iv_i^\top)^\top u_jv_j^\top\bigr)\\
+ &=\operatorname{tr}\bigl(v_iu_i^\top u_jv_j^\top\bigr)\\
+ &=(u_i^\top u_j)\operatorname{tr}(v_iv_j^\top)\\
+ &=(u_i^\top u_j)(v_j^\top v_i)=\boxed{\delta_{ij}}.
+\end{aligned}
+$$
+
+This is the exact justification for summing the squared singular values when calculating Frobenius norms.
+
+### 8.4.5 PCA directions, scores, and the sample covariance eigenvalues
+
+::: {.semantic-box .qf-result #prop-ch8-svd-pca}
+
+**Proposition 8.4.3 — PCA and the singular value decomposition.**
+
+The right singular vectors associated with positive singular values are principal directions, with covariance eigenvalues $\mu_j=d_j^2/(n-1)$; the corresponding scores are $d_ju_j$ and are sample-uncorrelated.
+
+:::
+
+**Proof.** Using the compact SVD,
+
+$$
+X^\top X=V_rD_rU_r^\top U_rD_rV_r^\top
+ =V_rD_r^2V_r^\top.
+$$
+
+Therefore the nonzero eigenpairs of the sample covariance matrix satisfy
+
+<span id="eq-ch7-svd-pca"></span>
+
+$$
+\boxed{Sv_j=\frac{d_j^2}{n-1}v_j,\qquad
+ \mu_j=\frac{d_j^2}{n-1}.}\tag{8.10}
+$$
+
+The *principal directions* are the right singular vectors $v_j\in\mathbb{R}^p$. The *score vectors* across observations are $z_j=Xv_j=d_ju_j\in\mathbb{R}^n$. Collecting the first $k$ scores,
+
+$$
+Z_k=XV_k=U_kD_k,\qquad
+ \frac{1}{n-1}Z_k^\top Z_k
+ =\frac{1}{n-1}D_k^2
+ =\operatorname{diag}(\mu_1,\ldots,\mu_k).
+$$
+
+Thus the scores are sample-uncorrelated. ∎
+
+They need not be statistically independent.
+
+### 8.4.6 Full and compact SVD of a centred matrix
+
+::: {.semantic-box .qf-example #ex-ch8-svd}
+
+**Example 8.4.1 — Computing compact and full SVD.**
+
+For $X=\sqrt2\bigl(\begin{smallmatrix}-1&-1\\1&0\\0&1\end{smallmatrix}\bigr)$, the covariance eigenvalues 3 and 1 imply singular values $d_1=\sqrt{2\cdot3}=\sqrt6$, $d_2=\sqrt{2\cdot1}=\sqrt2$. Since
+
+$$
+Xv_1=\begin{pmatrix}-2\\1\\1\end{pmatrix},\quad
+ Xv_2=\begin{pmatrix}0\\1\\-1\end{pmatrix},
+$$
+
+the left singular vectors are
+
+$$
+u_1=\frac1{\sqrt6}\begin{pmatrix}-2\\1\\1\end{pmatrix},\quad
+ u_2=\frac1{\sqrt2}\begin{pmatrix}0\\1\\-1\end{pmatrix}.
+$$
+
+Thus the compact factorisation is
+
+$$
+X=\underbrace{\begin{pmatrix}
+ -2/\sqrt6&0\\1/\sqrt6&1/\sqrt2\\1/\sqrt6&-1/\sqrt2
+ \end{pmatrix}}_{U_r\ (3\times2)}
+ \underbrace{\begin{pmatrix}\sqrt6&0\\0&\sqrt2\end{pmatrix}}_{D_r\ (2\times2)}
+ \underbrace{\frac1{\sqrt2}\begin{pmatrix}1&1\\1&-1\end{pmatrix}}_{V_r^\top\ (2\times2)}.
+$$
+
+We can extend the two left singular vectors by $u_3=(1,1,1)^\top/\sqrt3$, which is orthogonal to both. A full SVD is obtained by adjoining $u_3$ as the third column of $U$ and using the rectangular matrix $\Sigma=\bigl(\begin{smallmatrix}\sqrt6&0\\0&\sqrt2\\0&0\end{smallmatrix}\bigr)$. The third column of $U$ contributes nothing because it multiplies a zero row of $\Sigma$. In this particular full-column-rank $3\times2$ example, the economy and compact SVDs coincide.
+
+:::
+
+### 8.4.7 Numerical conditioning and direct SVD
+
+The preceding *existence proof* used the spectral theorem for $X^\top X$. That is not a recommendation to *compute* SVD by explicitly forming the Gram matrix. For full-column-rank $X$,
+
+$$
+\kappa_2(X)=\frac{d_1}{d_p},\qquad
+ \boxed{\kappa_2(X^\top X)=\frac{d_1^2}{d_p^2}=\kappa_2(X)^2.}
+$$
+
+Squaring the condition number can make small directions inaccessible to floating-point calculations. For example, with $\delta=10^{-8}$ take
+
+$$
+X=\begin{pmatrix}1&1\\0&\delta\end{pmatrix},\qquad
+ X^\top X=\begin{pmatrix}1&1\\1&1+\delta^2\end{pmatrix}.
+$$
+
+The matrix $X$ has rank two ($\det X=\delta$), yet in IEEE double precision $1+10^{-16}$ rounds to $1$. A naively computed Gram matrix can therefore appear rank one. The true smaller singular value is approximately $\delta/\sqrt2\approx7.07\times10^{-9}$, so direct SVD can reveal information hidden by this particular Gram-matrix rounding.
+
+**How direct algorithms avoid the Gram matrix.** Classical dense SVD software reduces $X$ to a bidiagonal matrix $B=Q_L^\top XQ_R$ using orthogonal transformations, including Householder reflectors, and then computes the SVD of $B$ using a bidiagonal algorithm. A reflector $H=I-2ww^\top/(w^\top w)$ satisfies $H^\top H=I$ because $P=ww^\top/(w^\top w)$ is a symmetric projector with $P^2=P$ and $(I-2P)^2=I$. If $B=\widetilde U D\widetilde V^\top$, then
+
+$$
+X=Q_L\widetilde U D\widetilde V^\top Q_R^\top
+ =(Q_L\widetilde U)D(Q_R\widetilde V)^\top.
+$$
+
+The algorithm works *directly with $X$*, using norm-preserving orthogonal transformations, rather than squaring its singular values first. Well-designed algorithms can be backward stable in the sense that their computed factors exactly factor a nearby matrix $X+\Delta X$, with normwise $\|\Delta X\|$ on the order of machine precision times $\|X\|$ (up to dimension- and implementation-dependent factors). This does not promise accurate relative estimates of arbitrarily tiny singular values; numerical stability and problem conditioning are distinct issues. We will revisit these algorithms in Unit VI.
+
+## 8.5 Truncated SVD and the Eckart–Young–Mirsky theorem {#sec-ch7-eym}
+
+### 8.5.1 Truncation and its error
+
+::: {.semantic-box .qf-definition #def-ch8-truncated-svd}
+
+**Definition 8.5.1 — Truncated singular value decomposition.**
+
+If $X=\sum_{j=1}^rd_ju_jv_j^\top$ is the compact SVD, define
+
+$$
+X_k=\sum_{j=1}^k d_ju_jv_j^\top=U_kD_kV_k^\top,
+ \quad 0\le k<r.
+$$
+
+:::
+
+Each term has rank one, so $\operatorname{rank}(X_k)\le k$. Indeed, for $k\le r$, the orthonormal factors give $\operatorname{rank}(X_k)=k$. The difference is $X-X_k=\sum_{j=k+1}^rd_ju_jv_j^\top$. By Frobenius orthonormality of these terms, proved above,
+
+<span id="eq-ch7-trunc-error"></span>
+
+$$
+\boxed{\|X-X_k\|_F^2=\sum_{j=k+1}^rd_j^2
+ =(n-1)\sum_{j=k+1}^p\mu_j.}\tag{8.11}
+$$
+
+The last equality assumes centred data, as in the preceding PCA sections, and takes $\mu_j=0$ beyond rank $r$. The singular-value identity itself holds for any matrix. Up to this point we have only computed the error of *one* rank-$k$ candidate; we now show that no rank-$k$ matrix does better.
+
+### 8.5.2 Optimal approximation in Frobenius norm
+
+::: {.semantic-box .qf-result #thm-ch8-eym-frobenius}
+
+**Theorem 8.5.2 — Eckart–Young–Mirsky theorem (Frobenius norm).**
+
+Let the nonzero singular values of $X$ be $d_1\ge\cdots\ge d_r>0$. For $0\le k<r$,
+
+$$
+\min_{\operatorname{rank}(B)\le k}\|X-B\|_F^2
+ =\sum_{j=k+1}^rd_j^2,
+$$
+
+and the truncated SVD matrix $X_k$ attains the minimum.
+
+:::
+
+**Proof.** Let $B$ be any matrix with rank at most $k$, and let $P$ be the orthogonal projector onto its column space. Then $P^\top=P$, $P^2=P$, $PB=B$, and $\operatorname{rank}(P)=\operatorname{rank}(B)\le k$. Decompose
+
+$$
+X-B=(I-P)X+(PX-B).
+$$
+
+The first summand has columns perpendicular to $\operatorname{col}(B)$; the second has columns inside $\operatorname{col}(B)$. Thus their Frobenius inner product is zero, as can also be seen from $(I-P)P=0$. Matrix Pythagoras gives
+
+$$
+\|X-B\|_F^2
+ =\|(I-P)X\|_F^2+\|PX-B\|_F^2
+ \ge\|(I-P)X\|_F^2.
+$$
+
+Because $PX$ and $(I-P)X$ are Frobenius-orthogonal,
+
+$$
+\|(I-P)X\|_F^2=\|X\|_F^2-\|PX\|_F^2.
+$$
+
+We must bound the energy retained by the rank-$k$ projector $P$. Using the trace rules from 000843ZQF,
+
+$$
+\begin{aligned}
+\|PX\|_F^2
+ &=\operatorname{tr}(X^\top P^\top PX)
+ =\operatorname{tr}(X^\top PX)
+ =\operatorname{tr}(PXX^\top)\\
+ &=\sum_{j=1}^rd_j^2\operatorname{tr}(Pu_ju_j^\top)
+ =\sum_{j=1}^rd_j^2u_j^\top Pu_j
+ =\sum_{j=1}^rd_j^2\|Pu_j\|_2^2.
+\end{aligned}
+$$
+
+Here $\operatorname{tr}(Pu_ju_j^\top)=u_j^\top Pu_j$ by the rank-one trace identity, while $u_j^\top Pu_j=\|Pu_j\|^2$ uses $P=P^\top=P^2$. Put $w_j=\|Pu_j\|^2$. Then $0\le w_j\le1$. Extend the left singular vectors to a full orthonormal basis $u_1,\ldots,u_n$, with zero singular values for $j>r$. Orthogonal similarity preserves trace, so
+
+$$
+\sum_{j=1}^nw_j
+ =\sum_{j=1}^n u_j^\top Pu_j
+ =\operatorname{tr}(P)=\operatorname{rank}(P)\le k.
+$$
+
+For $k\ge1$, the ordered singular values yield
+
+$$
+\begin{aligned}
+\sum_{j=1}^rd_j^2w_j
+ &\le \sum_{j=1}^kd_j^2w_j+d_k^2\sum_{j>k}w_j\\
+ &\le \sum_{j=1}^kd_j^2w_j+d_k^2\Big(k-\sum_{j=1}^kw_j\Big)\\
+ &=kd_k^2+\sum_{j=1}^k(d_j^2-d_k^2)w_j\\
+ &\le kd_k^2+\sum_{j=1}^k(d_j^2-d_k^2)
+ =\sum_{j=1}^kd_j^2.
+\end{aligned}
+$$
+
+(The case $k=0$ is immediate, since $P=0$.) Consequently,
+
+$$
+\|X-B\|_F^2\ge\|X\|_F^2-\sum_{j=1}^kd_j^2
+ =\sum_{j=k+1}^rd_j^2.
+$$
+
+Equation [(8.11)](#eq-ch7-trunc-error) shows that $X_k$ achieves this lower bound, proving the theorem. ∎
+
+### 8.5.3 Optimal approximation in operator norm
+
+::: {.semantic-box .qf-result #thm-ch8-eym-operator}
+
+**Theorem 8.5.3 — Eckart–Young–Mirsky theorem (operator norm).**
+
+For $0\le k<r$, the truncated matrix minimises the operator norm error, with $\min_{\operatorname{rank}(B)\le k}\|X-B\|_2=d_{k+1}$.
+
+:::
+
+**Proof.** Choose the $(k+1)$-dimensional subspace $W=\operatorname{span}\{v_1,\ldots,v_{k+1}\}$. Any rank-$k$ $B$ has a nonzero vector $w\in W\cap\ker(B)$, since a linear map from a $(k+1)$-dimensional space to a space of rank at most $k$ has nontrivial kernel. Normalise it to $\|w\|=1$. Then
+
+$$
+\|X-B\|_2\ge\|(X-B)w\|_2=\|Xw\|_2
+ \ge d_{k+1},
+$$
+
+because writing $w=\sum_{j=1}^{k+1}a_jv_j$ gives $\|Xw\|^2=\sum_{j=1}^{k+1}d_j^2a_j^2\ge d_{k+1}^2$. The truncated $X_k$ has largest residual singular value $d_{k+1}$, attaining equality. ∎
+
+### 8.5.4 Optimal rank-one approximation
+
+::: {.semantic-box .qf-example #ex-ch8-truncation}
+
+**Example 8.5.1 — Computing the optimal rank-one matrix.**
+
+For our example, $d_1=\sqrt6,d_2=\sqrt2$ and
+
+$$
+u_1=\frac{1}{\sqrt6}\begin{pmatrix}-2\\1\\1\end{pmatrix},\qquad
+ v_1=\frac{1}{\sqrt2}\binom11.
+$$
+
+The optimal rank-one approximation is
+
+$$
+X_1=d_1u_1v_1^\top
+ =\begin{pmatrix}-\sqrt2&-\sqrt2\\1/\sqrt2&1/\sqrt2\\1/\sqrt2&1/\sqrt2\end{pmatrix},
+$$
+
+identical to the PCA reconstruction in 000845ZQF. Its squared error is $d_2^2=2$, and *no* other rank-one matrix can improve on that squared Frobenius error. The original squared norm is $d_1^2+d_2^2=8$, so the retained share is $6/8=75\%$.
+
+:::
+
+### 8.5.5 Least squares and ridge in singular coordinates
+
+SVD also connects directly to the regression methods of Unit I and Chapter 5; see Appendix [B](../appendices/appendix-b.qmd#app-qrsvd) for numerical linear algebra. To see why the pseudoinverse gives the minimum-norm least-squares solution, decompose $\beta=V_ra+b$ with $V_r^\top b=0$. Then $Xb=0$ and $\|\beta\|_2^2=\|a\|_2^2+\|b\|_2^2$. The least-squares objective decomposes into $\|U_r^\top y-D_ra\|_2^2+\|(I_n-U_rU_r^\top)y\|_2^2$, so $a=D_r^{-1}U_r^\top y$ and the minimum-norm choice is $b=0$. For ridge, the penalty adds $\lambda(\|a\|_2^2+\|b\|_2^2)$, giving $b=0$ and $(D_r^2+\lambda I_r)a=D_rU_r^\top y$. For $X=U_rD_rV_r^\top$, the minimum-Euclidean-norm least-squares coefficient vector is $\hat\beta=X^+y=V_rD_r^{-1}U_r^\top y$, where the Moore–Penrose pseudoinverse $X^+=V_rD_r^{-1}U_r^\top$ divides only by positive singular values. Hence
+
+$$
+\hat\beta=\sum_{j=1}^r\frac{u_j^\top y}{d_j}v_j.
+$$
+
+A small $d_j$ magnifies noise in the corresponding direction. Ridge replaces that factor by a bounded shrinkage factor:
+
+$$
+\boxed{\hat\beta_\lambda
+ =V_r\operatorname{diag}\left(\frac{d_j}{d_j^2+\lambda}\right)U_r^\top y,\quad\lambda>0.}
+$$
+
+Principal component regression, coming next, makes a different choice: keep the factors $1/d_j$ for selected leading directions and set the remainder to zero. Thus PCR performs *hard spectral truncation*, while ridge performs *continuous spectral shrinkage*. The next section derives PCR and compares its fitted values and risk with ridge.
+
+## 8.6 Principal component regression: estimation and spectral regularisation {#sec-ch7-pcr}
+
+We now use the geometry of PCA for a different task: predicting a response, not reconstructing the predictors. Throughout the coefficient derivations, $X\in\mathbb{R}^{n\times p}$ and $y\in\mathbb{R}^n$ are centred so that we can omit the intercept. The fixed-design error theorem below uses the original noise model before sample centring; the effect of centring a random response is treated separately. We condition on $X$, let $r=\operatorname{rank}(X)\ge1$, and write the compact SVD as $X=U_rD_rV_r^\top$, with strictly positive singular values $d_1\ge\cdots\ge d_r>0$.
+
+### 8.6.1 From the principal component scores to a regression model
+
+::: {.semantic-box .qf-definition #def-ch8-pcr}
+
+**Definition 8.6.1 — Principal component regression.**
+
+Let $1\le k\le r$ and retain the first $k$ right singular vectors in $V_k\in\mathbb{R}^{p\times k}$. The *score design matrix* is
+
+<span id="eq-ch7-pcr-scores"></span>
+
+$$
+Z_k:=XV_k=U_kD_k\in\mathbb{R}^{n\times k}.\tag{8.12}
+$$
+
+We fit the response to these $k$ columns, instead of to all $p$ original columns:
+
+$$
+\hat\theta_k\in\arg\min_{\theta\in\mathbb{R}^k}\|y-Z_k\theta\|_2^2.
+$$
+
+:::
+
+::: {.semantic-box .qf-result #prop-ch8-pcr-coefficients}
+
+**Proposition 8.6.2 — PCR coefficient estimators.**
+
+For $1\le k\le r$, the unique score coefficient estimator is $\hat\theta_k=D_k^{-1}U_k^\top y$; in predictor coordinates it is $\hat\beta_{\rm PCR,k}=V_kD_k^{-1}U_k^\top y$.
+
+:::
+
+**Proof.** Here $\theta$ contains coefficients in *principal-component coordinates*. Because $d_j>0$ for every retained component, $Z_k$ has full column rank. Expanding the squared loss,
+
+$$
+L(\theta)=y^\top y-2\theta^\top Z_k^\top y+\theta^\top Z_k^\top Z_k\theta,
+$$
+
+and differentiating yields the normal equation $Z_k^\top Z_k\hat\theta_k=Z_k^\top y$. Now compute each factor from [(8.12)](#eq-ch7-pcr-scores):
+
+$$
+Z_k^\top Z_k=D_kU_k^\top U_kD_k=D_k^2,
+ \qquad Z_k^\top y=D_kU_k^\top y.
+$$
+
+Thus,
+
+<span id="eq-ch7-pcr-theta"></span>
+
+$$
+\boxed{\hat\theta_k=D_k^{-2}D_kU_k^\top y=D_k^{-1}U_k^\top y.}\tag{8.13}
+$$
+
+Since the fitted values satisfy $\hat y=Z_k\hat\theta_k=XV_k\hat\theta_k$, the corresponding coefficient vector in the original predictor coordinates is $\hat\beta_{\rm PCR,k}=V_k\hat\theta_k$:
+
+<span id="eq-ch7-pcr-beta"></span>
+
+$$
+\boxed{\hat\beta_{\rm PCR,k}=V_kD_k^{-1}U_k^\top y
+ =\sum_{j=1}^k\frac{u_j^\top y}{d_j}v_j.}\tag{8.14}
+$$
+
+This coefficient vector lies in the restricted subspace $\operatorname{span}\{v_1,\ldots,v_k\}$. Thus PCR can also be viewed as least squares subject to the constraint $\beta\in\operatorname{span}(V_k)$. Although the restriction selects directions using $X$ alone, their fitted coefficients use $y$. ∎
+
+### 8.6.2 PCR fitted values are an orthogonal projection
+
+::: {.semantic-box .qf-result #prop-ch8-pcr-projection}
+
+**Proposition 8.6.3 — PCR fitted values and residual projection.**
+
+The fitted vector is the orthogonal projection $P_ky$ onto $\operatorname{col}(U_k)$, where $P_k=U_kU_k^\top$; the residual is orthogonal to that subspace.
+
+:::
+
+**Proof.** Substituting [(8.13)](#eq-ch7-pcr-theta) into the fitted values cancels the singular values:
+
+<span id="eq-ch7-pcr-proj"></span>
+
+$$
+\boxed{\hat y_{\rm PCR,k}=Z_k\hat\theta_k
+ =U_kD_kD_k^{-1}U_k^\top y=U_kU_k^\top y=:P_ky.}\tag{8.15}
+$$
+
+Because $U_k^\top U_k=I_k$, the matrix $P_k=U_kU_k^\top$ satisfies
+
+$$
+P_k^\top=P_k,\qquad P_k^2=U_k(U_k^\top U_k)U_k^\top=P_k,
+$$
+
+so it is an orthogonal projector in *observation space* $\mathbb{R}^n$. This must not be confused with $V_kV_k^\top$, which projects in *predictor space* $\mathbb{R}^p$. PCR residuals are $e_k=(I_n-P_k)y$; indeed
+
+$$
+\hat y_{\rm PCR,k}^\top e_k=y^\top P_k(I_n-P_k)y=0,
+ \quad\text{and}\quad \|y\|_2^2=\|\hat y_{\rm PCR,k}\|_2^2+\|e_k\|_2^2.
+$$
+
+∎
+
+### 8.6.3 PCR, minimum-norm least squares and ridge as spectral filters
+
+The unique minimum-Euclidean-norm least-squares solution is $X^+y=\sum_{j=1}^r(u_j^\top y/d_j)v_j$; it coincides with ordinary OLS when $X$ has full column rank. The PCR solution truncates this sum at $k$, while unnormalised ridge regression with penalty $\lambda\|\beta\|_2^2$, $\lambda>0$, gives
+
+$$
+\hat\beta_{\rm ridge,\lambda}
+ =\sum_{j=1}^r\frac{d_j}{d_j^2+\lambda}(u_j^\top y)v_j
+ =\sum_{j=1}^r\underbrace{\frac{d_j^2}{d_j^2+\lambda}}_{\text{ridge filter}}\frac{u_j^\top y}{d_j}v_j.
+$$
+
+Thus, relative to minimum-norm least squares, the spectral filters are
+
+$$
+\begin{array}{ll}
+ \text{Least squares:}&f_j=1\quad(1\le j\le r),\\[2pt]
+ \text{PCR:}&f_j=\mathbf1\{j\le k\},\\[2pt]
+ \text{Ridge:}&f_j=d_j^2/(d_j^2+\lambda).
+ \end{array}
+$$
+
+PCR imposes a *hard cutoff*; ridge continuously shrinks all identifiable directions, particularly those with small $d_j$. Neither method is universally best for prediction: small-variance directions can still contain strong predictive signals.
+
+<span id="fig-ch7-pcr-ridge-filter"></span>
+
+![](figures/figure_8.4_pcr_ridge_spectral_filters.png){fig-alt="Figure 8.4 — pcr ridge spectral filters"}
+
+**Figure 8.4.** Hard spectral truncation versus continuous shrinkage, for illustrative singular values $d=(5,3,1,0.3,0.1)$. PCR retains the first three directions; ridge uses the unnormalised penalty parameter $\lambda=1$.
+
+### 8.6.4 Comparing PCR and ridge on the same data
+
+::: {.semantic-box .qf-example #ex-ch8-pcr-ridge}
+
+**Example 8.6.1 — Comparing PCR and ridge training fit.**
+
+Reuse the centred matrix from 000849ZQF:
+
+$$
+X=\sqrt2\begin{pmatrix}-1&-1\\1&0\\0&1\end{pmatrix},\qquad
+ z_1=Xv_1=\begin{pmatrix}-2\\1\\1\end{pmatrix},\qquad
+ z_2=Xv_2=\begin{pmatrix}0\\1\\-1\end{pmatrix}.
+$$
+
+Take the centred response $y=(-2,3,-1)^\top=z_1+2z_2$. Compute the one- and two-component PCR fits, and the ridge fit with $\lambda=2$.
+
+:::
+
+Because $z_1^\top z_2=0$, each component coefficient is simply $\hat\theta_j=z_j^\top y/(z_j^\top z_j)$.
+
+**PCR with one component.** Since $z_1^\top y=6$ and $z_1^\top z_1=6$, $\hat\theta_1=1$. Hence $\hat y_1=z_1=(-2,1,1)^\top$, residual $y-\hat y_1=(0,2,-2)^\top$, and
+
+$$
+\boxed{\operatorname{RSS}_{\rm PCR,1}=0^2+2^2+(-2)^2=8.}
+$$
+
+**PCR with both components.** We also have $z_2^\top y=4$ and $z_2^\top z_2=2$, so $\hat\theta_2=2$. Hence $\hat y_2=z_1+2z_2=y$ and $\operatorname{RSS}_{\rm PCR,2}=0$.
+
+**Ridge with $\lambda=2$.** Here $d_1^2=6$ and $d_2^2=2$, so the ridge filters are $6/(6+2)=3/4$ and $2/(2+2)=1/2$. In score coordinates, the fitted coefficients are $3/4$ and $(1/2)\cdot2=1$. Therefore
+
+$$
+\hat y_{\rm ridge}=\tfrac34z_1+z_2=\begin{pmatrix}-3/2\\7/4\\-1/4\end{pmatrix},\quad
+ y-\hat y_{\rm ridge}=\begin{pmatrix}-1/2\\5/4\\-3/4\end{pmatrix},
+$$
+
+and
+
+$$
+\boxed{\operatorname{RSS}_{\rm ridge}=\tfrac14+\tfrac{25}{16}+\tfrac9{16}=\tfrac{19}{8}.}
+$$
+
+<span id="tab-ch8-pcr-ridge"></span>
+
+**Table 8.1.** Training-fit comparison in Example [8.6.1](#ex-ch8-pcr-ridge).
+
+| **Method** | **PC1 coefficient** | **PC2 coefficient** | **Training RSS** |
+| --- | --- | --- | --- |
+| PCR, $k=1$ | $1$ | $0$ | $8$ |
+| PCR, $k=2$ | $1$ | $2$ | $0$ |
+| Ridge, $\lambda=2$ | $3/4$ | $1$ | $19/8$ |
+
+This is a calculation of *training* fit on a deliberately constructed example, not evidence that the lowest training RSS predicts future outcomes best.
+
+### 8.6.5 Fixed-design bias–variance decomposition
+
+::: {.semantic-box .qf-result #thm-ch8-pcr-risk}
+
+**Theorem 8.6.4 — PCR error for the conditional mean at the observed design.**
+
+Suppose $y=X\beta+\varepsilon$ with $X$ regarded as fixed, $\mathbb{E}[\varepsilon\mid X]=0$, and $\operatorname{Cov}(\varepsilon\mid X)=\sigma^2I_n$. Let $1\le k\le r$ be fixed conditional on $X$ (not selected using the response noise), and let $P_k=U_kU_k^\top$. Then
+
+<span id="eq-ch7-pcr-risk"></span>
+
+$$
+\mathbb{E}\!\left[\|P_ky-X\beta\|_2^2\mid X\right]
+ =\sum_{j=k+1}^rd_j^2(v_j^\top\beta)^2+\sigma^2k.\tag{8.16}
+$$
+
+The first term is squared bias from omitted signal, and the second is variance arising from estimating $k$ noisy score coefficients.
+
+:::
+
+**Proof.** Put $m=X\beta$. Since $\hat y_k=P_k(m+\varepsilon)$,
+
+$$
+\hat y_k-m=-(I_n-P_k)m+P_k\varepsilon.
+$$
+
+The two vectors are orthogonal because $(I_n-P_k)P_k=0$. Applying the Euclidean Pythagorean theorem gives
+
+$$
+\|\hat y_k-m\|_2^2=\|(I_n-P_k)m\|_2^2+\|P_k\varepsilon\|_2^2.
+$$
+
+The first term is deterministic given $X$. For the second, using $P_k^\top P_k=P_k$ and the trace identity for quadratic forms,
+
+$$
+\begin{aligned}
+\mathbb{E}[\|P_k\varepsilon\|_2^2\mid X]
+ &=\mathbb{E}[\varepsilon^\top P_k\varepsilon\mid X]
+ =\operatorname{tr}\!\left(P_k\mathbb{E}[\varepsilon\varepsilon^\top\mid X]\right)\\
+ &=\sigma^2\operatorname{tr}(P_k)=\sigma^2k.
+\end{aligned}
+$$
+
+The trace identity follows directly from expanding $\varepsilon^\top P_k\varepsilon=\sum_{i,j}(P_k)_{ij}\varepsilon_i\varepsilon_j$ and collecting conditional second moments. Finally,
+
+$$
+m=X\beta=\sum_{j=1}^rd_ju_j(v_j^\top\beta),\qquad
+ (I_n-P_k)m=\sum_{j=k+1}^rd_ju_j(v_j^\top\beta).
+$$
+
+The $u_j$ are orthonormal, so Pythagoras gives $\|(I_n-P_k)m\|_2^2=\sum_{j=k+1}^rd_j^2(v_j^\top\beta)^2$, proving the result. ∎
+
+Increasing $k$ to $k+1$ changes this conditional error by
+
+$$
+R(k+1)-R(k)=\sigma^2-d_{k+1}^2(v_{k+1}^\top\beta)^2.
+$$
+
+Hence including the next direction helps this particular risk criterion when its additional squared signal exceeds $\sigma^2$. In practice both the signal coefficients and noise level are unknown. Moreover, if $k$ is chosen adaptively from the *same response data*, then $P_k$ is response-dependent and this fixed-$k$ identity cannot be applied unmodified. The result also concerns error for the conditional mean at the observed design points, rather than future-design prediction risk.
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Centring a random response.** If the originally observed response is $y_{\rm raw}=\beta_0\mathbf1_n+X\beta+\varepsilon$ with covariance $\sigma^2I_n$, centring it by the observed sample mean applies $M=I_n-\mathbf1_n\mathbf1_n^\top/n$ and produces noise $M\varepsilon$, whose covariance is $\sigma^2M$, *not* $\sigma^2I_n$. However, since $X$ is centred, every $u_j$ with $d_j>0$ is orthogonal to $\mathbf1_n$, so $P_kM=MP_k=P_k$. Hence
+
+$$
+\mathbb{E}\bigl[\|P_kM\varepsilon\|^2\mid X\bigr]=\sigma^2\operatorname{tr}(P_kM)=\sigma^2k.
+$$
+
+The same $\sigma^2k$ term therefore governs the *centred fitted component* in the theorem. Restoring the estimated intercept introduces an additional uncertainty term for raw-response prediction that is not included in [(8.16)](#eq-ch7-pcr-risk).
+
+:::
+
+### 8.6.6 Intercepts, standardised predictors and leakage-free fitting
+
+The derivation assumed centred $X,y$. In practice fit the column means $\bar x$ and response mean $\bar y$ on training data only, perform PCA on appropriately centred/scaled predictors, and use those same transformations for future observations. If $D$ denotes the diagonal matrix of positive training feature standard deviations (or $D=I$ if scaling is omitted), regress the centred response on scores $Z_k=(X-\mathbf1_n\bar x^\top)D^{-1}V_k$. For a new column-vector observation $x_{\mathrm{new}}$, the prediction is
+
+$$
+\boxed{\hat y_{\mathrm{new}}=\bar y+\hat\theta_k^\top V_k^\top D^{-1}(x_{\mathrm{new}}-\bar x).}
+$$
+
+Thus in original coordinates $\hat\beta_{\mathrm{orig}}=D^{-1}V_k\hat\theta_k$ and the intercept is $\hat\beta_0=\bar y-\bar x^\top\hat\beta_{\mathrm{orig}}$. Centring, standard deviations, PCA directions and regression coefficients must all be fitted within the training fold; their application to a validation or test fold uses the stored training values.
+
+## 8.7 Practical PCA and PCR: scaling, component selection, and limitations {#sec-ch7-practical}
+
+This final section separates *reconstruction*, which PCA optimizes, from *prediction*, which may require a different feature representation and a carefully validated model-selection rule.
+
+### 8.7.1 Covariance PCA versus correlation PCA
+
+::: {.semantic-box .qf-definition #def-ch8-correlation}
+
+**Definition 8.7.1 — Standardised predictors and correlation matrix.**
+
+Let $X_c$ be the centred $n\times p$ predictor matrix with sample covariance $S=(n-1)^{-1}X_c^\top X_c$. Assume every predictor has positive sample variance and define $s_j=\sqrt{S_{jj}}$ and $D=\operatorname{diag}(s_1,\ldots,s_p)$. The standardised matrix is
+
+$$
+W=X_cD^{-1}.
+$$
+
+Its sample covariance is
+
+<span id="eq-ch7-corr-pca"></span>
+
+$$
+R=\frac1{n-1}W^\top W=D^{-1}SD^{-1},\qquad R_{jk}=\frac{S_{jk}}{s_js_k}.\tag{8.17}
+$$
+
+:::
+
+Hence $R_{jj}=1$ and $R$ is the sample correlation matrix. Performing ordinary PCA on $W$ is therefore equivalent to diagonalising $R$. A zero-variance training predictor must first be excluded or otherwise handled; $D^{-1}$ would not exist for that column.
+
+::: {.semantic-box .qf-example #ex-ch8-scaling}
+
+**Example 8.7.1 — Covariance versus correlation PCA.**
+
+Consider the covariance matrix
+
+$$
+S=\begin{pmatrix}100&8\\8&1\end{pmatrix},\qquad
+ D=\begin{pmatrix}10&0\\0&1\end{pmatrix}.
+$$
+
+Its leading eigenvalue is $\mu_+=(101+\sqrt{10057})/2\approx100.642$, and the corresponding eigenvector satisfies $v_2/v_1=(\mu_+-100)/8\approx0.0803$. Thus covariance PC1 is dominated by the first, high-scale feature. But standardisation gives
+
+$$
+R=D^{-1}SD^{-1}=\begin{pmatrix}1&0.8\\0.8&1\end{pmatrix}.
+$$
+
+The eigenvalues are $1.8$ and $0.2$, with unit eigenvectors $w_1=(1,1)^\top/\sqrt2$ and $w_2=(1,-1)^\top/\sqrt2$. Correlation PC1 is an equal-weight combination of *standardised* features. Covariance PCA preserves variation measured in original units; correlation PCA first makes the marginal scales equal. Neither choice is universally appropriate for the target-prediction problem.
+
+:::
+
+### 8.7.2 Selecting a number of components for reconstruction
+
+::: {.semantic-box .qf-definition #def-ch8-evr}
+
+**Definition 8.7.2 — Cumulative explained-variance ratio.**
+
+Let $\mu_1\ge\cdots\ge\mu_p\ge0$ be the covariance eigenvalues. From 000851ZQF, the normalised squared reconstruction error of the first $k$ components is $\sum_{j>k}\mu_j$. If $\operatorname{tr}(S)>0$, the cumulative explained-variance ratio is
+
+<span id="eq-ch7-evr"></span>
+
+$$
+\boxed{\operatorname{EVR}(k)=\frac{\sum_{j=1}^k\mu_j}{\sum_{j=1}^p\mu_j}
+ =1-\frac{\|X-X_k\|_F^2}{\|X\|_F^2}.}\tag{8.18}
+$$
+
+:::
+
+A reconstruction-oriented rule might choose the smallest $k$ satisfying $\operatorname{EVR}(k)\ge\tau$, with $\tau$ fixed in advance.
+
+::: {.semantic-box .qf-example #ex-ch8-evr}
+
+**Example 8.7.2 — Explained-variance thresholds.**
+
+For eigenvalues $(5,2.5,1.5,0.7,0.3)$ the total variance is $10$ and the cumulative shares are $50\%,75\%,90\%,97\%,100\%$. A threshold of $90\%$ selects $k=3$, while $95\%$ selects $k=4$. These thresholds are practical choices, not theorems about predictive performance.
+
+:::
+
+<span id="fig-ch7-evr-plot"></span>
+
+![](figures/figure_8.5_cumulative_explained_variance.png){fig-alt="Figure 8.5 — cumulative explained variance"}
+
+**Figure 8.5.** Cumulative explained variance for eigenvalues $(5,2.5,1.5,0.7,0.3)$. A $90\%$ target retains three components.
+
+### 8.7.3 Nominal rank and effective dimension
+
+The algebraic rank $r=\#\{j:\mu_j>0\}$ is an integer, but it does not reveal how unevenly variance is distributed across those positive directions. Two commonly useful descriptive measures are the following.
+
+::: {.semantic-box .qf-definition #def-ch8-effective-rank}
+
+**Definition 8.7.3 — Stable rank and participation ratio.**
+
+$$
+\boxed{r_{\mathrm{stable}}=\frac{\sum_jd_j^2}{d_1^2}=\frac{\operatorname{tr}(S)}{\mu_1},
+ \qquad r_{\mathrm{part}}=\frac{(\sum_j\mu_j)^2}{\sum_j\mu_j^2}.}
+$$
+
+The first is the stable rank of $X$; the second is often called the *participation ratio*, an effective-dimension measure. They are well defined when the dataset has positive variance.
+
+:::
+
+For eigenvalues $(3,1)$, the algebraic rank is $2$, while $r_{\mathrm{stable}}=(3+1)/3=4/3$ and $r_{\mathrm{part}}=(3+1)^2/(3^2+1^2)=16/10=1.6$. Both indicate concentration of variation in fewer than two equally important directions. These are descriptive summaries, not replacements for predictive validation.
+
+### 8.7.4 Choosing components for prediction without leakage
+
+For PCR, the best $k$ need not be the smallest value reaching an explained-variance threshold: directions of small feature variance may strongly predict $Y$. Model selection must use *predictive risk*, measured on data not used to fit the model. Within each validation split, the correct order is:
+
+1.  Fit column means and any scaling constants using the training observations alone.
+
+2.  Construct PCA directions from the training predictors alone and transform training and validation predictors using the *same* fitted transformation.
+
+3.  Fit regression coefficients using the training scores, for each candidate $k$.
+
+4.  Evaluate the fitted predictions on the validation data; select $k$ using the appropriate mean-squared-error or other task-specific criterion.
+
+5.  For final performance reporting, evaluate the complete selection procedure on an untouched outer test fold or holdout; after selecting the procedure, refit on the available development data before deployment.
+
+For time-ordered finance data, use walk-forward or other leakage-aware validation and respect label maturity and temporal information sets, as developed in Chapter 6. Randomly shuffled K-fold is not automatically appropriate. In particular, fitting PCA once to the full dataset *before* splitting leaks information about the validation observations through the estimated means, scales, and eigenvectors even though PCA itself never uses the response labels.
+
+### 8.7.5 Limitations and modelling checklist
+
+-   **High variance need not be predictive.** PCA maximises variation in $X$, not covariance with $Y$. PCR must be compared against models on the original features using out-of-sample metrics.
+
+-   **Uncorrelated is not independent.** PCA scores have zero *sample* cross-covariances, but statistical independence requires additional assumptions (e.g. joint Gaussianity for population linear transforms).
+
+-   **Eigenvector signs and tied eigenvalues.** The signs of singular/eigenvectors are arbitrary. If a covariance eigenvalue is repeated, individual directions within its eigenspace are not unique. Close eigenvalues can also make individual directions sensitive to sampling perturbations, even when the spanned subspace is more stable.
+
+-   **Sensitivity to scale and outliers.** Covariance PCA is sensitive to measurement scales and, because it squares deviations, potentially to extreme observations. Standardisation handles scale, not outliers; robust alternatives require separate modelling choices.
+
+-   **Linearity.** Ordinary PCA represents data through linear subspaces. A nonlinear low-dimensional structure may not be efficiently captured by a small number of linear principal components.
+
+-   **Computational dimensions.** Centring forces $\operatorname{rank}(X)\le\min(n-1,p)$. When $p\gg n$, only at most $n-1$ directions have positive sample variance. A direct thin/compact SVD is often preferable to explicitly forming and diagonalising $X^\top X$, especially under poor conditioning.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis --- From reconstruction to prediction.** PCA maximises projected sample variance and minimises squared orthogonal reconstruction error. The SVD supplies the principal directions and scores, and its truncation gives the optimal rank-$k$ approximation in Frobenius and operator norms. PCR uses selected singular directions for regression, trading omitted-signal bias against variance $\sigma^2k$ at the observed design. Reconstruction and prediction require different component-selection criteria; preprocessing and tuning must respect data separation and chronology. Chapter 9 develops nonlinear, tree-based alternatives and ensembles.
+
+:::

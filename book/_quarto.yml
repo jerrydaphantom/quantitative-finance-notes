@@ -7,8 +7,17 @@ project:
   - unit-01/chapter-01.qmd
   - unit-01/chapter-02.qmd
   - unit-01/chapter-03.qmd
+  - unit-02/overview.qmd
+  - unit-02/chapter-04.qmd
+  - unit-02/chapter-05.qmd
+  - unit-02/chapter-06.qmd
+  - unit-02/chapter-07.qmd
+  - unit-02/chapter-08.qmd
+  - unit-02/chapter-09.qmd
+  - unit-02/chapter-10.qmd
   - appendices/appendix-a.qmd
   - appendices/appendix-b.qmd
+  - appendices/appendix-c.qmd
 website:
   title: Quantitative Finance Notes
   site-url: https://jerrydaphantom.github.io/quantitative-finance-notes/
@@ -30,12 +39,32 @@ website:
         text: 2. Classical inference and hypothesis tests
       - href: unit-01/chapter-03.qmd
         text: 3. Multicollinearity, robust inference and diagnostics
+    - section: Unit II — Statistical learning
+      contents:
+      - href: unit-02/overview.qmd
+        text: Unit overview
+      - href: unit-02/chapter-04.qmd
+        text: 4. Foundations of statistical learning
+      - href: unit-02/chapter-05.qmd
+        text: 5. Regularisation and model complexity
+      - href: unit-02/chapter-06.qmd
+        text: 6. Model selection and validation
+      - href: unit-02/chapter-07.qmd
+        text: 7. Logistic regression, classification and probability calibration
+      - href: unit-02/chapter-08.qmd
+        text: 8. Dimensionality reduction and principal component regression
+      - href: unit-02/chapter-09.qmd
+        text: 9. Decision trees, random forests and boosting
+      - href: unit-02/chapter-10.qmd
+        text: 10. Supplementary topics in statistical learning
     - section: Appendices
       contents:
       - href: appendices/appendix-a.qmd
         text: A. Compact self-adjoint spectral theorem
       - href: appendices/appendix-b.qmd
         text: B. QR and SVD
+      - href: appendices/appendix-c.qmd
+        text: C. Probability convergence and asymptotic distribution theory
 format:
   html:
     theme:

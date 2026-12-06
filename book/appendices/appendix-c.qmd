@@ -1,0 +1,463 @@
+---
+title: "Appendix C — Probability Convergence and Asymptotic Distribution Theory"
+number-sections: false
+---
+
+<span id="app-asymptotics"></span>
+
+This appendix develops the probability results underlying the logistic MLE limit in Section [7.5](../unit-02/chapter-07.qmd#sec-logistic-inference), including independent triangular arrays, the continuous mapping and Slutsky theorems, and the delta method. The treatment is finite-dimensional. We use standard measure-theoretic integration results (dominated and monotone convergence, Fubini–Tonelli), the Borel–Cantelli lemma, and Fourier inversion for smooth compactly supported functions. These foundational results are used as prerequisites, not proved here. A proof of weak compactness for arbitrary tight families of laws is also outside the scope; where needed it is identified explicitly. Related probabilistic constructions in Chapters 14 and 15 are retained.
+
+## C.1 Modes of convergence {#appsec-asym-modes}
+
+::: {.semantic-box .qf-definition #stmt-app-c-modes-of-convergence}
+
+**Definition C.1.1 — Modes of convergence.**
+
+Let $X_n,X$ be random vectors in $\mathbb{R}^d$, on a common probability space for the first three modes. For $r\ge1$:
+
+-   Almost surely: $P(\lim_n\|X_n-X\|=0)=1$.
+
+-   In probability: $P(\|X_n-X\|>\varepsilon)\to0$ for every $\varepsilon>0$.
+
+-   In $L^r$: $\mathbb{E}\|X_n-X\|^r\to0$, with $X_n,X\in L^r$.
+
+-   In distribution (weakly): $\mathbb{E} f(X_n)\to\mathbb{E} f(X)$ for every bounded continuous $f:\mathbb{R}^d\to\mathbb{R}$. A common probability space is not required for this last mode.
+
+:::
+
+::: {.semantic-box .qf-result #stmt-app-c-implications-between-convergence-modes}
+
+**Proposition C.1.2 — Implications between convergence modes.**
+
+Almost-sure convergence and $L^r$ convergence each imply convergence in probability. Convergence in probability implies convergence in distribution. Convergence in distribution to a deterministic constant implies convergence in probability to that constant.
+
+:::
+
+**Proof.** Almost-sure convergence implies $\mathbf1_{\{\|X_n-X\|>\varepsilon\}}\to0$ almost surely. Dominated convergence bounds its expectation by the limit zero. For $L^r$ convergence, Markov's inequality gives
+
+$$
+P(\|X_n-X\|>\varepsilon)\le\varepsilon^{-r}\mathbb{E}\|X_n-X\|^r\to0.
+$$
+
+For convergence in probability, every subsequence contains a further subsequence $X_{n_j}$ with $P(\|X_{n_j}-X\|>2^{-j})<2^{-j}$. By Borel–Cantelli, $X_{n_j}\to X$ almost surely. If $f$ is bounded continuous, dominated convergence gives $\mathbb{E} f(X_{n_j})\to\mathbb{E} f(X)$. If the original expectations did not converge to this limit, a subsequence separated from the limit would contradict this construction. Finally, if $X_n\xrightarrow{d}c$, apply weak convergence to $f(x)=\min(1,\|x-c\|/\varepsilon)$. The probability of $\|X_n-c\|>\varepsilon$ is bounded by $\mathbb{E} f(X_n)\to f(c)=0$. ∎
+
+::: {.semantic-box .qf-example #ex-app-c-why-the-converses-fail}
+
+**Example C.1.1 — Why the converses fail.**
+
+Let $U$ be uniform on $(0,1)$ and $X_n=n\mathbf1_{\{U<1/n\}}$. Then $X_n\to0$ almost surely and in probability, but $\mathbb{E}|X_n|=1$, so not in $L^1$. Independent Bernoulli variables with success probability $1/n$ converge in probability to zero but, by the second Borel–Cantelli lemma, have infinitely many successes almost surely. Finally let $Z$ be a symmetric random sign and $X_n=-Z$ for every $n$. Then $X_n\xrightarrow{d}Z$ but $|X_n-Z|=2$, so there is no convergence in probability to $Z$.
+
+:::
+
+## C.2 Stochastic order and tightness {#appsec-asym-orders}
+
+::: {.semantic-box .qf-definition #stmt-app-c-stochastic-order}
+
+**Definition C.2.1 — Stochastic order.**
+
+For deterministic $a_n>0$, $X_n=O_p(a_n)$ means that for each $\varepsilon>0$ there are $M<\infty$ and $N$ such that $P(\|X_n\|>Ma_n)<\varepsilon$ for $n\ge N$. Write $X_n=o_p(a_n)$ if $X_n/a_n\xrightarrow{p}0$. A family of laws is tight if for every $\varepsilon>0$ one compact set has probability at least $1-\varepsilon$ under every law in the family.
+
+:::
+
+In finite dimensions, $O_p(1)$ is equivalent to tightness of the sequence of laws: a sufficiently large closed ball controls the tail, including the finitely many initial variables.
+
+::: {.semantic-box .qf-result #lem-app-portmanteau}
+
+**Lemma C.2.2 — Closed-set and open-set bounds.**
+
+If $X_n\xrightarrow{d}X$, then for closed $F$ and open $G$,
+
+$$
+\limsup_n P(X_n\in F)\le P(X\in F),\qquad
+ \liminf_n P(X_n\in G)\ge P(X\in G).
+$$
+
+Conversely, the closed-set inequality for all closed sets implies weak convergence.
+
+:::
+
+**Proof.** For nonempty closed $F$, set $f_k(x)=(1-k\operatorname{dist}(x,F))_+$. This bounded continuous function dominates $\mathbf1_F$ and decreases to it. Hence $\limsup P(X_n\in F)\le\mathbb{E} f_k(X)$ for each $k$; dominated convergence gives the first bound. Taking complements gives the open-set bound. For the converse, let $f$ be bounded continuous and, by affine rescaling, take $0\le f\le1$. For every $t$ such that $P(f(X)=t)=0$, the bounds on the open set $\{f>t\}$ and the closed set $\{f\ge t\}$ imply $P(f(X_n)>t)\to P(f(X)>t)$. There are at most countably many exceptional $t$. Integrating over $t\in[0,1]$ using the tail integral formula and dominated convergence establishes weak convergence. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-scalar-cdf-criterion}
+
+**Corollary C.2.3 — Scalar CDF criterion.**
+
+For real random variables, $X_n\xrightarrow{d}X$ if and only if their CDFs satisfy $F_n(t)\to F(t)$ at every continuity point of $F$.
+
+:::
+
+**Proof.** At a continuity point $t$, the open half-line $(-\infty,t)$ and the closed half-line $(-\infty,t]$ give matching lower and upper bounds by the preceding lemma. Conversely, choose continuity points $a<b$ with small limiting probabilities outside $(a,b]$. CDF convergence gives the same tail control eventually for $X_n$. Partition $(a,b]$ into intervals with continuity-point endpoints and arbitrarily small mesh; their probabilities converge as differences of CDF values. Any bounded continuous test function is uniformly continuous on $[a,b]$, so its expectation over this interval can be approximated by finite weighted sums of the interval probabilities. The errors are bounded by the modulus of continuity there and the small tail probability times the uniform bound. Let the mesh and tail probability tend to zero to obtain weak convergence. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-tightness-and-stochastic-products}
+
+**Proposition C.2.4 — Tightness and stochastic products.**
+
+If $X_n\xrightarrow{d}X$, then $X_n=O_p(1)$. For compatible vectors or matrices with submultiplicative norms, $A_n=O_p(a_n)$ and $B_n=O_p(b_n)$ imply $A_nB_n=O_p(a_nb_n)$. If either factor is $o_p$ at its scale and the other is $O_p$, the product is $o_p(a_nb_n)$.
+
+:::
+
+**Proof.** The closed-set bound for $\{x:\|x\|\ge R\}$ controls the limsup tail by $P(\|X\|\ge R)$, which tends to zero. For the product of two $O_p$ variables, choose bounds $M_1,M_2$ with each exceptional probability less than $\varepsilon/2$; on the intersection the normalised product is bounded by $M_1M_2$. For $A_n=o_p(a_n)$, given $\delta,\varepsilon>0$, choose $M>0$ with $P(\|B_n/b_n\|>M)<\varepsilon/2$ eventually. Then
+
+$$
+P(\|A_nB_n\|>\delta a_nb_n)\le P(\|B_n\|>Mb_n)+P(\|A_n\|>\delta a_n/M)<\varepsilon
+$$
+
+for large $n$. No independence is used. ∎
+
+## C.3 Laws of large numbers {#appsec-asym-lln}
+
+::: {.semantic-box .qf-result #stmt-app-c-weak-law-of-large-numbers}
+
+**Theorem C.3.1 — Weak law of large numbers.**
+
+If $X_i$ are i.i.d. random vectors with $\mathbb{E}\|X_1\|<\infty$, then $\bar X_n\xrightarrow{p}\mu=\mathbb{E} X_1$.
+
+:::
+
+**Proof.** For finite second moments, independence implies $\mathbb{E}\|\bar X_n-\mu\|^2=\operatorname{tr}(\operatorname{Cov}(X_1))/n$, which gives the conclusion by Markov. For the general case, define $X_i^{(M)}=X_i\mathbf1_{\{\|X_i\|\le M\}}$ and $\mu_M=\mathbb{E} X_i^{(M)}$. The truncated variables have finite variance. Put $r_M=\mathbb{E}\|X_i-X_i^{(M)}\|\to0$. The triangle inequality gives
+
+$$
+\|\bar X_n-\mu\|\le\|\bar X_n^{(M)}-\mu_M\|+\|\bar X_n-\bar X_n^{(M)}\|+r_M.
+$$
+
+For $r_M<\varepsilon/3$, the probability that the left side exceeds $\varepsilon$ is bounded by the first-term tail at $\varepsilon/3$ plus $3r_M/\varepsilon$ by Markov. Take $n\to\infty$ then $M\to\infty$. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-kolmogorov-maximal-inequality}
+
+**Lemma C.3.2 — Kolmogorov maximal inequality.**
+
+For independent centred scalar variables $Z_1,\ldots,Z_n$ with finite variances and $S_k=\sum_{i=1}^kZ_i$,
+
+$$
+P(\max_{k\le n}|S_k|\ge t)\le t^{-2}\sum_{i=1}^n\operatorname{Var}(Z_i),\qquad t>0.
+$$
+
+:::
+
+**Proof.** Let $A_k$ be the event of first crossing $t$ in absolute value at $k$. The events are disjoint and $A_k,S_k$ depend only on the first $k$ variables. Independence and centring imply $\mathbb{E}[\mathbf1_{A_k}S_k(S_n-S_k)]=0$. Therefore
+
+$$
+\mathbb{E}[\mathbf1_{A_k}S_n^2]\ge \mathbb{E}[\mathbf1_{A_k}S_k^2]\ge t^2P(A_k).
+$$
+
+Sum over $k$ and use $\mathbb{E} S_n^2=\sum_i\operatorname{Var}(Z_i)$. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-strong-law-with-finite-second-moments}
+
+**Theorem C.3.3 — Strong law with finite second moments.**
+
+If $X_i$ are i.i.d. with finite second moments, then $\bar X_n\to\mathbb{E} X_1$ almost surely.
+
+:::
+
+**Proof.** It suffices to prove the scalar centred case coordinatewise. The maximal inequality gives
+
+$$
+P(\max_{k\le2^j}|S_k|>\varepsilon 2^j)\le\sigma^2/(\varepsilon^2 2^j).
+$$
+
+The sum over $j$ is finite. Borel–Cantelli, applied to a countable sequence of positive $\varepsilon$ tending to zero, yields $2^{-j}\max_{k\le 2^j}|S_k|\to0$ almost surely. For $2^{j-1}<n\le2^j$, $|S_n|/n\le 2\max_{k\le 2^j}|S_k|/2^j\to0$. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-strong-law-with-finite-first-moment}
+
+**Theorem C.3.4 — Strong law with finite first moment.**
+
+For i.i.d. $X_i\in\mathbb{R}^d$ with $\mathbb{E}\|X_1\|<\infty$, $\bar X_n\to\mathbb{E} X_1$ almost surely.
+
+:::
+
+**Proof.** It suffices to prove the scalar case. Set $V_i=X_i\mathbf1_{\{|X_i|\le i\}}$. The tail integral formula implies $\sum_{i\ge1}P(|X_i|>i)\le\mathbb{E}|X_1|<\infty$, so $X_i=V_i$ for all but finitely many $i$ almost surely. Moreover,
+
+$$
+\sum_{i\ge1}\frac{\operatorname{Var}(V_i)}{i^2}
+ \le\mathbb{E}\left[X_1^2\sum_{i\ge1}\frac{\mathbf1_{\{|X_1|\le i\}}}{i^2}\right]<\infty.
+$$
+
+Indeed, for $u=|X_1|\le1$, $u^2\sum_i i^{-2}\le2u$; for $u>1$, the tail sum beginning at $\lceil u\rceil$ is at most $2/u$, so the same bound holds. Define independent centred $Z_i=(V_i-\mathbb{E} V_i)/i$. The sum of their variances is finite. Kolmogorov's maximal inequality, applied to partial sums of each tail and then letting the upper endpoint grow, yields
+
+$$
+P\left(\sup_{m\ge N}\left|\sum_{i=N}^m Z_i\right|>\varepsilon\right)
+ \le\varepsilon^{-2}\sum_{i\ge N}\operatorname{Var}(Z_i).
+$$
+
+Choose $N_j\uparrow\infty$ with tail variance at most $2^{-3j}$. With $\varepsilon=2^{-j}$, Borel–Cantelli implies these tail suprema are eventually at most $2^{-j}$ almost surely. The partial sums are Cauchy (two partial sums beyond $N_j$ differ by at most $2^{1-j}$), so $T_n=\sum_{i=1}^n Z_i$ converges almost surely. By summation by parts,
+
+$$
+\frac1n\sum_{i=1}^n(V_i-\mathbb{E} V_i)
+ =T_n-\frac1n\sum_{i=1}^{n-1}T_i\longrightarrow0
+$$
+
+by Cesàro convergence. Dominated convergence gives $\mathbb{E} V_i\to\mathbb{E} X_1$, and the finite number of discrepancies between $V_i$ and $X_i$ has vanishing average. Combining the three terms proves the strong law. ∎
+
+An independent-array weak law also follows when centred row terms have $n^{-2}\sum_i\mathbb{E}\|Z_{ni}\|^2\to0$, by the same second-moment calculation.
+
+## C.4 Characteristic functions and distributional convergence {#appsec-asym-cf}
+
+::: {.semantic-box .qf-definition #stmt-app-c-characteristic-function}
+
+**Definition C.4.1 — Characteristic function.**
+
+The characteristic function of a random vector $X$ is $\phi_X(t)=\mathbb{E}[e^{\mathrm i t^\top X}]$, $t\in\mathbb{R}^d$. It exists without moment assumptions, is continuous by dominated convergence, and $\phi_X(0)=1$, $|\phi_X(t)|\le1$. Independence gives $\phi_{X+Y}(t)=\phi_X(t)\phi_Y(t)$.
+
+:::
+
+::: {.semantic-box .qf-result #thm-app-levy-known}
+
+**Theorem C.4.2 — Characteristic-function convergence to a known law.**
+
+If $\phi_{X_n}(t)\to\phi_X(t)$ for every $t$, then $X_n\xrightarrow{d}X$. The converse holds as well. In particular, characteristic functions determine distributions.
+
+:::
+
+**Proof.** The converse follows by applying weak convergence to the real and imaginary parts of the exponential. For the forward implication, first establish tightness. Let $T\sim N_d(0,I)$, independent of all variables. Gaussian integration and Fubini give
+
+$$
+\mathbb{E}[1-e^{-\delta^2\|X_n\|^2/2}]=\mathbb{E}_T[1-\operatorname{Re}\phi_{X_n}(\delta T)].
+$$
+
+For each $\delta>0$, dominated convergence gives the limit $\mathbb{E}[1-e^{-\delta^2\|X\|^2/2}]$, which tends to zero as $\delta\downarrow0$. On $\{\|X_n\|>1/\delta\}$ the integrand on the left is at least $1-e^{-1/2}>0$. This bounds the limsup tail and yields tightness (enlarge the radius for finitely many initial $n$).
+
+For $f\in C_c^\infty(\mathbb{R}^d)$ define $\widehat f(t)=\int e^{-\mathrm i t^\top x}f(x)\,dx$. Its Fourier transform is integrable, by repeated integration by parts. Fourier inversion and Fubini give
+
+$$
+\mathbb{E} f(X_n)=(2\pi)^{-d}\int\widehat f(t)\phi_{X_n}(t)\,dt
+ \longrightarrow\mathbb{E} f(X).
+$$
+
+For a general bounded continuous $f$, select a large ball so that the probabilities of its complement are uniformly small for $X_n$ and $X$. Multiply $f$ by a continuous compactly supported cutoff equal to one on the ball. Convolve that compactly supported continuous function with a smooth approximate identity to obtain a smooth compactly supported approximation uniformly on all of $\mathbb{R}^d$ (uniform continuity). The expectation error is bounded by the uniform approximation error plus $2\|f\|_\infty$ times the tail probability. Let both errors tend to zero. This proves weak convergence. If two characteristic functions coincide, apply the result to a constant sequence of laws to obtain equality of all bounded continuous integrals, hence equality of laws by the closed-set approximation of Lemma [C.2.2](#lem-app-portmanteau). ∎
+
+::: {.semantic-box .qf-reminder}
+
+**General Lévy continuity theorem.** A pointwise limit $\phi$ of characteristic functions that is continuous at zero is itself a characteristic function, and the laws converge weakly to that law. To extend the proof above, the same Gaussian tightness argument uses continuity of $\phi$ at zero. Invoke the standard weak compactness theorem for tight probability laws on $\mathbb{R}^d$ (Prokhorov's theorem, quoted), extract a weakly convergent subsequence and identify its characteristic function as $\phi$. Uniqueness and the subsequence argument give the full convergence. The known-limit version proved above suffices for the CLTs below.
+
+:::
+
+## C.5 Scalar central limit theorem {#appsec-asym-clt}
+
+::: {.semantic-box .qf-result #lem-app-cf-expansion}
+
+**Lemma C.5.1 — Second-order characteristic-function expansion.**
+
+If $Z$ is centred scalar with $\mathbb{E} Z^2=s^2<\infty$, then $\phi_Z(t)=1-s^2t^2/2+o(t^2)$ as $t\to0$.
+
+:::
+
+**Proof.** Taylor's integral formula gives $|e^{\mathrm i u}-1-\mathrm i u|\le u^2/2$ and $(e^{\mathrm i u}-1-\mathrm i u+u^2/2)/u^2\to0$. Thus the absolute remainder is bounded by $u^2$ for all $u$. Substitute $u=tZ$, divide by $t^2$, and apply dominated convergence with dominating variable $Z^2$. Taking expectations and using centring gives the expansion. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-scalar-i-i-d-central-limit-theorem}
+
+**Theorem C.5.2 — Scalar i.i.d. central limit theorem.**
+
+For i.i.d. $X_i$ with mean $\mu$ and finite variance $s^2$,
+
+$$
+\sqrt n(\bar X_n-\mu)\xrightarrow{d}N(0,s^2).
+$$
+
+:::
+
+**Proof.** Let $Z_i=X_i-\mu$. The characteristic function of $n^{-1/2}\sum_iZ_i$ is $[\phi_Z(t/\sqrt n)]^n$. By Lemma [C.5.1](#lem-app-cf-expansion), this equals
+
+$$
+\left[1-\frac{s^2t^2}{2n}+o(n^{-1})\right]^n\longrightarrow e^{-s^2t^2/2}.
+$$
+
+For example, the limit follows by expanding the complex logarithm around $1$, where $\log(1+u)=u+O(|u|^2)$. The limit is the characteristic function of $N(0,s^2)$, including the degenerate case $s^2=0$. Apply Theorem [C.4.2](#thm-app-levy-known). ∎
+
+## C.6 Cramér–Wold and the multivariate CLT {#appsec-asym-mvclt}
+
+::: {.semantic-box .qf-result #stmt-app-c-cram-er-wold-device}
+
+**Theorem C.6.1 — Cramér–Wold device.**
+
+For random vectors in $\mathbb{R}^d$, $X_n\xrightarrow{d}X$ if and only if $a^\top X_n\xrightarrow{d}a^\top X$ for every $a\in\mathbb{R}^d$.
+
+:::
+
+**Proof.** The forward implication follows by composing any bounded continuous scalar test function with the continuous linear map $x\mapsto a^\top x$. For the converse, take the scalar characteristic function of each projection at argument $1$: $\phi_{X_n}(a)=\phi_{a^\top X_n}(1)\to\phi_{a^\top X}(1)=\phi_X(a)$. Apply Theorem [C.4.2](#thm-app-levy-known). ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-multivariate-i-i-d-central-limit-theorem}
+
+**Theorem C.6.2 — Multivariate i.i.d. central limit theorem.**
+
+For i.i.d. $X_i\in\mathbb{R}^d$ with mean $\mu$ and finite covariance $\Sigma$,
+
+$$
+\sqrt n(\bar X_n-\mu)\xrightarrow{d}N_d(0,\Sigma).
+$$
+
+:::
+
+**Proof.** For each $a$, the scalar projection $a^\top(X_i-\mu)$ is i.i.d. centred with variance $a^\top\Sigma a$. The scalar CLT gives a normal limit with that variance. The candidate vector limit is $Z=\Sigma^{1/2}G$, where $G\sim N_d(0,I)$; its projections have precisely those laws, even if $\Sigma$ is singular. Cramér–Wold establishes the vector convergence. ∎
+
+## C.7 Independent triangular arrays {#appsec-asym-array}
+
+::: {.semantic-box .qf-result #stmt-app-c-scalar-lindeberg-feller-central-limit-theorem}
+
+**Theorem C.7.1 — Scalar Lindeberg–Feller central limit theorem.**
+
+For each $n$, let $\xi_{ni}$, $1\le i\le k_n$, be independent centred scalar random variables of finite variance, with
+
+$$
+\sum_i\mathbb{E}\xi_{ni}^2\to s^2<\infty,\qquad
+ \sum_i\mathbb{E}[\xi_{ni}^2\mathbf1_{\{|\xi_{ni}|>\varepsilon\}}]\to0
+ \quad(\varepsilon>0).
+$$
+
+Then $\sum_i\xi_{ni}\xrightarrow{d}N(0,s^2)$. Independence between different rows is unnecessary.
+
+:::
+
+**Proof.** Fix real $t$. Write $v_{ni}=\mathbb{E}\xi_{ni}^2$ and $r_{ni}=\mathbb{E}[e^{\mathrm i t\xi_{ni}}-1-\mathrm i t\xi_{ni}+t^2\xi_{ni}^2/2]$. For $|x|\le\varepsilon$, Taylor's integral remainder gives an absolute bound $|t|^3\varepsilon x^2/6$; for larger $x$ the second-order bound from Lemma [C.5.1](#lem-app-cf-expansion) gives $t^2x^2$. Hence
+
+$$
+\sum_i|r_{ni}|\le \frac{|t|^3\varepsilon}{6}\sum_i v_{ni}+t^2\sum_i\mathbb{E}[\xi_{ni}^2\mathbf1_{\{|\xi_{ni}|>\varepsilon\}}].
+$$
+
+Take the limsup as $n\to\infty$, then $\varepsilon\downarrow0$, to obtain $\sum_i|r_{ni}|\to0$. Also $v_{ni}\le\varepsilon^2+\mathbb{E}[\xi_{ni}^2\mathbf1_{\{|\xi_{ni}|>\varepsilon\}}]$, so $\max_i v_{ni}\to0$.
+
+By centring, $\phi_{\xi_{ni}}(t)=1+u_{ni}$ with $u_{ni}=-t^2v_{ni}/2+r_{ni}$. Thus $\max_i|u_{ni}|\to0$, $\sum_i|u_{ni}|=O(1)$, and $\sum_i|u_{ni}|^2\le\max_i|u_{ni}|\sum_i|u_{ni}|\to0$. For sufficiently large $n$ the local complex logarithm yields
+
+$$
+\sum_i\log(1+u_{ni})=\sum_i u_{ni}+O\left(\sum_i|u_{ni}|^2\right)\to-t^2s^2/2.
+$$
+
+Independence within the row gives the characteristic function of its sum as $\prod_i(1+u_{ni})\to e^{-t^2s^2/2}$. The known-law characteristic-function theorem completes the proof. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-vector-triangular-array-central-limit-theorem}
+
+**Theorem C.7.2 — Vector triangular-array central limit theorem.**
+
+Let $Z_{ni}\in\mathbb{R}^d$ be centred, independent within rows of length $n$, with $n^{-1}\sum_i\operatorname{Cov}(Z_{ni})\to Q$ and, for every $a\in\mathbb{R}^d$ and $\varepsilon>0$,
+
+$$
+\frac1n\sum_i\mathbb{E}[(a^\top Z_{ni})^2\mathbf1_{\{|a^\top Z_{ni}|>\varepsilon\sqrt n\}}]\to0.
+$$
+
+Then $n^{-1/2}\sum_iZ_{ni}\xrightarrow{d}N_d(0,Q)$.
+
+:::
+
+**Proof.** For each $a$ apply the scalar theorem to $\xi_{ni}=a^\top Z_{ni}/\sqrt n$. Its summed variance tends to $a^\top Qa$ and its Lindeberg condition is exactly the displayed condition. Cramér–Wold then gives the vector result. ∎
+
+::: {.semantic-box .qf-example #ex-app-c-bounded-logistic-score-contributions}
+
+**Example C.7.1 — Bounded logistic score contributions.**
+
+For a fixed design with $\|x_{ni}\|\le M$, take $Z_{ni}=x_{ni}(Y_{ni}-p_{ni}^\star)$ with independent Bernoulli responses. Then $\mathbb{E} Z_{ni}=0$, $\operatorname{Cov}(Z_{ni})=p_{ni}^\star(1-p_{ni}^\star)x_{ni}x_{ni}^\top$, and $|a^\top Z_{ni}|\le\|a\|M$. For fixed $\varepsilon>0$ the Lindeberg indicators are identically zero once $\varepsilon\sqrt n>\|a\|M$. If the normalised information converges to $Q$, the vector CLT applies to the score. This is the independent-array argument in Section [7.5](../unit-02/chapter-07.qmd#sec-logistic-inference), not an i.i.d. assumption about the design rows.
+
+:::
+
+## C.8 Continuous mapping theorem {#appsec-asym-cmt}
+
+::: {.semantic-box .qf-result #stmt-app-c-continuous-mapping-theorem}
+
+**Theorem C.8.1 — Continuous mapping theorem.**
+
+Let $g:\mathbb{R}^d\to\mathbb{R}^q$ be Borel measurable and continuous at $X$ almost surely. If $X_n\xrightarrow{d}X$, then $g(X_n)\xrightarrow{d}g(X)$. If $X_n\xrightarrow{p}X$, then $g(X_n)\xrightarrow{p}g(X)$.
+
+:::
+
+**Proof.** For a closed set $F\subset\mathbb{R}^q$, let $B=g^{-1}(F)$ and $D_g$ be the discontinuity set. If $x\in\overline B\setminus D_g$, a sequence $x_j\in B$ tending to $x$ satisfies $g(x_j)\to g(x)$, so $g(x)\in F$. Thus $\overline B\subset B\cup D_g$. The closed-set bound yields
+
+$$
+\limsup_nP(g(X_n)\in F)\le P(X\in\overline B)\le P(g(X)\in F),
+$$
+
+since $P(X\in D_g)=0$. Its converse in Lemma [C.2.2](#lem-app-portmanteau) proves distributional convergence. For probability convergence, every subsequence has an almost-surely convergent further subsequence, as proved in Section [C.1](#appsec-asym-modes). On the probability-one continuity event its mapped sequence converges almost surely and hence in probability. A subsequence with probability tails bounded away from zero would contradict that property. ∎
+
+::: {.semantic-box .qf-example #ex-app-c-matrix-inversion}
+
+**Example C.8.1 — Matrix inversion.**
+
+If $A_n\xrightarrow{p}Q$ with $Q$ invertible, write $A_n=Q(I+Q^{-1}(A_n-Q))$. Whenever $\|Q^{-1}(A_n-Q)\|_2<1$, the inverse of the parenthesised matrix exists by the convergent Neumann series. For $E=Q^{-1}(A_n-Q)$,
+
+$$
+\|(I+E)^{-1}-I\|_2\le\frac{\|E\|_2}{1-\|E\|_2}.
+$$
+
+The right side tends to zero in probability on the event $\|E\|_2<1/2$, whose probability tends to one. Thus $A_n^{-1}\xrightarrow{p}Q^{-1}$, defining the inverse arbitrarily on singular events. This gives the curvature step in logistic MLE inference.
+
+:::
+
+## C.9 Slutsky's theorem {#appsec-asym-slutsky}
+
+::: {.semantic-box .qf-result #stmt-app-c-joint-convergence-with-a-deterministic-limit}
+
+**Theorem C.9.1 — Joint convergence with a deterministic limit.**
+
+If $X_n\xrightarrow{d}X$ and $Y_n\xrightarrow{p}c$ for deterministic $c$, then $(X_n,Y_n)\xrightarrow{d}(X,c)$, with no independence assumption on $X_n,Y_n$.
+
+:::
+
+**Proof.** For a bounded continuous $f$ on the product space, tightness of $X_n$ allows us to choose a ball of radius $R$ with uniformly small tail. On the compact product of this ball and the closed unit ball about $c$, $f$ is uniformly continuous. Given $\varepsilon>0$, choose $0<\delta<1$ so that $|f(x,y)-f(x,c)|<\varepsilon$ whenever $\|x\|\le R$ and $\|y-c\|\le\delta$. Then
+
+$$
+\begin{aligned}
+ |\mathbb{E} f(X_n,Y_n)-\mathbb{E} f(X_n,c)|
+ &\le\varepsilon+2\|f\|_\infty\big[P(\|X_n\|>R)\\
+ &\hspace{38mm}+P(\|Y_n-c\|>\delta)\big].
+\end{aligned}
+$$
+
+Take $n\to\infty$ and make the first tail and $\varepsilon$ arbitrarily small. Meanwhile $\mathbb{E} f(X_n,c)\to\mathbb{E} f(X,c)$ by weak convergence. The defining bounded-continuous-test-function criterion proves the theorem. ∎
+
+::: {.semantic-box .qf-result #stmt-app-c-slutsky-s-theorem-for-operations}
+
+**Corollary C.9.2 — Slutsky's theorem for operations.**
+
+Under the preceding assumptions, for compatible dimensions, addition and multiplication converge in distribution to the corresponding operations on $X,c$. Scalar division is allowed when $c\ne0$, and multiplication by a random matrix converging in probability to a deterministic matrix has the same conclusion.
+
+:::
+
+**Proof.** Apply the continuous mapping theorem to the joint vector and the indicated continuous maps (for division use continuity at nonzero denominators). ∎
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- Random limits.** Marginal weak convergence alone does not imply joint convergence. For a symmetric random sign $Z$, take $X_n=Z$ and $Y_n=Z$ for even $n$ and $Y_n=-Z$ for odd $n$. Both marginal laws are constant, but $X_n+Y_n$ alternates between $2Z$ and zero. A deterministic probability limit in Slutsky's theorem avoids this problem.
+
+:::
+
+## C.10 Delta methods {#appsec-asym-delta}
+
+::: {.semantic-box .qf-result #stmt-app-c-first-order-multivariate-delta-method}
+
+**Theorem C.10.1 — First-order multivariate delta method.**
+
+If $a_n\to\infty$, $a_n(T_n-\theta)\xrightarrow{d}Z$ and $g:\mathbb{R}^d\to\mathbb{R}^q$ is differentiable at $\theta$, then
+
+$$
+a_n(g(T_n)-g(\theta))\xrightarrow{d}Dg(\theta)Z.
+$$
+
+In particular, if $a_n=\sqrt n$ and $Z\sim N_d(0,\Sigma)$, the limiting covariance is $Dg(\theta)\Sigma Dg(\theta)^\top$.
+
+:::
+
+**Proof.** Tightness gives $a_n(T_n-\theta)=O_p(1)$ and hence $T_n\xrightarrow{p}\theta$. Differentiability means $g(\theta+h)-g(\theta)=Dg(\theta)h+r(h)$ with $\|r(h)\|/\|h\|\to0$ as $h\to0$, assigning ratio zero at $h=0$. Continuity of the ratio at zero implies $\|r(T_n-\theta)\|/\|T_n-\theta\|=o_p(1)$. The stochastic-product result then gives
+
+$$
+a_n\|r(T_n-\theta)\|=O_p(1)o_p(1)=o_p(1).
+$$
+
+The linear term converges in distribution by continuous mapping, and the remainder vanishes in probability. Slutsky gives the stated limit. The normal covariance follows by the matrix covariance transformation rule. ∎
+
+::: {.semantic-box .qf-example #ex-app-c-univariate-delta-method-for-an-event-probability}
+
+**Example C.10.1 — Univariate delta method for an event probability.**
+
+If $\sqrt n(\hat\eta-\eta)\xrightarrow{d}N(0,v)$, take $g(\eta)=\sigma(\eta)$. Since $g'(\eta)=p(1-p)$ with $p=\sigma(\eta)$,
+
+$$
+\sqrt n(\sigma(\hat\eta)-p)\xrightarrow{d}N(0,p^2(1-p)^2v).
+$$
+
+For $\eta=x_0^\top\beta$ and limiting coefficient covariance $Q^{-1}$ on the $\sqrt n$ scale, $v=x_0^\top Q^{-1}x_0$. This explains the probability standard-error formula in Chapter 7.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**Caution --- A zero derivative.** First-order delta methods can give a degenerate limit. For instance, if $\sqrt n T_n\xrightarrow{d}N(0,v)$ and $g(t)=t^2$ at $\theta=0$, the first-order limit is zero. But $nT_n^2=(\sqrt n T_n)^2\xrightarrow{d}v\chi_1^2$ by continuous mapping. A degenerate first-order limit does not establish absence of uncertainty.
+
+:::

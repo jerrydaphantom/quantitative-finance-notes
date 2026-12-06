@@ -1,0 +1,32 @@
+---
+title: "Unit II — Statistical Learning"
+number-sections: false
+---
+
+**Motivation and scope.** Unit I established the foundations of regression and statistical inference. Unit II develops statistical learning: how to construct a predictor, control its complexity, evaluate its generalisation to unseen data and interpret its outputs. We progress from expected risk and regularisation to validation, classification, dimensionality reduction and nonlinear models, with attention to the limitations imposed by financial data.
+
+**Prerequisites.** The regression, probability and matrix algebra of Unit I; basic optimisation and differentiation. Conditional expectation and projection geometry are revisited in Chapter 4. Appendix [B](../appendices/appendix-b.qmd#app-qrsvd) provides supporting numerical linear algebra.
+
+| **Chapter** | **Topic** | **Guiding question** |
+| --- | --- | --- |
+| 4 | [Foundations of statistical learning](chapter-04.qmd) | How do population risk, empirical risk and model complexity govern prediction? |
+| 5 | [Regularisation and model complexity](chapter-05.qmd) | How do ridge, Lasso and Elastic Net trade bias for stability and sparsity? |
+| 6 | [Model selection and validation](chapter-06.qmd) | How can we select models and estimate future performance without leakage? |
+| 7 | [Logistic regression, classification and probability calibration](chapter-07.qmd) | How do we estimate, assess and calibrate conditional probabilities? |
+| 8 | [Dimensionality reduction and principal component regression](chapter-08.qmd) | How do spectral methods compress predictors and control unstable directions? |
+| 9 | [Decision trees, random forests and boosting](chapter-09.qmd) | How do adaptive partitions and ensembles improve nonlinear predictions? |
+| 10 | [Supplementary topics in statistical learning](chapter-10.qmd) | How do stacking, feature transformations, weighting and distribution shift affect model performance? |
+
+**Learning objectives.** By the end of this unit, the reader should be able to:
+
+-   Derive squared-error optimal prediction, bias–variance decomposition, training optimism and finite-class generalisation bounds.
+
+-   Derive ridge, Lasso and Elastic Net objectives and understand spectral shrinkage, constraints and sparsity.
+
+-   Design independent or time-aware validation, nested selection and leakage controls, and interpret uncertainty in performance estimates.
+
+-   Derive logistic likelihood and optimisation; evaluate discrimination, proper scoring rules and probability calibration.
+
+-   Apply PCA, SVD and principal component regression; explain tree splits, bagging, random forests, boosting and their limitations.
+
+-   Analyse stacking, feature interactions, weighting, asymmetric decisions and distribution shift.

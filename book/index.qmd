@@ -13,7 +13,7 @@ This is a personal project of mine, strengthening what I have learnt in Cambridg
 | Unit | Topic | Chapters | Status |
 | --- | --- | --- | --- |
 | I | [Linear Regression and Statistical Inference](unit-01/overview.qmd) | 1–3 | Available |
-| II | Statistical Learning | 4–10 | Forthcoming |
+| II | [Statistical Learning](unit-02/overview.qmd) | 4–10 | Available |
 | III | Markov Chains and Stochastic Processes | 11–15 | Forthcoming |
 | IV | Time-Series Analysis | 16–19 | Forthcoming |
 | V | Stochastic Calculus and Mathematical Finance | 20–24 | Forthcoming |
@@ -27,10 +27,23 @@ This is a personal project of mine, strengthening what I have learnt in Cambridg
 - [Chapter 2 — Classical Inference and Hypothesis Tests](unit-01/chapter-02.qmd)
 - [Chapter 3 — Multicollinearity, Robust Inference and Diagnostics](unit-01/chapter-03.qmd)
 
+## Unit II — Statistical Learning
+
+[Unit overview](unit-02/overview.qmd)
+
+- [Chapter 4 — Foundations of Statistical Learning](unit-02/chapter-04.qmd)
+- [Chapter 5 — Regularisation and Model Complexity](unit-02/chapter-05.qmd)
+- [Chapter 6 — Model Selection and Validation](unit-02/chapter-06.qmd)
+- [Chapter 7 — Logistic Regression, Classification and Probability Calibration](unit-02/chapter-07.qmd)
+- [Chapter 8 — Dimensionality Reduction and Principal Component Regression](unit-02/chapter-08.qmd)
+- [Chapter 9 — Decision Trees, Random Forests and Boosting](unit-02/chapter-09.qmd)
+- [Chapter 10 — Supplementary Topics in Statistical Learning](unit-02/chapter-10.qmd)
+
 ## Appendices
 
 - [Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem](appendices/appendix-a.qmd)
 - [Appendix B — Numerical Linear Algebra: QR and SVD](appendices/appendix-b.qmd)
+- [Appendix C — Probability Convergence and Asymptotic Distribution Theory](appendices/appendix-c.qmd)
 
 ## Repository
 

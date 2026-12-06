@@ -1,0 +1,745 @@
+---
+title: "Chapter 4 — Foundations of Statistical Learning"
+number-sections: false
+---
+
+<span id="chap-learning-foundations"></span>
+
+**Motivation.** Unit I developed the estimation and sampling uncertainty of regression coefficients, and diagnosed departures from classical assumptions. Statistical learning changes the emphasis from explaining a fitted relationship to predicting new outcomes. A model may fit the observed sample closely yet perform poorly on future observations, a distinction that is especially important when assessing quantitative signals.
+
+**Scope.** We develop population and empirical risk, squared-error optimal prediction, bias and variance, and the distinction between training and test performance. Exact OLS calculations and a finite-class generalisation bound make the costs of fitting and searching explicit. The final section introduces validation, selection bias and leakage; Chapters 5–6 develop regularisation and validation in greater depth.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 4.1 | Population and empirical risk; empirical risk minimisation and its connection to OLS. |
+| 4.2 | Conditional expectation as the optimal squared-error predictor and an orthogonal projection. |
+| 4.3 | Prediction bias, variance and irreducible noise. |
+| 4.4 | Training and test risk; independence, conditioning and iterated expectation. |
+| 4.5 | Exact fixed-design OLS training optimism. |
+| 4.6 | Model complexity, finite-class uniform convergence and excess risk. |
+| 4.7 | Validation, selection optimism and data leakage in financial modelling. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Here $(X,Y)$ is a random predictor–response pair in $\mathcal X\times\mathcal Y$ with joint distribution $P_{X,Y}$; $x$ is a fixed predictor value. The same letter $X$ denotes the fixed design matrix in the OLS calculations, as in Unit I. The training dataset is $\mathcal D_n$ (also $\mathcal D$); $\mathcal T$ denotes an independent test dataset when that assumption is stated. The candidate class is $\mathcal F$, and $\ell(y,a)$ measures loss for outcome $y$ and prediction $a$. Write $R(f)$ for population risk and $\widehat R_n(f)$ for empirical risk; $R$ here is not the restriction matrix of Chapter 2. The fitted predictor $\hat f_{\mathcal D}$ depends on the training data, $f^*_{\mathcal F}$ is a population minimiser within the class, and $f^*$ is an unrestricted optimum, when these exist. For squared loss, $m(x)=\mathbb{E}[Y\mid X=x]$ and $\sigma^2(x)=\operatorname{Var}(Y\mid X=x)$. In Section 4.4, $m$ without an argument is also the test-sample size, distinct from the mean function $m(x)$. Independent, identically distributed sampling is the initial setting; temporal dependence and information availability are addressed separately.
+
+## 4.1 Learning from data: population and empirical risk
+
+### 4.1.1 The prediction problem
+
+In classical regression inference our primary objects were a parameter $\beta$, its estimator $\hat\beta$ and its sampling distribution. Statistical learning broadens the objective: select a function that predicts outcomes well on previously unobserved data. Let $(X,Y)$ be a random predictor–response pair with distribution $P_{X,Y}$ and let
+
+$$
+\mathcal D_n=((X_i,Y_i))_{i=1}^n\sim P_{X,Y}^{\otimes n}
+$$
+
+be an independent training sample. A measurable candidate prediction function $f:\mathcal X\to\mathcal A$ belongs to a specified class $\mathcal F$, where $\mathcal A$ is the prediction space (which need not equal the outcome space $\mathcal Y$; for example, a binary outcome can have a probability prediction).
+
+::: {.semantic-box .qf-definition #def-ch4-population-risk}
+
+**Definition 4.1.1 — Population risk.**
+
+Given a loss function $\ell$, the *population risk* is
+
+<span id="eq-poprisk"></span>
+
+$$
+R(f)=\mathbb{E}_{(X,Y)\sim P_{X,Y}}[\ell(Y,f(X))].\tag{4.1}
+$$
+
+:::
+
+The best function within the chosen class is $f_{\mathcal F}^*\in\arg\min_{f\in\mathcal F}R(f)$, assuming a minimiser exists. The ideal risk cannot usually be computed, because the distribution of future observations is unknown.
+
+::: {.semantic-box .qf-definition #def-ch4-empirical-risk}
+
+**Definition 4.1.2 — Empirical risk and empirical risk minimisation.**
+
+The *empirical risk* is the sample average. When a minimiser exists, empirical risk minimisation (ERM) chooses a function attaining that minimum:
+
+<span id="eq-emprisk"></span>
+
+$$
+\widehat R_n(f)=\frac1n\sum_{i=1}^n\ell(Y_i,f(X_i)),\qquad
+\hat f_{\mathcal D}\in\arg\min_{f\in\mathcal F}\widehat R_n(f).\tag{4.2}
+$$
+
+:::
+
+A fitted prediction $\hat f_{\mathcal D}(x)$ is random *before* the training sample is observed. For a fixed, prespecified $f$, $\mathbb{E}[\widehat R_n(f)]=R(f)$ whenever the loss is integrable; this by itself does not mean that the minimum observed empirical risk is unbiased for the risk of the selected predictor.
+
+::: {.semantic-box .qf-reminder}
+
+**Three distinct objects.** $f_{\mathcal F}^*$ minimises the *population* risk within $\mathcal F$; $\hat f_{\mathcal D}$ minimises the *empirical* risk on a particular sample; and $f^*$, without a class restriction, denotes a globally optimal predictor, when one exists. The three need not coincide.
+
+:::
+
+### 4.1.2 Reading the risk notation and estimating an expectation
+
+The symbol $R$ stands for *risk*, not the linear-restriction matrix $R$ used in Chapter 2. More formally, $R$ is a *functional*: it accepts an entire prediction function $f$ as input and returns the number $R(f)$. In general, $f(x)$ is a prediction at one specific value $x$, whereas $R(f)$ averages the prediction loss over the entire joint distribution of $(X,Y)$. The distribution $P_{X,Y}$ need not be known to us, but it determines the population risk mathematically.
+
+For one *fixed, prespecified* candidate function $f$, the losses $Z_i=\ell(Y_i,f(X_i))$ are iid and integrable, so
+
+$$
+\begin{aligned}
+\mathbb{E}[\widehat R_n(f)]
+ &=\mathbb{E}\left[\frac1n\sum_{i=1}^nZ_i\right]
+ =\frac1n\sum_{i=1}^n\mathbb{E}[Z_i]
+ =R(f).
+\end{aligned}
+$$
+
+The law of large numbers additionally gives $\widehat R_n(f)\to R(f)$ in probability as $n\to\infty$. Neither assertion extends automatically when we replace a fixed $f$ by a *model selected using these same observations*. In particular, the in-sample score $\widehat R_n(\hat f_{\mathcal D})$ typically looks too favourable: the fitted function depends on the losses used to evaluate it.
+
+<span id="tab-ch4-risk-comparison"></span>
+
+**Table 4.1.** Population risk and empirical risk for a fixed predictor.
+
+|  | **Population risk $R(f)$** | **Empirical risk $\widehat R_n(f)$** |
+| --- | --- | --- |
+| Definition | Expected loss under $P_{X,Y}$ | Average loss on a particular sample |
+| Availability | Usually unknown | Directly computable |
+| Random for fixed $f$? | No | Yes, across datasets |
+| Interpretation | Performance on fresh population observations | Performance on observed sample |
+
+::: {.semantic-box .qf-example #ex-ch4-risk}
+
+**Example 4.1.1 — Population versus empirical risk.**
+
+Suppose $Y\sim\operatorname{Bernoulli}(0.7)$ and our *fixed* predictor always outputs $f(x)=0.7$. Under squared loss,
+
+$$
+R(f)=0.7(1-0.7)^2+0.3(0-0.7)^2=0.21.
+$$
+
+If a sample of five outcomes is $(1,1,0,1,1)$, the empirical risk is
+
+$$
+\widehat R_5(f)=\frac{4(0.3)^2+(0.7)^2}{5}=0.17.
+$$
+
+The sample estimate $0.17$ is not a contradiction of the population value $0.21$. It is one random realisation of a sample-average loss, and in expectation over repeated samples it equals $0.21$.
+
+:::
+
+### 4.1.3 OLS is squared-error ERM
+
+Take linear predictors $f_\beta(x)=x^\top\beta$ and squared loss $\ell(y,a)=(y-a)^2$. Then
+
+$$
+\widehat R_n(f_\beta)=\frac1n\sum_{i=1}^n(Y_i-X_i^\top\beta)^2
+=\frac1n\|y-X\beta\|_2^2.
+$$
+
+Minimizing this quantity is exactly OLS. Thus Unit I's normal equations and projection geometry are special cases of a much broader optimisation framework. ERM also accommodates logistic loss, absolute loss, and other losses aligned with different prediction tasks.
+
+## 4.2 Why the conditional mean minimises squared error {#sec-conditional-mean-optimal}
+
+### 4.2.1 Notation and conditional expectation
+
+Assume $Y\in L^2$ and consider measurable predictors $f$ with $f(X)\in L^2$. Conditional Jensen gives $m(X)\in L^2$ for the conditional mean below.
+
+::: {.semantic-box .qf-definition #def-ch4-conditional-mean}
+
+**Definition 4.2.1 — Conditional mean function.**
+
+Define a conditional mean function $m$ by
+
+<span id="eq-conditional-mean"></span>
+
+$$
+m(x)=\mathbb{E}[Y\mid X=x],\qquad m(X)=\mathbb{E}[Y\mid\sigma(X)]=\mathbb{E}[Y\mid X]
+\quad\text{a.s.}\tag{4.3}
+$$
+
+:::
+
+Here lowercase $x$ is a fixed predictor value, whereas uppercase $X$ is a random input. Accordingly, $m(x)$ is a number and $m(X)$ is a random variable. A conditional mean function is defined only up to $P_X$-almost-everywhere equivalence. We seek the best measurable function $f$ of $X$ under population squared risk $R(f)=\mathbb{E}[(Y-f(X))^2]$.
+
+Write
+
+$$
+Y-f(X)=[Y-m(X)]+[m(X)-f(X)].
+$$
+
+To justify dropping the cross term, let $g(X)=m(X)-f(X)$. Both $Y-m(X)$ and $g(X)$ are square-integrable, so their product is integrable by Cauchy–Schwarz. We will apply *three distinct properties of conditional expectation*:
+
+1.  **Tower property:** $\mathbb{E}[Z]=\mathbb{E}[\mathbb{E}[Z\mid X]]$.
+
+2.  **Taking out what is known:** if $g(X)$ is $\sigma(X)$-measurable, $\mathbb{E}[g(X)Z\mid X]=g(X)\mathbb{E}[Z\mid X]$.
+
+3.  **Definition of the conditional mean:** $m(X)=\mathbb{E}[Y\mid X]$; also $\mathbb{E}[m(X)\mid X]=m(X)$ because $m(X)$ is already determined by $X$.
+
+Applying these in order gives
+
+$$
+\begin{aligned}
+\mathbb{E}[(Y-m(X))g(X)]
+&=\mathbb{E}\bigl[\mathbb{E}[(Y-m(X))g(X)\mid X]\bigr]
+&&\text{(tower)}\\
+&=\mathbb{E}\bigl[g(X)\mathbb{E}[Y-m(X)\mid X]\bigr]
+&&\text{(pull out $g(X)$)}\\
+&=0,
+&&\text{(conditional-mean residual)}
+\end{aligned}
+$$
+
+since
+
+$$
+\begin{aligned}
+\mathbb{E}[Y-m(X)\mid X]
+&=\mathbb{E}[Y\mid X]-\mathbb{E}[m(X)\mid X]\\
+&=m(X)-m(X)=0.
+\end{aligned}
+$$
+
+Thus $Y-m(X)$ is orthogonal to *every* square-integrable function of $X$, not just linear functions. This is the source of the vanishing cross term in the risk decomposition.
+
+### 4.2.2 Risk decomposition and optimality proof
+
+::: {.semantic-box .qf-result #thm-ch4-conditional-mean}
+
+**Theorem 4.2.2 — Squared-error optimality of the conditional mean.**
+
+For $Y\in L^2$ and a measurable predictor with $f(X)\in L^2$, the population squared risk decomposes as
+
+<span id="eq-conditional-risk-decomp"></span>
+
+$$
+\mathbb{E}[(Y-f(X))^2]
+=\mathbb{E}[\operatorname{Var}(Y\mid X)]+\mathbb{E}[(m(X)-f(X))^2].\tag{4.4}
+$$
+
+The unrestricted minimiser is unique up to $P_X$-almost-everywhere equivalence:
+
+<span id="eq-best-conditional-mean"></span>
+
+$$
+f^*(x)=m(x)=\mathbb{E}[Y\mid X=x]\quad(P_X\text{-almost everywhere}).\tag{4.5}
+$$
+
+:::
+
+**Proof.** Expanding the square of $Y-f(X)=[Y-m(X)]+[m(X)-f(X)]$ and taking expectations, the cross term vanishes by the orthogonality established above. The first squared term satisfies
+
+$$
+\mathbb{E}[(Y-m(X))^2]=\mathbb{E}[\mathbb{E}[(Y-m(X))^2\mid X]]=\mathbb{E}[\operatorname{Var}(Y\mid X)].
+$$
+
+This yields Equation [(4.4)](#eq-conditional-risk-decomp). The first term does not depend on the candidate predictor. The second term is nonnegative and equals zero precisely when $f(X)=m(X)$ almost surely, giving Equation [(4.5)](#eq-best-conditional-mean). ∎
+
+Optimality refers to *expected* squared error; the outcome itself can remain random even under the best predictor. If the candidate class is restricted (for example, to linear functions) and does not contain $m$ up to almost-sure equivalence, the class-optimal function, when it exists, differs from $m$.
+
+An alternative pointwise proof fixes $X=x$ and chooses a numerical prediction $a$. Expanding the conditional squared risk,
+
+$$
+\begin{aligned}
+L_x(a)&=\mathbb{E}[(Y-a)^2\mid X=x]\\
+&=\mathbb{E}[Y^2\mid X=x]-2a\,m(x)+a^2.
+\end{aligned}
+$$
+
+It follows that $L_x'(a)=2(a-m(x))$ and $L_x''(a)=2>0$. The unique minimising prediction at that $x$ is $a=m(x)$, for almost every $x$ where the conditional moments exist.
+
+### 4.2.3 Hilbert-space interpretation and the connection to OLS
+
+On an ambient probability space $(\Omega,\mathcal G,\mathbb P)$, the space $\mathcal H_X=L^2(\Omega,\sigma(X),\mathbb P)$ is a closed subspace of the Hilbert space $L^2(\Omega,\mathcal G,\mathbb P)$. Conditional expectation is its orthogonal projector:
+
+$$
+P_{\mathcal H_X}Y=\mathbb{E}[Y\mid X].
+$$
+
+The projection residual $Y-m(X)$ is orthogonal to every $g(X)\in\mathcal H_X$, and the Pythagorean identity is exactly Equation [(4.4)](#eq-conditional-risk-decomp). In finite-sample OLS, $Hy$ projects a response *vector* onto $\operatorname{col}(X)$, a $p$-dimensional subspace of $\mathbb{R}^n$. Conditional expectation instead projects a random variable onto the generally infinite-dimensional space of square-integrable functions of the available information.
+
+::: {.semantic-box .qf-example #ex-ch4-binary}
+
+**Example 4.2.1 — Binary outcomes and conditional probabilities.**
+
+If $Y\in\{0,1\}$, then $\mathbb{E}[Y\mid X=x]=\mathbb P(Y=1\mid X=x)$. Squared-error optimal prediction is consequently the event's conditional probability. For example, if $Y\mid X=1\sim\operatorname{Bernoulli}(0.8)$, then $\mathbb{E}[(Y-a)^2\mid X=1]=(a-0.8)^2+0.16$, minimised at $a=0.8$.
+
+:::
+
+## 4.3 The fitted predictor is random: bias and variance {#sec-learning-bias-variance}
+
+### 4.3.1 Two sources of randomness
+
+A learning algorithm maps a randomly sampled training dataset $\mathcal D$ to $\hat f_{\mathcal D}$. Consider a fixed test predictor value $x$ and a new outcome $Y^{\mathrm{new}}$, independently generated from the conditional distribution of $Y$ given $X=x$. Write $m(x)=\mathbb{E}[Y\mid X=x]$ and $\sigma^2(x)=\operatorname{Var}(Y\mid X=x)$. Assume finite conditional second moments at the fixed $x$ and $\mathbb{E}_{\mathcal D}[\hat f_{\mathcal D}(x)^2]<\infty$. The expected squared prediction error averages over *both* the new response and the random training sample:
+
+$$
+\operatorname{MSE}(x)
+=\mathbb{E}_{\mathcal D,Y^{\mathrm{new}}}\left[
+ (Y^{\mathrm{new}}-\hat f_{\mathcal D}(x))^2\mid X^{\mathrm{new}}=x\right].
+$$
+
+After adding and subtracting $m(x)$, the cross term vanishes conditional on the training dataset and $X^{\mathrm{new}}=x$, since $\mathbb{E}[Y^{\mathrm{new}}-m(x)\mid\mathcal D,X^{\mathrm{new}}=x]=0$. Consequently,
+
+$$
+\operatorname{MSE}(x)=\sigma^2(x)+\mathbb{E}_{\mathcal D}[(m(x)-\hat f_{\mathcal D}(x))^2].
+$$
+
+Define the mean fitted prediction $\bar f(x)=\mathbb{E}_{\mathcal D}[\hat f_{\mathcal D}(x)]$. Add and subtract $\bar f(x)$ inside the second square. Its cross term vanishes by the definition of $\bar f$. Therefore
+
+::: {.semantic-box .qf-result}
+
+**Bias–variance decomposition.**
+
+<span id="eq-bias-variance"></span>
+
+$$
+\begin{aligned}
+\operatorname{MSE}(x)
+={}&\underbrace{\sigma^2(x)}_{\text{irreducible noise}}\\
+&+\underbrace{(\bar f(x)-m(x))^2}_{\text{squared prediction bias}}\\
+&+\underbrace{\operatorname{Var}_{\mathcal D}(\hat f_{\mathcal D}(x))}_{\text{prediction variance}}.
+\end{aligned}\tag{4.6}
+$$
+
+:::
+
+The prediction bias is $\operatorname{Bias}(x)=\bar f(x)-m(x)$. This is a prediction-function decomposition. It is not, in general, a decomposition of an individual parameter estimator's mean squared error. Its explicit independence assumption concerns fresh response noise versus the training sample; dependence or distributional shift requires additional care.
+
+### 4.3.2 When a biased predictor performs better
+
+::: {.semantic-box .qf-example #ex-ch4-bias-variance}
+
+**Example 4.3.1 — Bias versus variance.**
+
+Suppose $m(x)=2$ and $\sigma^2(x)=1$. Procedure A predicts either 1 or 3 with equal probability across randomly drawn training sets. Its expected prediction is 2 (zero bias), but its variance is 1, so $\operatorname{MSE}_A=1+0+1=2$.
+
+Procedure B always predicts 1.5. Its bias is $-0.5$ and its variance is zero, so $\operatorname{MSE}_B=1+0.25+0=1.25$. Thus a biased yet stable procedure can outperform an unbiased unstable one. This is the intuitive basis for shrinkage and regularisation: the variance reduction can more than compensate for additional bias.
+
+:::
+
+## 4.4 Training, test and generalisation error {#sec-training-test-generalization}
+
+### 4.4.1 Which expectation are we taking?
+
+For squared loss, the *training error* evaluates the fitted model on the same observations used to fit it:
+
+<span id="eq-train-error"></span>
+
+$$
+\widehat R_{\mathrm{train}}=\frac1n\sum_{i=1}^n
+ (Y_i-\hat f_{\mathcal D}(X_i))^2.\tag{4.7}
+$$
+
+An independent test set $\mathcal T=((X_j',Y_j'))_{j=1}^m$ drawn iid from the same population yields
+
+<span id="eq-test-error"></span>
+
+$$
+\widehat R_{\mathrm{test}}=\frac1m\sum_{j=1}^m
+ (Y_j'-\hat f_{\mathcal D}(X_j'))^2.\tag{4.8}
+$$
+
+The dataset $\mathcal D$ determines the trained function; the fresh dataset $\mathcal T$ evaluates it. There are *two distinct sources of randomness*, and we must say which one an expectation averages over. Once we condition on $\mathcal D=d$, the fitted function $\hat f_d$ is fixed. It is then meaningful to write
+
+$$
+R(\hat f_d)=\mathbb{E}_{(X,Y)\sim P_{X,Y}}[\ell(Y,\hat f_d(X))].
+$$
+
+Before observing the training sample, $R(\hat f_{\mathcal D})$ is itself a random variable, because different training datasets can give different predictors with different population risks.
+
+### 4.4.2 Conditional test risk: independence first, then the tower property
+
+For a general loss, write $\widehat R_{\mathrm{test}}=m^{-1}\sum_{j=1}^m\ell(Y_j',\hat f_{\mathcal D}(X_j'))$; this agrees with Equation [(4.8)](#eq-test-error) for squared loss.
+
+::: {.semantic-box .qf-result #prop-ch4-test-risk}
+
+**Proposition 4.4.1 — Conditional test-risk unbiasedness.**
+
+Suppose the fitted predictor is determined by $\mathcal D$, the test sample is independent of $\mathcal D$ and has the same population distribution, and the evaluated loss is integrable. Then
+
+<span id="eq-conditional-test-risk"></span>
+
+$$
+\mathbb{E}[\widehat R_{\mathrm{test}}\mid\mathcal D]=R(\hat f_{\mathcal D}).\tag{4.9}
+$$
+
+:::
+
+**Proof.** The following argument makes each step and its assumption explicit. Conditioning on the training sample gives
+
+$$
+\begin{aligned}
+\mathbb{E}[\widehat R_{\mathrm{test}}\mid\mathcal D]
+ &=\frac1m\sum_{j=1}^m
+   \mathbb{E}[\ell(Y_j',\hat f_{\mathcal D}(X_j'))\mid\mathcal D]
+   &&\text{(linearity)}\\
+ &=\frac1m\sum_{j=1}^m
+   \mathbb{E}_{(X,Y)\sim P_{X,Y}}[\ell(Y,\hat f_{\mathcal D}(X))]
+   &&\text{(independent test sample)}\\
+ &=R(\hat f_{\mathcal D}).
+\end{aligned}
+$$
+
+∎
+
+**Independence, not the tower property alone, gives this conditional identity.**
+
+Now remove the conditioning by averaging over all possible training datasets. This is where the *tower property* enters:
+
+<span id="eq-tower-test-risk"></span>
+
+$$
+\begin{aligned}
+\mathbb{E}[\widehat R_{\mathrm{test}}]
+ &=\underbrace{\mathbb{E}_{\mathcal D}\!\left[
+      \mathbb{E}[\widehat R_{\mathrm{test}}\mid\mathcal D]\right]}_{
+     \text{tower property: average the conditional expectation}}
+   \\
+ &=\underbrace{\mathbb{E}_{\mathcal D}\!\left[R(\hat f_{\mathcal D})\right]}_{
+     \text{substitute Equation~(4.9)}}.
+\end{aligned}\tag{4.10}
+$$
+
+The *first equality* is the tower property; the *second equality* substitutes the previously proved conditional-risk identity. This order is worth remembering: independence identifies the inner expectation, and the tower property averages it over the training data.
+
+::: {.semantic-box .qf-reminder}
+
+**Two different targets of evaluation.** $R(\hat f_d)$ describes the population risk of *one particular fitted predictor* after observing training data $d$. In contrast, $\mathbb{E}_{\mathcal D}[R(\hat f_{\mathcal D})]$ describes the *expected performance of the learning algorithm* across hypothetical repeated training samples. An observed $\widehat R_{\mathrm{test}}$ is a noisy estimate of the first quantity conditional on $d$, not a perfect measurement of either.
+
+:::
+
+### 4.4.3 The integral viewpoint and its relation to Fubini's theorem
+
+If $D$ denotes the random training dataset, $T$ the independent random test dataset, and $g(d,t)$ the resulting test loss, then under integrability,
+
+$$
+\begin{aligned}
+\mathbb{E}_{D,T}[g(D,T)]
+ &=\int\!\left[\int g(d,t)\,dP_T(t)\right]dP_D(d)\\
+ &=\mathbb{E}_D\bigl[\mathbb{E}[g(D,T)\mid D]\bigr].
+\end{aligned}
+$$
+
+The inner integral fixes the fitted model and averages over test data. The outer integral then averages over possible fitted models. This is the same iterated-expectation idea as the tower property, written as an integral (with independence and Fubini's theorem justifying the product-measure representation).
+
+::: {.semantic-box .qf-warning}
+
+**What counts as genuinely new data?** Test observations must not participate in coefficient estimation, feature selection, hyperparameter selection, preprocessing fitted on all rows, or repeated researcher choices that use the test score as feedback. An untouched test set estimates the performance of the *entire selected procedure*; a repeatedly consulted test set is no longer untouched.
+
+:::
+
+## 4.5 An exact OLS calculation of training optimism {#sec-ols-optimism}
+
+We can quantify why in-sample error is too optimistic by reusing the projection geometry of Unit I. Let $X\in\mathbb{R}^{n\times p}$ be *fixed* with full column rank and suppose the linear conditional mean is correct:
+
+$$
+y=X\beta+\varepsilon,\qquad\mathbb{E}[\varepsilon]=0,\quad\operatorname{Cov}(\varepsilon)=\sigma^2I_n.
+$$
+
+Recall the hat matrix and residual projection from Section 1.6.2 (Definition [1.6.1](../unit-01/chapter-01.qmd#def-ch1-projections)):
+
+$$
+H=X(X^\top X)^{-1}X^\top,\qquad M=I_n-H.
+$$
+
+The OLS fit is $\hat y=X\hat\beta=Hy$. The matrices $H$ and $M$ are symmetric and idempotent, and $HX=X$ (multiply the definition of $H$ by $X$). As in the proof of Proposition [1.6.2](../unit-01/chapter-01.qmd#prop-ch1-resvar) in Section 1.6.3, cyclicity of trace gives
+
+$$
+\operatorname{tr}(H)=\operatorname{tr}\big((X^\top X)^{-1}X^\top X\big)=p,
+ \qquad \operatorname{tr}(M)=n-p.
+$$
+
+### 4.5.1 Expected training MSE
+
+By the definition of residuals and the model,
+
+$$
+\begin{aligned}
+e&=y-\hat y=(I_n-H)y\\
+  &=(I_n-H)(X\beta+\varepsilon)\\
+  &=(X-HX)\beta+(I_n-H)\varepsilon\\
+  &=(I_n-H)\varepsilon=M\varepsilon.
+\end{aligned}
+$$
+
+The last equality uses $HX=X$: the residual projection removes the true linear mean. Figure [4.1](#fig-ch4-hat-projection) illustrates the decomposition of $y$ into its fitted and residual components.
+
+<span id="fig-ch4-hat-projection"></span>
+
+![](figures/figure_4.1_hat_matrix_projection.png){fig-alt="Figure 4.1 — hat matrix projection"}
+
+**Figure 4.1.** Orthogonal projection in response space. The hat matrix projects $y$ onto $\operatorname{Col}(X)$, giving $\hat y=Hy$. The residual $e=(I_n-H)y$ belongs to $\operatorname{Col}(X)^\perp$, so $X^\top e=0$. Under the linear model, $e=(I_n-H)\varepsilon$. The plane is a schematic representation of the column space.
+
+Thus $\operatorname{SSE}_{\mathrm{train}}=e^\top e$, and by symmetry and idempotence of $M$,
+
+$$
+\begin{aligned}
+\mathbb{E}[\operatorname{SSE}_{\mathrm{train}}]
+&=\mathbb{E}[\varepsilon^\top(I-H)^\top(I-H)\varepsilon]\\
+&=\mathbb{E}[\varepsilon^\top(I-H)\varepsilon]\\
+&=\operatorname{tr}\left((I-H)\operatorname{Cov}(\varepsilon)\right)\\
+&=\sigma^2(n-p).
+\end{aligned}
+$$
+
+Here we used the quadratic-form identity, which generalises the componentwise argument in Section 1.6.3: for a fixed matrix $A$ and mean-zero $\varepsilon$ with finite second moments,
+
+$$
+\begin{aligned}
+\mathbb{E}[\varepsilon^\top A\varepsilon]
+ &=\sum_{i,j}A_{ij}\mathbb{E}[\varepsilon_i\varepsilon_j]\\
+ &=\operatorname{tr}\big(A\operatorname{Cov}(\varepsilon)\big).
+\end{aligned}
+$$
+
+With $A=M$ and $\operatorname{Cov}(\varepsilon)=\sigma^2I_n$, this is $\sigma^2\operatorname{tr}(M)=\sigma^2(n-p)$, the same residual sum-of-squares result as in Chapter 1. Dividing by $n$ (rather than $n-p$) gives
+
+<span id="eq-expected-training-mse"></span>
+
+$$
+\boxed{\mathbb{E}[\operatorname{MSE}_{\mathrm{train}}]=\sigma^2\left(1-\frac pn\right).}\tag{4.11}
+$$
+
+The training error is expected to be *below* the irreducible noise level $\sigma^2$: the regression has fitted part of the realised sample noise.
+
+### 4.5.2 Expected new-response MSE at the same predictor values
+
+Generate an independent response vector on the *same rows of $X$*:
+
+$$
+y^{\mathrm{new}}=X\beta+\varepsilon^{\mathrm{new}},\qquad
+\mathbb{E}[\varepsilon^{\mathrm{new}}]=0,\quad\operatorname{Cov}(\varepsilon^{\mathrm{new}})=\sigma^2I_n,
+$$
+
+with $\varepsilon^{\mathrm{new}}$ independent of training errors $\varepsilon$. We do not refit: at the same design $X$, the prediction remains $X\hat\beta=Hy$, where $\hat\beta$ was estimated from the original $y$. The new prediction error is therefore
+
+$$
+\begin{aligned}
+y^{\mathrm{new}}-Hy
+ &=X\beta+\varepsilon^{\mathrm{new}}-H(X\beta+\varepsilon)\\
+ &=(X-HX)\beta+\varepsilon^{\mathrm{new}}-H\varepsilon\\
+ &=\varepsilon^{\mathrm{new}}-H\varepsilon.
+\end{aligned}
+$$
+
+Expanding its squared norm gives
+
+$$
+\|\varepsilon^{\mathrm{new}}-H\varepsilon\|_2^2
+ =\|\varepsilon^{\mathrm{new}}\|_2^2+\|H\varepsilon\|_2^2
+ -2(\varepsilon^{\mathrm{new}})^\top H\varepsilon.
+$$
+
+Since the two error vectors are independent and have zero means, the cross term has expectation zero: $\mathbb{E}[(\varepsilon^{\mathrm{new}})^\top H\varepsilon]=\mathbb{E}[\varepsilon^{\mathrm{new}}]^\top H\mathbb{E}[\varepsilon]=0$. The quadratic-form identity with $A=I_n$ and $A=H^\top H=H$ then gives
+
+$$
+\begin{aligned}
+\mathbb{E}[\|y^{\mathrm{new}}-Hy\|_2^2]
+&=\mathbb{E}[\|\varepsilon^{\mathrm{new}}\|_2^2]+\mathbb{E}[\|H\varepsilon\|_2^2]\\
+&=n\sigma^2+\sigma^2\operatorname{tr}(H)=\sigma^2(n+p).
+\end{aligned}
+$$
+
+Therefore
+
+<span id="eq-expected-new-mse"></span>
+
+$$
+\boxed{\mathbb{E}[\operatorname{MSE}_{\mathrm{new}}]=\sigma^2\left(1+\frac pn\right).}\tag{4.12}
+$$
+
+Subtracting Equations [(4.11)](#eq-expected-training-mse) and [(4.12)](#eq-expected-new-mse) yields the *expected optimism* of the in-sample MSE:
+
+::: {.semantic-box .qf-result}
+
+**Exact fixed-design OLS optimism.**
+
+<span id="eq-optimism"></span>
+
+$$
+\mathbb{E}[\operatorname{MSE}_{\mathrm{new}}-\operatorname{MSE}_{\mathrm{train}}]
+=\frac{2\sigma^2p}{n}.\tag{4.13}
+$$
+
+:::
+
+Under the stated fixed-design and independent-new-response assumptions, only mean-zero uncorrelated homoskedastic errors with finite second moments are needed; Gaussianity is not required for these expectations. Importantly, the exact formulae apply to *independent new responses at the old predictor values*, not automatically to new random predictors, time-series forecasting, misspecified means or penalised regressions.
+
+::: {.semantic-box .qf-example #ex-ch4-ols-optimism}
+
+**Example 4.5.1 — Expected training and new-response MSE.**
+
+With $n=20$, $p=5$ and $\sigma^2=4$, expected training MSE is $4(1-5/20)=3$, while expected new-response MSE is $4(1+5/20)=5$. The expected optimism is $5-3=2=2\sigma^2p/n$. Even a correctly specified model generally looks better on data it has fitted than on independent outcomes.
+
+:::
+
+## 4.6 Model complexity, uniform convergence and overfitting {#sec-learning-complexity}
+
+### 4.6.1 Training fit versus generalisation
+
+Consider nested polynomial predictor classes $\mathcal F_0\subseteq\mathcal F_1\subseteq\cdots$, with $\mathcal F_d$ consisting of polynomials of degree at most $d$. Since the feasible set grows with $d$, the minimum *unpenalised training* squared error cannot increase as $d$ increases. However, no analogous monotonicity statement holds for population risk. Flexible functions may track sampling noise instead of persistent structure. This difference is overfitting.
+
+The bias–variance picture helps interpret the phenomenon, but the slogans "bias always falls" and "variance always rises" as model flexibility increases are not general theorems. Model class, fitting procedure, sample size and data distribution all matter.
+
+### 4.6.2 A finite-class generalisation bound: Hoeffding plus the union bound
+
+A *uniform* bound controls the discrepancy between empirical and population risks *simultaneously for every candidate* in a function class. This matters because the empirical risk minimiser $\hat f_{\mathcal D}$ is chosen *after looking at the sample*; a guarantee for only one fixed function would not automatically cover that selected predictor.
+
+Assume (i) $\mathcal F=\{f_1,\ldots,f_M\}$ is a finite class specified independently of the observed data, (ii) $(X_i,Y_i)$ are iid, and (iii) $0\le\ell(Y,f(X))\le1$ for every candidate $f$. First fix just one $f$. The losses $Z_i=\ell(Y_i,f(X_i))$ are independent $[0,1]$-valued variables with $\mathbb{E}[Z_i]=R(f)$. The quoted *Hoeffding inequality* (W. Hoeffding, "Probability inequalities for sums of bounded random variables", 1963) applied to their average gives
+
+<span id="eq-hoeffding-risk"></span>
+
+$$
+\mathbb P\bigl(|\widehat R_n(f)-R(f)|>\epsilon\bigr)
+ \le 2\exp(-2n\epsilon^2).\tag{4.14}
+$$
+
+This is a probability bound for a *single predetermined predictor*. The factor $2$ accommodates deviations on either side of the mean.
+
+Define a "bad" event for each candidate:
+
+$$
+A_j=\bigl\{|\widehat R_n(f_j)-R(f_j)|>\epsilon\bigr\},
+ \qquad j=1,\dots,M.
+$$
+
+The event that *at least one* candidate has excessive deviation is $\bigcup_{j=1}^M A_j$. By the *union bound* (Boole's inequality),
+
+$$
+\begin{aligned}
+\mathbb P\!\left(\bigcup_{j=1}^M A_j\right)
+&\le\sum_{j=1}^M\mathbb P(A_j)\\
+&\le\sum_{j=1}^M2e^{-2n\epsilon^2}
+=2M e^{-2n\epsilon^2}.
+\end{aligned}
+$$
+
+No independence between the events $A_1,\dots,A_M$ is needed: the different predictors are all tested on the *same* data, so these events will generally be dependent. Because the class is finite, "some $f$ violates the bound" is equivalent to "the largest deviation exceeds $\epsilon$". Hence
+
+<span id="eq-finite-union-bound"></span>
+
+$$
+\boxed{\mathbb P\left(\sup_{f\in\mathcal F}
+ |\widehat R_n(f)-R(f)|>\epsilon\right)
+ \le 2M\exp(-2n\epsilon^2).}\tag{4.15}
+$$
+
+Choose a failure probability $0<\delta<1$ and solve $2M e^{-2n\epsilon^2}=\delta$. Taking natural logarithms yields
+
+$$
+\log(2M)-2n\epsilon^2=\log\delta,
+ \qquad \epsilon^2=\frac{\log(2M/\delta)}{2n}.
+$$
+
+::: {.semantic-box .qf-result #thm-ch4-uniform}
+
+**Theorem 4.6.1 — Finite-class uniform generalisation bound.**
+
+For a fixed finite class of $M\ge1$ candidates, iid training observations and losses in $[0,1]$ almost surely for every candidate, let $0<\delta<1$. With probability at least $1-\delta$,
+
+<span id="eq-uniform-generalization"></span>
+
+$$
+\sup_{f\in\mathcal F}|\widehat R_n(f)-R(f)|
+\le\sqrt{\frac{\log(2M/\delta)}{2n}}=:\epsilon_n.\tag{4.16}
+$$
+
+:::
+
+The preceding union-bound derivation proves the theorem. This *uniform convergence* statement applies to the data-selected $\hat f_{\mathcal D}$ because it holds *simultaneously for every $f\in\mathcal F$*. The dependence on model-class size is logarithmic inside the square root (of order $\sqrt{\log M/n}$ for $M\ge2$ and fixed $\delta$); a more complex search weakens the bound, while additional independent observations strengthen it. We have used three ingredients: *Hoeffding for one fixed function, the union bound over $M$ fixed candidates, and the choice of $\epsilon$ corresponding to confidence $1-\delta$*. The result is not a direct guarantee for unbounded squared losses, infinitely many unrestricted predictors, or time-dependent data.
+
+### 4.6.3 An ERM oracle inequality
+
+::: {.semantic-box .qf-result #prop-ch4-oracle}
+
+**Proposition 4.6.2 — Finite-class ERM oracle inequality.**
+
+Under the assumptions of Theorem [4.6.1](#thm-ch4-uniform), let $\hat f$ minimise empirical risk and $f_{\mathcal F}^*$ minimise population risk over the finite class. With probability at least $1-\delta$,
+
+<span id="eq-oracle"></span>
+
+$$
+R(\hat f)-\inf_{f\in\mathcal F}R(f)
+\le2\sqrt{\frac{\log(2M/\delta)}{2n}}.\tag{4.17}
+$$
+
+:::
+
+**Proof.** On the event in Equation [(4.16)](#eq-uniform-generalization),
+
+$$
+\begin{aligned}
+R(\hat f)
+&\le\widehat R_n(\hat f)+\epsilon_n\\
+&\le\widehat R_n(f_{\mathcal F}^*)+\epsilon_n\\
+&\le R(f_{\mathcal F}^*)+2\epsilon_n.
+\end{aligned}
+$$
+
+The middle inequality uses empirical risk minimisation; the first and last use the uniform bound. Since $R(f_{\mathcal F}^*)=\inf_{f\in\mathcal F}R(f)$, the claim follows. ∎
+
+This is an *estimation* bound relative to the best member of $\mathcal F$, not a guarantee of closeness to the unrestricted Bayes predictor $m$. Its assumptions are restrictive: unbounded squared loss, dependent market observations and continuously parameterised function classes require different arguments or extra assumptions.
+
+### 4.6.4 Approximation versus estimation error
+
+Under squared-error loss, assume finite risks for the predictors under consideration and let $m$ be the unrestricted conditional mean. Decompose the population excess risk of the learned predictor as
+
+$$
+\begin{aligned}
+R(\hat f)-R(m)
+&=\underbrace{R(\hat f)-\inf_{f\in\mathcal F}R(f)}_{\text{estimation excess risk}}\\
+&\quad+\underbrace{\inf_{f\in\mathcal F}R(f)-R(m)}_{\text{approximation error}}.
+\end{aligned}
+$$
+
+A richer class can reduce approximation error but may make estimation harder. Regularisation and structural constraints manage this trade-off; they do not simply seek the smallest training SSE.
+
+## 4.7 Validation, selection bias and data leakage {#sec-learning-validation-preview}
+
+A *validation* dataset is used to choose model settings, features or hyperparameters. A final *test* dataset is reserved for performance evaluation after those decisions. A validation score can become optimistic if we repeatedly search among many models and report only the smallest observed validation error.
+
+### 4.7.1 A numerical illustration of selection optimism
+
+::: {.semantic-box .qf-example #ex-ch4-selection}
+
+**Example 4.7.1 — Selection optimism for two equally good models.**
+
+Suppose two candidate models have the same true risk, $R_1=R_2=0.20$. Imagine their validation estimates are independent and each equals $0.15$ or $0.25$ with probability $1/2$. Either estimate is unbiased:
+
+$$
+\mathbb{E}[\widehat R_1]=\mathbb{E}[\widehat R_2]=0.20.
+$$
+
+Yet the minimum estimated risk is $0.25$ only when *both* scores are $0.25$, an event of probability $1/4$. Otherwise the minimum is $0.15$. Hence
+
+$$
+\mathbb{E}[\min(\widehat R_1,\widehat R_2)]
+=\tfrac14(0.25)+\tfrac34(0.15)=\boxed{0.175}.
+$$
+
+:::
+
+The selected model still has true risk $0.20$ under this example. Merely selecting the model with the best measured validation result has made the *reported* estimate optimistic by $0.025$. This is a simplified instance of the winner's curse in model selection.
+
+### 4.7.2 Dependence and financial time series
+
+Ordinary random train/test splits can be misleading when observations are time ordered or share overlapping labels and information windows. Future observations must not inform the preprocessing or training decisions used to predict the past. The appropriate validation method depends on information availability, temporal dependence and the forecasting horizon. We will study chronological walk-forward validation, purging, embargoes, nested selection and leakage controls in Chapter 6 on model selection and validation.
+
+::: {.semantic-box .qf-warning}
+
+**Do not confuse three problems.** (i) Overfitting is fitting sampling fluctuations rather than stable structure. (ii) Selection bias arises when the same noisy evaluation set is repeatedly optimised against. (iii) Data leakage occurs when information unavailable at prediction time enters the model-building process. These phenomena can coexist, but fixing one does not automatically fix the others.
+
+:::
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis --- Six key formulae and the transition to regularisation.**
+
+$$
+\begin{aligned}
+R(f)&=\mathbb{E}[\ell(Y,f(X))],\\
+\widehat R_n(f)&=n^{-1}\sum_{i=1}^n\ell(Y_i,f(X_i)),\\
+f^*(x)&=\mathbb{E}[Y\mid X=x]\quad\text{under squared loss},\\
+R(f)&=\mathbb{E}[\operatorname{Var}(Y\mid X)]+\mathbb{E}[(m(X)-f(X))^2],\\
+\operatorname{MSE}(x)&=\sigma^2(x)+\operatorname{Bias}^2(x)+\operatorname{Var}_{\mathcal D}(\hat f_{\mathcal D}(x)),\\
+\mathbb{E}[\mathrm{MSE}_{\mathrm{new}}-\mathrm{MSE}_{\mathrm{train}}]&=2\sigma^2p/n\quad\text{for classical fixed-design OLS}.
+\end{aligned}
+$$
+
+The key lesson is that optimising training fit is not the same as optimising expected future performance. In particular, conditional test-risk unbiasedness uses independent test data, while the unconditional identity uses the tower property; finite-class uniform convergence uses Hoeffding plus the union bound. Chapter 5 derives regularisation methods—especially ridge, Lasso and Elastic Net—as optimisation tools for reducing model instability and controlling complexity.
+
+:::
