@@ -1,0 +1,1869 @@
+---
+title: "Chapter 14 — Martingales, Filtrations and Optional Stopping"
+number-sections: false
+---
+
+<span id="chap-martingales"></span>
+
+**Motivation.** We now move from the dynamics of a Markov chain to the question of what future values can be predicted using present information. A martingale has zero *conditional* drift, not merely constant unconditional mean. This distinction underlies fair stochastic games, stopping rules and conditional valuation.
+
+**Scope.** We consolidate conditional expectation and information, construct discrete- and continuous-time martingales, prove stopping and convergence results, and apply these tools to hitting problems, concentration and CTMC generators.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 14.1 | Information, measurability and conditional expectation. |
+| 14.2 | Martingales, submartingales, supermartingales and their constructions. |
+| 14.3 | Martingale differences and predictable transforms. |
+| 14.4 | Stopping times, stopped information and processes. |
+| 14.5 | Bounded optional stopping, sampling and symmetric ruin. |
+| 14.6 | Uniform integrability and unbounded stopping. |
+| 14.7 | Wald's identity and biased gambler's ruin. |
+| 14.8 | Maximal inequalities, convergence and concentration. |
+| 14.9 | Continuous-time martingales, generators and Dynkin's formula. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Work on a probability space $(\Omega,\mathcal F,\mathbb P)$ with increasing information $\mathbb F=(\mathcal F_n)$ (or $(\mathcal F_t)$ in continuous time). Conditional equalities hold almost surely. Write $\Delta M_k=M_k-M_{k-1}$, $\mathbf1_A$ for an indicator, and $T\wedge n=\min(T,n)$. Recall the natural filtration in Definition [11.1.3](chapter-11.qmd#def-ch11-natural-filtration), stopping-time information in Section [12.2](chapter-12.qmd#sec-iii-recurrence), and convergence modes in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics), Section [C.1](../appendices/appendix-c.qmd#appsec-asym-modes).
+
+## 14.1 Information, measurability and conditional expectation {#sec-mart-information}
+
+We have encountered conditional expectation and its principal properties in earlier chapters. Here we develop their general proofs for arbitrary sub-$\sigma$-algebras, both for self-containment and to provide the rigorous foundation needed for martingales and stochastic calculus.
+
+### 14.1.1 Probability space, information and adaptedness
+
+Before defining conditional drift, we must specify what is known at each time and which decisions can use that information.
+
+::: {.semantic-box .qf-definition #def-ch14-information}
+
+**Definition 14.1.1 — Filtration, adaptedness and predictability.**
+
+Let $(\Omega,\mathcal F,\mathbb P)$ be a probability space. A filtration $\mathbb F=(\mathcal F_n)_{n\ge0}$ consists of sub-$\sigma$-algebras
+
+$$
+\mathcal F_0\subseteq\mathcal F_1\subseteq\cdots\subseteq\mathcal F.
+$$
+
+Each $\mathcal F_n$ represents information observable by time $n$: its elements are events whose occurrence can be determined at that time. For a process $X=(X_n)$, the natural filtration is $\mathcal F_n^X=\sigma(X_0,\ldots,X_n)$. The process is *adapted* to $\mathbb F$ if $X_n$ is $\mathcal F_n$-measurable at each time. A strategy $(H_n)_{n\ge1}$ is *predictable* if $H_n$ is $\mathcal F_{n-1}$-measurable: the position placed over the $n$th interval cannot depend on its yet-unobserved increment.
+
+:::
+
+::: {.semantic-box .qf-definition #def-ch14-conditional-expectation}
+
+**Definition 14.1.2 — Conditional expectation: integral characterisation.**
+
+For $Y\in L^1(\Omega,\mathcal F,\mathbb P)$ and $\mathcal G\subseteq\mathcal F$, a version of $Z=\mathbb{E}[Y\mid\mathcal G]$ is a random variable such that
+
+1. $Z$ is $\mathcal G$-measurable and $\mathbb{E}|Z|<\infty$;
+
+2. for every $A\in\mathcal G$,  $\displaystyle\mathbb{E}[\mathbf1_AZ]=\mathbb{E}[\mathbf1_AY]$.
+
+Two versions agreeing almost surely are identified. The symbol $\mathbf1_A$ denotes the indicator of the event $A$, and $\mathbb{E}[\mathbf1_AY]=\int_A Y\,d\mathbb P$.
+
+:::
+
+### 14.1.2 Existence, uniqueness and indicator tests
+
+The condition $\mathbb{E}[\mathbf1_AZ]=\mathbb{E}[\mathbf1_AY]$ for *every* $A\in\mathcal G$ is stronger than merely matching $\mathbb{E} Z=\mathbb{E} Y$ (the special case $A=\Omega$). It asks $Z$ to match the expectation of $Y$ on every event distinguishable using $\mathcal G$. For example, if $Y\in\{0,1\}$ is a fair Bernoulli variable and $\mathcal G=\sigma(Y)$, then both $Y$ and the constant $1/2$ have mean $1/2$, but choosing $A=\{Y=1\}$ gives $\mathbb{E}[\mathbf1_A Y]=1/2$ while $\mathbb{E}[\mathbf1_A(1/2)]=1/4$. Hence only $Y$ passes the defining tests for $\mathbb{E}[Y\mid\sigma(Y)]$.
+
+::: {.semantic-box .qf-result #res-ch14-ce-existence}
+
+**Theorem 14.1.3 — Existence and uniqueness of conditional expectation.**
+
+For every $Y\in L^1$ and sub-$\sigma$-algebra $\mathcal G$, a version of $\mathbb{E}[Y\mid\mathcal G]$ exists and is unique up to almost-sure equality.
+
+:::
+
+**Proof.** 
+**Existence via Radon–Nikodym.** If $Y\ge0$ and $\mathbb{E} Y<\infty$, define a finite measure $\nu$ on $\mathcal G$ by $\nu(A)=\int_A Y\,d\mathbb P$. Whenever $\mathbb P(A)=0$ we have $\nu(A)=0$, so $\nu\ll\mathbb P|_{\mathcal G}$. The Radon–Nikodym theorem (stated in Section 23.2, used here without proof) supplies a nonnegative $\mathcal G$-measurable density $Z$ such that $\nu(A)=\int_A Z\,d\mathbb P$ for all $A\in\mathcal G$. For a general integrable signed $Y$, write $Y=Y^+-Y^-$ and subtract the corresponding conditional expectations. Since $\mathbb{E} Y^++\mathbb{E} Y^-=\mathbb{E}|Y|<\infty$, the difference is integrable.
+
+**Uniqueness.** Suppose $Z_1,Z_2$ both satisfy the defining requirements. Let $D=Z_1-Z_2$, which is $\mathcal G$-measurable, and note that $\mathbb{E}[\mathbf1_AD]=0$ for all $A\in\mathcal G$. Choose $A_m=\{D\ge1/m\}\in\mathcal G$. Then
+
+$$
+0=\mathbb{E}[\mathbf1_{A_m}D]\ge\frac1m\mathbb P(A_m),
+$$
+
+so $\mathbb P(A_m)=0$. Since $\{D>0\}=\bigcup_{m\ge1}A_m$, its probability is zero. Apply the same argument to $-D$ to get $\mathbb P(D<0)=0$. Thus $Z_1=Z_2$ almost surely.
+ ∎
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder — Indicator tests.** Testing against $\mathbf1_A$, $A\in\mathcal G$, establishes equality of integrals over observable events, directly from the definition rather than the tower property. By linearity for simple functions and bounded approximation with dominated convergence, these tests also imply $\mathbb{E}[HZ]=\mathbb{E}[HY]$ for every bounded $\mathcal G$-measurable $H$. This is the integral identity behind the pull-out and tower properties below.
+
+:::
+
+### 14.1.3 Basic properties and the pull-out identity
+
+To manipulate conditional expectations in martingale calculations, we need rules for linear combinations, order and factors that are already observable.
+
+::: {.semantic-box .qf-result #res-ch14-ce-basic}
+
+**Proposition 14.1.4 — Elementary properties of conditional expectation.**
+
+For integrable $Y,V$, constants $a,b$ and a sub-$\sigma$-algebra $\mathcal G$, conditional expectation is linear and monotone:
+
+$$
+\begin{aligned}
+\mathbb{E}[aY+bV\mid\mathcal G]&=a\mathbb{E}[Y\mid\mathcal G]+b\mathbb{E}[V\mid\mathcal G],\\
+Y\le V\ \text{a.s.}&\implies \mathbb{E}[Y\mid\mathcal G]\le\mathbb{E}[V\mid\mathcal G]\quad\text{a.s.}
+\end{aligned}
+$$
+
+If $Y$ is $\mathcal G$-measurable, then $\mathbb{E}[Y\mid\mathcal G]=Y$ a.s. Moreover $\mathbb{E}[\mathbb{E}[Y\mid\mathcal G]]=\mathbb{E} Y$ and $|\mathbb{E}[Y\mid\mathcal G]|\le\mathbb{E}[|Y|\mid\mathcal G]$ a.s.
+
+:::
+
+**Proof.** 
+The linear combination of the conditional expectations is integrable, measurable and satisfies the integral tests for $aY+bV$ by linearity of integration. Uniqueness proves linearity. If $W\ge0$ is integrable, a negative set of positive probability for $\mathbb{E}[W\mid\mathcal G]$ would give a negative integral over that set, contradicting the defining test. Apply this positivity to $W=V-Y$ to obtain monotonicity. A $\mathcal G$-measurable integrable $Y$ satisfies its own integral tests. Choosing $A=\Omega$ proves the total-expectation identity; monotonicity applied to $-|Y|\le Y\le |Y|$ and linearity prove the absolute-value bound.
+ ∎
+
+The bounded integral identity from Equation [(12.6)](chapter-12.qmd#eq-iii-pullout) is a consequence of the following stronger conditional identity.
+
+::: {.semantic-box .qf-result #res-ch14-pull-out}
+
+**Proposition 14.1.5 — Pull-out property.**
+
+Let $Y\in L^1$ and $H$ be bounded and $\mathcal G$-measurable. Then
+
+$$
+{\mathbb{E}[HY\mid\mathcal G]=H\mathbb{E}[Y\mid\mathcal G]\quad\text{a.s.}}
+$$
+
+More generally, if $H$ is finite and $\mathcal G$-measurable and $HY\in L^1$, the same conclusion holds.
+
+:::
+
+**Proof.** 
+**Step 1: Indicator case.** Fix $B\in\mathcal G$ and write $Z=\mathbb{E}[Y\mid\mathcal G]$. We claim $W=\mathbf1_BZ$ is $\mathbb{E}[\mathbf1_BY\mid\mathcal G]$. First, $W$ is $\mathcal G$-measurable, and $|W|\le|Z|$ guarantees integrability. Second, for *every* $A\in\mathcal G$,
+
+$$
+\begin{aligned}
+ \mathbb{E}[\mathbf1_AW]
+ &=\mathbb{E}[\mathbf1_A\mathbf1_BZ]\\
+ &=\mathbb{E}[\mathbf1_{A\cap B}Z]\\
+ &=\mathbb{E}[\mathbf1_{A\cap B}Y]\\
+ &=\mathbb{E}[\mathbf1_A\mathbf1_BY].
+\end{aligned}
+$$
+
+The third equality is *exactly the defining integral property* of $Z$, applied to the event $A\cap B\in\mathcal G$. No tower property and no pre-existing pull-out rule have been invoked. By uniqueness of conditional expectation, $W=\mathbb{E}[\mathbf1_BY\mid\mathcal G]$ a.s.
+
+**Step 2: Simple functions.** If $H=\sum_{k=1}^mc_k\mathbf1_{B_k}$ with $B_k\in\mathcal G$, finite linear combinations of the indicator identities give
+
+$$
+\mathbb{E}[HY\mid\mathcal G]=H\mathbb{E}[Y\mid\mathcal G].
+$$
+
+Linearity follows from Proposition [14.1.4](#res-ch14-ce-basic).
+
+**Step 3: Bounded measurable functions.** Every bounded $\mathcal G$-measurable $H$ is the almost-everywhere limit of simple $\mathcal G$-measurable $H_m$ with $|H_m|\le\|H\|_\infty$. For each $A\in\mathcal G$,
+
+$$
+\mathbb{E}[\mathbf1_AH_mZ]=\mathbb{E}[\mathbf1_AH_mY].
+$$
+
+Dominated convergence, using the integrable dominators $\|H\|_\infty|Z|$ and $\|H\|_\infty|Y|$, yields
+
+$$
+\mathbb{E}[\mathbf1_AHZ]=\mathbb{E}[\mathbf1_AHY].
+$$
+
+The candidate $HZ$ is measurable and integrable, hence uniquely equals $\mathbb{E}[HY\mid\mathcal G]$. For unbounded $H$ with $HY\in L^1$, apply the bounded case to $H_m=H\mathbf1_{\{|H|\le m\}}$. Proposition [14.1.4](#res-ch14-ce-basic) gives $|Z|\le\mathbb{E}[|Y|\mid\mathcal G]$. The bounded pull-out property applied to $|H_m|$ now gives
+
+$$
+\mathbb{E}|H_mZ|\le\mathbb{E}[|H_m|\mathbb{E}[|Y|\mid\mathcal G]]=\mathbb{E}|H_mY|\le\mathbb{E}|HY|.
+$$
+
+ Monotone convergence gives $HZ\in L^1$, and dominated convergence on both sides of the indicator tests gives the desired extension.
+ ∎
+
+### 14.1.4 Tower property, independence and conditional Jensen
+
+We next study changing information sets, independent randomness and convex transformations of conditional means.
+
+::: {.semantic-box .qf-result #res-ch14-tower}
+
+**Proposition 14.1.6 — Tower property.**
+
+If $\mathcal H\subseteq\mathcal G\subseteq\mathcal F$ and $Y\in L^1$, then
+
+$$
+\mathbb{E}[\mathbb{E}[Y\mid\mathcal G]\mid\mathcal H]=\mathbb{E}[Y\mid\mathcal H]\quad\text{a.s.}
+$$
+
+:::
+
+**Proof.** 
+Indeed, let $W=\mathbb{E}[\mathbb{E}[Y\mid\mathcal G]\mid\mathcal H]$. It is $\mathcal H$-measurable and integrable. For every $A\in\mathcal H$ (hence also $A\in\mathcal G$), its defining property gives
+
+$$
+\mathbb{E}[\mathbf1_AW]=\mathbb{E}[\mathbf1_A\mathbb{E}[Y\mid\mathcal G]]=\mathbb{E}[\mathbf1_AY].
+$$
+
+Uniqueness yields the claim.
+ ∎
+
+::: {.semantic-box .qf-result #res-ch14-independence}
+
+**Proposition 14.1.7 — Conditioning on independent information.**
+
+If $Y\in L^1$ is independent of $\mathcal G$, then $\mathbb{E}[Y\mid\mathcal G]=\mathbb{E} Y$ a.s.
+
+:::
+
+**Proof.** 
+Independence first gives $\mathbb{E}[\mathbf1_A\mathbf1_{\{Y\in B\}}]=\mathbb P(A)\mathbb P(Y\in B)$ for Borel $B$. Simple-function approximation and integrability extend the factorisation to $Y$. Hence the constant $\mathbb{E} Y$ satisfies $\mathbb{E}[\mathbf1_A Y]=\mathbb P(A)\mathbb{E} Y=\mathbb{E}[\mathbf1_A\mathbb{E} Y]$ for all $A\in\mathcal G$. Hence
+
+$$
+\mathbb{E}[Y\mid\mathcal G]=\mathbb{E} Y\qquad\text{a.s.}
+$$
+
+ ∎
+
+::: {.semantic-box .qf-result #res-ch14-jensen}
+
+**Proposition 14.1.8 — Conditional Jensen inequality.**
+
+Let $Y\in L^1$, let $\varphi:\mathbb R\to\mathbb R$ be finite and convex, and assume $\varphi(Y)\in L^1$. Then
+
+$$
+\varphi(\mathbb{E}[Y\mid\mathcal G])\le \mathbb{E}[\varphi(Y)\mid\mathcal G]\quad\text{a.s.}
+$$
+
+:::
+
+**Proof.** 
+A finite convex function is the supremum of a countable collection of affine supporting functions $\ell_q$ at rational points $q$. Indeed, continuity of the convex function and local boundedness of its subgradients give approximation at every real point by rational supporting points tending to that point. For each $q$, monotonicity and linearity of conditional expectation give $\ell_q(\mathbb{E}[Y\mid\mathcal G])=\mathbb{E}[\ell_q(Y)\mid\mathcal G]\le\mathbb{E}[\varphi(Y)\mid\mathcal G]$. Take the supremum outside the union of the countably many exceptional null sets.
+ ∎
+
+In particular, $\varphi(y)=|y|^p$ for $p\ge1$ gives the conditional moment bound; $\varphi(y)=(y-a)^+$ gives the inequality used in the upcrossing argument.
+
+### 14.1.5 Conditional expectation as the best squared-error predictor
+
+The prediction principle from Chapter 4 now extends to general information sets and motivates conditional-payoff martingales.
+
+::: {.semantic-box .qf-result #res-ch14-projection}
+
+**Theorem 14.1.9 — Conditional expectation minimises squared prediction error.**
+
+If $Y\in L^2$, the conditional expectation $m=\mathbb{E}[Y\mid\mathcal G]$ is the unique (up to a.s. equality) minimiser over $Z\in L^2(\mathcal G)$ of $\mathbb{E}[(Y-Z)^2]$, with
+
+$$
+\mathbb{E}[(Y-Z)^2]=\mathbb{E}[(Y-m)^2]+\mathbb{E}[(m-Z)^2].
+$$
+
+:::
+
+**Proof.** 
+By Proposition [14.1.8](#res-ch14-jensen), $m\in L^2$. This extends the feature-based projection in Theorem [4.2.2](../unit-02/chapter-04.qmd#thm-ch4-conditional-mean) to arbitrary information $\mathcal G$. For $Z\in L^2(\mathcal G)$, the product $(Y-m)(m-Z)$ is integrable by Cauchy–Schwarz. By the extended pull-out property and Proposition [14.1.4](#res-ch14-ce-basic),
+
+$$
+\begin{aligned}
+\mathbb{E}[(Y-m)(m-Z)]
+&=\mathbb{E}[(m-Z)\mathbb{E}[Y-m\mid\mathcal G]]\\
+&=\mathbb{E}[(m-Z)(m-m)]=0.
+\end{aligned}
+$$
+
+Expanding the square,
+
+$$
+\boxed{\mathbb{E}[(Y-Z)^2]=\mathbb{E}[(Y-m)^2]+\mathbb{E}[(m-Z)^2].}
+$$
+
+Thus $m$ uniquely minimises mean squared prediction error among $\mathcal G$-measurable square-integrable predictors. Conditional expectation is the $L^2$ orthogonal projection onto the closed subspace $L^2(\mathcal G)$.
+ ∎
+
+## 14.2 Martingales, submartingales and supermartingales {#sec-mart-definitions}
+
+<span id="sec-mart-examples"></span>
+
+### 14.2.1 Conditional drift and random-walk examples
+
+With conditional expectation established, we can classify processes by the sign of their conditional drift. This is stronger than a statement about their unconditional means.
+
+::: {.semantic-box .qf-definition #def-ch14-martingale}
+
+**Definition 14.2.1 — Martingales, submartingales and supermartingales.**
+
+A real-valued process $(M_n)_{n\ge0}$ is a martingale with respect to $(\mathcal F_n)$ if (i) $M_n$ is $\mathcal F_n$-measurable (adaptedness); (ii) $\mathbb{E}|M_n|<\infty$ (integrability); and (iii)
+
+$$
+{\mathbb{E}[M_{n+1}\mid\mathcal F_n]=M_n\quad\text{a.s. for every }n.}
+$$
+
+A *submartingale* replaces equality by $\ge$, and a *supermartingale* replaces it by $\le$, with the same measurability and integrability conditions.
+
+:::
+
+Because $M_n$ is $\mathcal F_n$-measurable, the martingale identity is equivalent to
+
+$$
+\mathbb{E}[M_{n+1}-M_n\mid\mathcal F_n]=0.
+$$
+
+This represents zero conditional expected drift given *all currently available information*. A submartingale can decrease on individual paths, and a supermartingale can increase: their terminology concerns conditional means, not monotone trajectories.
+
+::: {.semantic-box .qf-example #ex-ch14-walk}
+
+**Example 14.2.1 — Compensated random walk.**
+
+Let $(\xi_k)$ be independent fair steps with $\mathbb P(\xi_k=1)=\mathbb P(\xi_k=-1)=1/2$. Put $S_n=\sum_{k=1}^n\xi_k$, $S_0=0$, and $\mathcal F_n=\sigma(\xi_1,\ldots,\xi_n)$. The sum is adapted and integrable since $|S_n|\le n$. Furthermore,
+
+$$
+\mathbb{E}[S_{n+1}\mid\mathcal F_n]
+ =S_n+\mathbb{E}[\xi_{n+1}\mid\mathcal F_n]
+ =S_n+\mathbb{E}\xi_{n+1}=S_n,
+$$
+
+so $S_n$ is a martingale. The increments need not be symmetric in general: for i.i.d. integrable increments of mean $m$, the compensated sum $S_n-nm$ is a martingale by the same computation. The term $nm$ removes the predictable drift.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch14-drift-sign}
+
+**Example 14.2.2 — Positive and negative conditional drift.**
+
+Use the same fair walk $S_n$ and natural filtration as in Example [14.2.1](#ex-ch14-walk). For a constant $c>0$, define
+
+$$
+X_n=S_n+cn,\qquad Y_n=S_n-cn.
+$$
+
+Both processes are adapted and integrable at every finite $n$. Since the next fair step is independent of $\mathcal F_n$ and has mean zero,
+
+$$
+\begin{aligned}
+ \mathbb{E}[X_{n+1}\mid\mathcal F_n]&=S_n+c(n+1)=X_n+c,\\
+ \mathbb{E}[Y_{n+1}\mid\mathcal F_n]&=S_n-c(n+1)=Y_n-c.
+\end{aligned}
+$$
+
+Thus $X$ is a submartingale and $Y$ is a supermartingale; neither is a martingale. If $0<c<1$, each can still rise or fall on any individual step. The classification depends on conditional expected drift, not the realised direction of motion.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch14-square}
+
+**Example 14.2.3 — Square martingale and variance compensation.**
+
+For the fair walk, $S_{n+1}^2=S_n^2+2S_n\xi_{n+1}+\xi_{n+1}^2$. Since $\mathbb{E}[\xi_{n+1}\mid\mathcal F_n]=0$ and $\xi_{n+1}^2=1$,
+
+$$
+\mathbb{E}[S_{n+1}^2\mid\mathcal F_n]=S_n^2+1.
+$$
+
+Therefore $S_n^2$ is a submartingale and
+
+$$
+{S_n^2-n\quad\text{is a martingale}.}
+$$
+
+:::
+
+For a general square-integrable martingale $M$, the same expansion with $D_{n+1}=M_{n+1}-M_n$ gives
+
+$$
+\mathbb{E}[M_{n+1}^2\mid\mathcal F_n]
+ =M_n^2+\mathbb{E}[D_{n+1}^2\mid\mathcal F_n]\ge M_n^2.
+$$
+
+Thus $M_n^2$ is a submartingale; the difference on the right is the predictable one-step increase in conditional second moment.
+
+::: {.semantic-box .qf-example #ex-ch14-absolute-walk}
+
+**Example 14.2.4 — Absolute value of a fair walk.**
+
+For the same fair walk, $A_n=|S_n|$ is adapted, nonnegative and bounded by $n$. Conditional on $S_n=s\in\mathbb Z$,
+
+$$
+\mathbb{E}[A_{n+1}\mid\mathcal F_n]
+ =\tfrac12(|s+1|+|s-1|)
+ =\begin{cases}|s|,&s\ne0,\\1,&s=0.\end{cases}
+$$
+
+Consequently $|S_n|$ is a nonnegative submartingale, while $-|S_n|$ is a supermartingale (by linearity). At the origin the conditional inequality is strict. Away from the origin, absolute value can decrease on a realised step even though its conditional expected change is nonnegative.
+
+:::
+
+This example and the square transformation illustrate a general principle: conditional Jensen (Proposition [14.1.8](#res-ch14-jensen)) turns an integrable convex transformation of a martingale into a submartingale, provided the transformed variables are integrable at each time. The nonnegative transformations will be particularly useful in Section [14.8](#sec-mart-doob), where Doob's inequalities control running maxima.
+
+### 14.2.2 Multi-step forecasts and the role of integrability
+
+The one-step conditional-mean identity also determines forecasts at every later deterministic time.
+
+::: {.semantic-box .qf-result #res-ch14-multistep}
+
+**Proposition 14.2.2 — Multi-step martingale forecasts.**
+
+For an integrable martingale and $m\ge n$, $\mathbb{E}[M_m\mid\mathcal F_n]=M_n$ a.s. In particular $\mathbb{E} M_m=\mathbb{E} M_n$.
+
+:::
+
+**Proof.** 
+The result is immediate for $m=n$ and is the definition for $m=n+1$. For $m>n+1$, the tower property gives
+
+$$
+\begin{aligned}
+ \mathbb{E}[M_m\mid\mathcal F_n]
+ &=\mathbb{E}[\mathbb{E}[M_m\mid\mathcal F_{m-1}]\mid\mathcal F_n]\\
+ &=\mathbb{E}[M_{m-1}\mid\mathcal F_n].
+\end{aligned}
+$$
+
+Repeating this reduction gives $\mathbb{E}[M_m\mid\mathcal F_n]=M_n$ a.s. Taking expectations and using Proposition [14.1.4](#res-ch14-ce-basic) yields $\mathbb{E} M_m=\mathbb{E} M_n$.
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch14-constant-mean}
+
+**Example 14.2.5 — Constant mean without the martingale property.**
+
+Let $Z$ be integrable, mean-zero and nondegenerate. Put $X_n=(-1)^nZ$ and $\mathcal F_n=\sigma(Z)$. Every $X_n$ is adapted and integrable, and $\mathbb{E} X_n=(-1)^n\mathbb{E} Z=0$. But $X_{n+1}$ is already $\mathcal F_n$-measurable, so
+
+$$
+\mathbb{E}[X_{n+1}\mid\mathcal F_n]=X_{n+1}=-X_n.
+$$
+
+Since $\mathbb P(Z\ne0)>0$, this differs from $X_n$ with positive probability. Thus constant *unconditional* expectation does not imply the martingale property.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch14-cauchy}
+
+**Example 14.2.6 — Symmetry does not guarantee an expectation.**
+
+Let $C$ have the standard Cauchy density
+
+$$
+f_C(x)=\frac{1}{\pi(1+x^2)},\qquad x\in\mathbb{R}.
+$$
+
+Symmetry does not imply that $C$ has a finite expectation.
+
+To see this, write $C^+=\max(C,0)$ and $C^-=\max(-C,0)$. Direct calculation gives
+
+$$
+\begin{aligned}
+ \mathbb{E}[C^+]
+ &=\frac1\pi\int_0^\infty\frac{x}{1+x^2}\,dx\\
+ &=\lim_{R\to\infty}\frac{\log(1+R^2)}{2\pi}=\infty.
+\end{aligned}
+$$
+
+By symmetry $\mathbb{E}[C^-]=\infty$. The formal expression $\mathbb{E} C=\infty-\infty$ is undefined, and $\mathbb{E}|C|=\infty$. The principal-value calculation $\lim_{R\to\infty}\int_{-R}^R xf_C(x)\,dx=0$ only uses symmetric cancellation; it is *not* a valid finite expectation.
+
+Define the process $M_n=C$ for all $n\ge0$, with $\mathcal F_n=\sigma(C)$. It is adapted and every trajectory is constant: $M_{n+1}=M_n$ pathwise. Nevertheless,
+
+$$
+\mathbb{E}|M_n|=\mathbb{E}|C|=\infty,
+$$
+
+so it is *not a martingale under the standard $L^1$ definition*. This example isolates why integrability is explicitly required, even when a naive “fair game” intuition seems obvious. More generally, i.i.d. Cauchy increments are not integrable and their ordinary conditional means cannot be used as though they were zero.
+
+:::
+
+### 14.2.3 Conditional forecasts and other martingale constructions
+
+Having classified simple walks, we can now construct martingales directly from a future payoff or from the dynamics of a continuous-time process.
+
+::: {.semantic-box .qf-result #res-ch14-doob-construction}
+
+**Proposition 14.2.3 — Conditional-expectation martingale.**
+
+For $Y\in L^1$, the process $M_n=\mathbb{E}[Y\mid\mathcal F_n]$ is a martingale.
+
+:::
+
+**Proof.** 
+For any integrable terminal payoff $Y$, define $M_n=\mathbb{E}[Y\mid\mathcal F_n]$. Measurability and integrability follow from conditional expectation, and the tower property gives
+
+$$
+\mathbb{E}[M_{n+1}\mid\mathcal F_n]
+ =\mathbb{E}[\mathbb{E}[Y\mid\mathcal F_{n+1}]\mid\mathcal F_n]
+ =\mathbb{E}[Y\mid\mathcal F_n]=M_n.
+$$
+
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch14-coin}
+
+**Example 14.2.7 — Two coin tosses.**
+
+Let $Y$ equal one if two independent fair coin tosses are both heads, and zero otherwise. Before observing either toss, $M_0=\mathbb{E} Y=1/4$. After the first toss, $M_1=1/2$ if it was heads and $M_1=0$ if it was tails. After both tosses, $M_2=Y$. At each stage the current conditional success probability is the average of its possible next-stage values. A martingale is therefore naturally viewed as an updating estimate of a future integrable payoff as information arrives.
+
+:::
+
+<span id="fig-ch14-coin-tree"></span>
+
+![](figures/figure_14.1_coin_tree.png){fig-alt="Figure 14.1 — coin tree"}
+
+**Figure 14.1.** Conditional payoff predictions in the two-toss example. Every branch has conditional probability $1/2$; each node value is the average of its two successor values.
+
+::: {.semantic-box .qf-definition #def-ch14-ct-mart}
+
+**Definition 14.2.4 — Continuous-time martingale.**
+
+For an increasing filtration $(\mathcal F_t)_{t\ge0}$, a process $(M_t)_{t\ge0}$ is a martingale if it is adapted, $\mathbb{E}|M_t|<\infty$ for each $t$, and
+
+$$
+{\mathbb{E}[M_t\mid\mathcal F_s]=M_s\quad\text{a.s.},\qquad0\le s\le t.}
+$$
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch14-poisson}
+
+**Example 14.2.8 — Compensated Poisson process.**
+
+Let $N(t)$ be a homogeneous Poisson process of rate $\lambda>0$, adapted to its natural filtration $\mathcal F_t^N=\sigma(N(s):s\le t)$. Define $M(t)=N(t)-\lambda t$. For $0\le s\le t$, independence and the mean of Poisson increments imply
+
+$$
+\begin{aligned}
+ \mathbb{E}[M(t)\mid\mathcal F_s^N]
+ &=N(s)+\mathbb{E}[N(t)-N(s)\mid\mathcal F_s^N]-\lambda t\\
+ &=N(s)+\lambda(t-s)-\lambda t=M(s).
+\end{aligned}
+$$
+
+Adaptedness and integrability hold because $\mathbb{E} N(t)=\lambda t<\infty$. Thus $N(t)-\lambda t$ is a continuous-time martingale. The compensation $\lambda t$ removes the expected cumulative number of arrivals.
+
+:::
+
+::: {.semantic-box .qf-result #res-ch14-harmonic}
+
+**Proposition 14.2.5 — Harmonic functions and martingales.**
+
+For a time-homogeneous discrete-time Markov chain, if $f$ is bounded and $Pf=f$, then $f(X_n)$ is a martingale in the natural filtration.
+
+:::
+
+**Proof.** 
+For a discrete-time Markov chain $X_n$ with transition operator $(Pf)(i)=\sum_jp_{ij}f(j)$, suppose $f$ is bounded and $Pf=f$. Then
+
+$$
+\mathbb{E}[f(X_{n+1})\mid\mathcal F_n^X]
+ =(Pf)(X_n)=f(X_n),
+$$
+
+so $f(X_n)$ is a martingale.
+ ∎
+
+In symmetric gambler's ruin on $\{0,1,\ldots,N\}$ with absorbing boundaries, $f(i)=i$ is harmonic: in the interior, $\frac12(i-1)+\frac12(i+1)=i$, and at the boundaries the equality is immediate. Thus the absorbed gambler's-ruin position process is a bounded martingale, providing a direct link to the forthcoming optional stopping theorem.
+
+## 14.3 Martingale differences, predictable strategies and fair games {#sec-mart-differences}
+
+### 14.3.1 Martingale differences and the converse construction
+
+The martingale condition can be expressed locally through increments. This representation separates the initial value from the subsequent unpredictable changes.
+
+::: {.semantic-box .qf-definition #def-ch14-mds}
+
+**Definition 14.3.1 — Martingale difference sequence.**
+
+An adapted sequence $(D_k)_{k\ge1}$ with $D_k\in L^1$ and $\mathbb{E}[D_k\mid\mathcal F_{k-1}]=0$ a.s. for each $k$ is a martingale difference sequence.
+
+:::
+
+::: {.semantic-box .qf-result #res-ch14-mds}
+
+**Proposition 14.3.2 — Difference and partial-sum constructions.**
+
+The increments of an integrable martingale are martingale differences. Conversely, adding partial sums of martingale differences to an integrable $\mathcal F_0$-measurable initial value produces a martingale.
+
+:::
+
+**Proof.** 
+Let $(M_n,\mathcal F_n)_{n\ge0}$ be an integrable martingale and put $D_k=\Delta M_k=M_k-M_{k-1}$ for $k\ge1$. Since $M_{k-1}$ is $\mathcal F_{k-1}$-measurable,
+
+$$
+\boxed{\mathbb{E}[D_k\mid\mathcal F_{k-1}]=\mathbb{E}[M_k\mid\mathcal F_{k-1}]-M_{k-1}=0.}
+$$
+
+Conversely, if $M_0\in L^1(\mathcal F_0)$ and $(D_k)$ is such a sequence, then $M_n=M_0+\sum_{k=1}^nD_k$ is an integrable adapted martingale by linearity and the pull-out identity. Neither independence nor identical distributions nor symmetry of $D_k$ is required.
+ ∎
+
+### 14.3.2 Orthogonality does not imply independence
+
+Zero conditional drift also imposes restrictions on second moments, even when increments are dependent. These restrictions will be central to the $L^2$ convergence proof.
+
+::: {.semantic-box .qf-result #res-ch14-orthogonality}
+
+**Proposition 14.3.3 — Orthogonality of square-integrable martingale differences.**
+
+For a square-integrable martingale difference sequence, $\mathbb{E}[D_iD_j]=0$ for $i\ne j$.
+
+:::
+
+**Proof.** 
+If $D_i,D_j\in L^2$ and $i<j$, then $D_i$ is $\mathcal F_{j-1}$-measurable. Cauchy–Schwarz guarantees $D_iD_j\in L^1$, and the extended pull-out rule of Proposition [14.1.5](#res-ch14-pull-out) gives
+
+$$
+\mathbb{E}[D_iD_j]=\mathbb{E}\big[D_i\mathbb{E}[D_j\mid\mathcal F_{j-1}]\big]=0.
+$$
+
+Hence square-integrable martingale differences are orthogonal in $L^2$, and therefore uncorrelated; they need not be independent.
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch14-dependent}
+
+**Example 14.3.1 — Orthogonal but dependent differences.**
+
+Let $Z$ be equally likely to be $1$ or $2$, and let $\varepsilon$ be an independent fair sign. Set $D_1=Z-3/2$, $D_2=Z\varepsilon$, $\mathcal F_0=\{\varnothing,\Omega\}$, $\mathcal F_1=\sigma(Z)$, $\mathcal F_2=\sigma(Z,\varepsilon)$. Then $\mathbb{E} D_1=0$ and $\mathbb{E}[D_2\mid\mathcal F_1]=Z\mathbb{E}\varepsilon=0$. Yet $D_1$ reveals $Z$ and therefore determines $|D_2|$. Their conditional variances are predictable even though the conditional means vanish.
+
+:::
+
+### 14.3.3 Predictable holdings and the stochastic sum
+
+We now ask whether a strategy chosen using past information can turn a fair process into one with nonzero expected gains.
+
+A trading rule $(H_k)$ is *predictable* if $H_k$ is $\mathcal F_{k-1}$-measurable: the holding chosen during $(k-1,k]$ cannot depend on the forthcoming return. Define the frictionless cumulative gain
+
+<span id="eq-mart-transform"></span>
+
+$$
+\boxed{\Gamma_n=\sum_{k=1}^nH_k(M_k-M_{k-1}),\qquad\Gamma_0=0.}\tag{14.1}
+$$
+
+This is a discrete-time stochastic integral or *martingale transform*.
+
+::: {.semantic-box .qf-result #res-ch14-transform}
+
+**Theorem 14.3.4 — Martingale transform.**
+
+If $M$ is an integrable martingale and $H$ is bounded and predictable, then $\Gamma$ is a martingale. It suffices more generally to assume all products $H_k\Delta M_k$ are integrable.
+
+:::
+
+**Proof.** 
+For a deterministic bound $|H_k|\le C$, $\mathbb{E}|\Gamma_n|\le C\sum_{k=1}^n\mathbb{E}|\Delta M_k|<\infty$. More generally $\mathbb{E}|\Gamma_n|\le\sum_{k=1}^n\mathbb{E}|H_k\Delta M_k|<\infty$ by the assumed product integrability. The sum is adapted, and Proposition [14.1.5](#res-ch14-pull-out) (including its unbounded extension) gives
+
+$$
+\begin{aligned}
+ \mathbb{E}[\Gamma_n\mid\mathcal F_{n-1}]
+ &=\Gamma_{n-1}+\mathbb{E}[H_n\Delta M_n\mid\mathcal F_{n-1}]\\
+ &=\Gamma_{n-1}+H_n\mathbb{E}[\Delta M_n\mid\mathcal F_{n-1}]
+ =\Gamma_{n-1}.
+\end{aligned}
+$$
+
+ ∎
+
+The mathematical assertion assumes the chosen process is actually a martingale; it does not establish that undiscounted market prices are martingales under a physical measure.
+
+::: {.semantic-box .qf-example #ex-ch14-lookahead}
+
+**Example 14.3.2 — Look-ahead violation.**
+
+For a fair sign increment $\Delta M_k=\xi_k$, a fictitious rule $H_k=\xi_k$ generates $H_k\Delta M_k=1$ at every step. However $H_k$ is not $\mathcal F_{k-1}$-measurable: it uses future information. Predictability is indispensable.
+
+:::
+
+## 14.4 Stopping times and stopped processes {#sec-mart-stopped}
+
+### 14.4.1 Stopping times and available information
+
+Recall the stopping-time framework of Section [12.2](chapter-12.qmd#sec-iii-recurrence). We now use predictable strategies to stop a process without anticipating future observations.
+
+::: {.semantic-box .qf-definition #def-ch14-stopping}
+
+**Definition 14.4.1 — Stopping time.**
+
+An $\{0,1,\dots\}\cup\{\infty\}$-valued random time $T$ is a stopping time if
+
+$$
+{\{T\le n\}\in\mathcal F_n\quad\text{for all }n\ge0.}
+$$
+
+:::
+
+For an adapted walk $S$, the first hit $T=\inf\{n:S_n=5\}$ is a stopping time because $\{T\le n\}=\bigcup_{k=0}^n\{S_k=5\}\in\mathcal F_n$. A rule that stops at time $1$ when the *second* toss is heads is not a stopping time relative to the coin-toss filtration: already at time $1$ it requires unavailable information.
+
+A particularly useful identity is
+
+$$
+\boxed{\{T\ge k\}=\{T>k-1\}\in\mathcal F_{k-1},\quad k\ge1.}
+$$
+
+Thus the decision to continue into step $k$ is predictable.
+
+### 14.4.2 The stopped sigma-algebra
+
+At a random stopping time we need a precise description of the information available, so that conditional expectations at such times are well defined.
+
+Recall Definition [12.2.5](chapter-12.qmd#def-ch12-stopped-sigma); the following form uses the present discrete-time notation.
+
+::: {.semantic-box .qf-definition #def-ch14-stopped-sigma}
+
+**Definition 14.4.2 — Stopped sigma-algebra.**
+
+The events decidable by the random time $T$ form
+
+$$
+{\mathcal F_T=\big\{A\in\mathcal F:A\cap\{T\le n\}\in\mathcal F_n\text{ for all }n\big\}.}
+$$
+
+:::
+
+For example, $\{T\le n\}\in\mathcal F_T$. If $X$ is adapted and $T<\infty$ a.s., define $X_T=0$ on $\{T=\infty\}$. Then $X_T$ is $\mathcal F_T$-measurable: for any Borel $C$,
+
+$$
+\{X_T\in C\}\cap\{T\le n\}=\bigcup_{k=0}^n\{T=k\}\cap\{X_k\in C\}\in\mathcal F_n.
+$$
+
+Consequently, conditioning on $\mathcal F_T$ refers to a genuine information sigma-algebra, not to a deterministic clock time.
+
+### 14.4.3 The stopped process and its predictable representation
+
+Stopping a process amounts to switching off future increments. Representing this as a predictable strategy lets us apply the preceding martingale-transform result.
+
+Define $M_n^T=M_{n\wedge T}$. For each outcome,
+
+<span id="eq-stopped-mart-sum"></span>
+
+$$
+\boxed{M_{n\wedge T}=M_0+\sum_{k=1}^n\mathbf1_{\{T\ge k\}}\Delta M_k.}\tag{14.2}
+$$
+
+Indeed, if $T=m$, exactly the increments with $k\le m$ are retained and telescope to $M_{n\wedge m}-M_0$; the identity also covers $T=\infty$.
+
+::: {.semantic-box .qf-result #res-ch14-stopped}
+
+**Theorem 14.4.3 — Stopped martingale.**
+
+For every stopping time $T$, possibly unbounded or infinite, $(M_{n\wedge T})_{n\ge0}$ is a martingale. In particular, $\mathbb{E}[M_{n\wedge T}]=\mathbb{E}[M_0]$ for each *fixed finite* $n$.
+
+:::
+
+**Proof.** 
+The indicator in [(14.2)](#eq-stopped-mart-sum) is bounded and predictable, so apply the martingale transform theorem. This does *not* itself justify taking $n\to\infty$ inside the expectation.
+ ∎
+
+<span id="fig-ch14-stopped-path"></span>
+
+![](figures/figure_14.2_stopped_path.png){fig-alt="Figure 14.2 — stopped path"}
+
+**Figure 14.2.** A walk stopped at its first hit of the upper boundary. The stopped process retains the value at $T$ thereafter; the dashed line shows the unstopped continuation, whose later increments are excluded by the predictable indicator $\mathbf1_{\{T\ge k\}}$.
+
+## 14.5 Optional stopping, sampling and symmetric gambler's ruin {#sec-mart-ost}
+
+### 14.5.1 Bounded optional stopping
+
+The stopped-process theorem preserves the martingale property at deterministic times. We first use it to evaluate the expectation at a bounded random time without taking a limit.
+
+::: {.semantic-box .qf-result #res-ch14-bounded-ost}
+
+**Theorem 14.5.1 — Bounded optional stopping.**
+
+If $M$ is an integrable martingale and $T$ is a stopping time with $T\le N$ almost surely for a deterministic finite $N$, then $M_T\in L^1$ and
+
+$$
+{\mathbb{E}[M_T]=\mathbb{E}[M_0].}
+$$
+
+:::
+
+**Proof.** 
+We know $\mathbb{E}[M_{N\wedge T}]=\mathbb{E} M_0$. As $N\wedge T=T$ a.s., the equality follows *without taking a limit*. Also $|M_T|\le\sum_{k=0}^N|M_k|\in L^1$.
+ ∎
+
+### 14.5.2 Bounded optional sampling
+
+We can strengthen equality of unconditional means to a conditional statement between two random times. The stopped sigma-algebra identifies the information at the earlier time.
+
+::: {.semantic-box .qf-result #res-ch14-optional-sampling}
+
+**Theorem 14.5.2 — Bounded optional sampling.**
+
+For an integrable martingale and bounded stopping times $S\le T\le N$,
+
+<span id="eq-optional-sampling"></span>
+
+$$
+{\mathbb{E}[M_T\mid\mathcal F_S]=M_S\quad\text{a.s.}}\tag{14.3}
+$$
+
+:::
+
+**Proof.** 
+To prove the conditional expectation identity rather than assume it, take any $A\in\mathcal F_S$. We must establish $\mathbb{E}[\mathbf1_A M_T]=\mathbb{E}[\mathbf1_A M_S]$. Note that
+
+$$
+M_T-M_S=\sum_{k=1}^N\mathbf1_{\{S<k\le T\}}\Delta M_k.
+$$
+
+The product $\mathbf1_A\mathbf1_{\{S<k\le T\}}$ is bounded and $\mathcal F_{k-1}$-measurable: $A\cap\{S<k\}\in\mathcal F_{k-1}$ by the defining property of $\mathcal F_S$, and $\{T\ge k\}\in\mathcal F_{k-1}$. Hence
+
+$$
+\mathbb{E}\big[\mathbf1_A\mathbf1_{\{S<k\le T\}}\Delta M_k\big]
+ =\mathbb{E}\big[\mathbf1_A\mathbf1_{\{S<k\le T\}}\mathbb{E}[\Delta M_k\mid\mathcal F_{k-1}]\big]=0.
+$$
+
+Summing proves the indicator tests. Since $M_S$ is $\mathcal F_S$-measurable and both terms integrable, the integral characterisation of conditional expectation in Section [14.1](#sec-mart-information) proves [(14.3)](#eq-optional-sampling). The same proof with inequalities gives bounded optional sampling for sub- and supermartingales.
+ ∎
+
+### 14.5.3 Symmetric gambler's ruin
+
+The hitting problem of Section [12.7](chapter-12.qmd#sec-ch12-hitting) can now be approached without solving a system of first-step equations: choose martingales whose values at absorption reveal the desired quantities.
+
+Let $S_n=i+\sum_{k=1}^n\xi_k$ for independent fair signs, $0<i<L$, and $T=\inf\{n:S_n\in\{0,L\}\}$. Consecutive blocks of $L$ upward steps force absorption with probability at least $2^{-L}$ per block. Consequently
+
+$$
+\mathbb P_i(T>mL)\le(1-2^{-L})^m\longrightarrow0,
+$$
+
+so $T<\infty$ almost surely. For fixed $n$, $\mathbb{E}_iS_{T\wedge n}=i$. Since $0\le S_{T\wedge n}\le L$, DCT applies with the integrable constant $L$ and gives $i=\mathbb{E}_iS_T=L\mathbb P_i(S_T=L)$. Thus
+
+<span id="eq-gr-hit"></span>
+
+$$
+\boxed{\mathbb P_i(S_T=L)=\frac iL.}\tag{14.4}
+$$
+
+The DCT dominator need not equal one; any *integrable* common bound suffices.
+
+For a fair walk, $S_n^2-n$ is a martingale. Stopping at $T\wedge n$ gives
+
+$$
+i^2=\mathbb{E}_i[S_{T\wedge n}^2]-\mathbb{E}_i[T\wedge n].
+$$
+
+Because $S_{T\wedge n}^2\le L^2$, $\mathbb{E}_i[T\wedge n]\le L^2-i^2$. By MCT, $\mathbb{E}_iT<\infty$. By DCT, $\mathbb{E}_i[S_{T\wedge n}^2]\to\mathbb{E}_i[S_T^2]$. Since $\mathbb{E}_i[S_T^2]=L^2(i/L)$, conclude
+
+<span id="eq-gr-time"></span>
+
+$$
+\boxed{\mathbb{E}_iT=i(L-i).}\tag{14.5}
+$$
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder — Monotone and dominated convergence.** The variables $T\wedge n$ increase, so MCT is appropriate; the stopped *squares* need not increase, but are dominated by $L^2$, so DCT is appropriate. Almost-sure convergence alone does not allow arbitrary interchange of limit and expectation.
+
+:::
+
+## 14.6 Uniform integrability and unbounded stopping times {#sec-mart-ui}
+
+### 14.6.1 Convergence modes
+
+When a stopping time is unbounded, truncation gives martingales at bounded times but does not automatically justify interchanging expectation and limit. We first distinguish the relevant convergence modes.
+
+Recall the convergence modes developed in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics), Section [C.1](../appendices/appendix-c.qmd#appsec-asym-modes). For random variables $X_n,X$ on one probability space,
+
+$$
+\begin{aligned}
+ X_n\xrightarrow{\mathbb P}X
+ &\Longleftrightarrow\ \mathbb P(|X_n-X|>\varepsilon)\to0\quad\forall\varepsilon>0,\\
+ X_n\xrightarrow{\mathrm{a.s.}}X
+ &\Longleftrightarrow\ \mathbb P(\{\omega:X_n(\omega)\to X(\omega)\})=1,\\
+ X_n\xrightarrow{L^p}X
+ &\Longleftrightarrow\ \mathbb{E}|X_n-X|^p\to0\quad(p\ge1).
+\end{aligned}
+$$
+
+Almost-sure convergence implies convergence in probability. For fixed $\varepsilon>0$, the events $A_m=\{\sup_{n\ge m}|X_n-X|>\varepsilon\}$ decrease to a null event under a.s. convergence. Continuity from above gives $\mathbb P(A_m)\to0$, while $\{|X_m-X|>\varepsilon\}\subseteq A_m$.
+
+::: {.semantic-box .qf-example #ex-ch14-typewriter}
+
+**Example 14.6.1 — The typewriter sequence.**
+
+The reverse fails: enumerate the indicator functions of all dyadic half-open intervals $[j/2^k,(j+1)/2^k)$ level by level on $[0,1)$ with Lebesgue probability. At level $k$, each has probability $2^{-k}$ of being one, so the sequence converges to zero in probability. Every point belongs to exactly one interval at each level and to none of the others: zeros and ones both occur infinitely often, so no path converges.
+
+:::
+
+On a probability space $L^p$ convergence implies $L^q$ convergence for $1\le q\le p$ by H\"older. To connect moment convergence to convergence in probability, we need a bound on tail probabilities. The finite measure of $\Omega$, not geometric boundedness, matters: on $[0,\infty)$ with Lebesgue measure, $(1+x)^{-1}\in L^2$ but not $L^1$.
+
+::: {.semantic-box .qf-result #res-ch14-markov-inequality}
+
+**Proposition 14.6.1 — Markov's inequality.**
+
+For nonnegative $Y\in L^1$ and $a>0$,
+
+$$
+{\mathbb P(Y\ge a)\le\frac{\mathbb{E} Y}{a}.}
+$$
+
+The inequality is unrelated to the *Markov property* of a stochastic process.
+
+:::
+
+**Proof.** 
+Pointwise $a\mathbf1_{\{Y\ge a\}}\le Y$; taking expectations yields $a\mathbb P(Y\ge a)\le\mathbb{E} Y$. Applied to $Y=|X|^p$,
+
+$$
+\mathbb P(|X|\ge a)\le\frac{\mathbb{E}|X|^p}{a^p}.
+$$
+
+Thus $\mathbb{E}|X_n-X|^p\to0$ implies $\mathbb P(|X_n-X|>\varepsilon)\to0$.
+ ∎
+
+::: {.semantic-box .qf-result #res-ch14-chebyshev}
+
+**Corollary 14.6.2 — Chebyshev's inequality.**
+
+If $X\in L^2$ has mean $\mu=\mathbb{E} X$ and variance $\sigma^2=\operatorname{Var}(X)$, then for every $a>0$,
+
+$$
+\mathbb P(|X-\mu|\ge a)\le\frac{\sigma^2}{a^2}.
+$$
+
+:::
+
+**Proof.** 
+Apply Proposition [14.6.1](#res-ch14-markov-inequality) to the nonnegative integrable variable $Y=(X-\mu)^2$ with threshold $a^2$. Since $\{|X-\mu|\ge a\}=\{Y\ge a^2\}$ and $\mathbb{E} Y=\sigma^2$, the result follows.
+ ∎
+
+Chebyshev bounds deviations from the mean using the variance. For a general error $X_n-X$, the corresponding second-moment bound uses its mean squared error, which need not equal its variance.
+
+### 14.6.2 Convergence in distribution and the hierarchy of modes {#sec-mart-convergence-distribution}
+
+Appendix [C](../appendices/appendix-c.qmd#app-asymptotics), Section [C.1](../appendices/appendix-c.qmd#appsec-asym-modes), already established the convergence hierarchy (Proposition [C.1.2](../appendices/appendix-c.qmd#stmt-app-c-implications-between-convergence-modes)). We revisit its scalar form with a direct CDF argument, since distinguishing laws from realised values is important for martingale limits. A fourth notion is *convergence in distribution* (also called *weak convergence of laws*). If $F_n(x)=\mathbb P(X_n\le x)$ and $F(x)=\mathbb P(X\le x)$, its definition is
+
+$$
+\boxed{X_n\xrightarrow{d}X
+ \quad\Longleftrightarrow\quad F_n(x)\to F(x)
+ \text{ at every continuity point $x$ of $F$.}}
+$$
+
+The restriction to continuity points matters when the limiting law has atoms. Convergence in distribution compares *marginal laws*; $X_n$ and $X$ need not even be constructed on the same probability space. By contrast, convergence in probability and $L^p$ require a common probability space to compare $X_n-X$.
+
+::: {.semantic-box .qf-result #res-ch14-convergence}
+
+**Proposition 14.6.3 — Convergence hierarchy.**
+
+For random variables on the same probability space and $p\ge1$,
+
+$$
+{X_n\xrightarrow{L^p}X\ \Longrightarrow\ X_n\xrightarrow{\mathbb P}X
+ \ \Longrightarrow\ X_n\xrightarrow{d}X.}
+$$
+
+Almost-sure convergence also implies convergence in probability (as proved above). Neither converse in the displayed chain holds in general; almost-sure convergence and $L^p$ convergence likewise should not be identified without additional assumptions.
+
+:::
+
+**Proof.** 
+**$L^p\Rightarrow\mathbb P$.** Fix $\varepsilon>0$. Apply Markov's inequality, proved in the preceding subsection, to the nonnegative variable $|X_n-X|^p$:
+
+$$
+\mathbb P(|X_n-X|>\varepsilon)
+ \le \frac{\mathbb{E}|X_n-X|^p}{\varepsilon^p}\longrightarrow0.
+$$
+
+For $p=2$, this gives the second-moment bound underlying Corollary [14.6.2](#res-ch14-chebyshev): $\mathbb P(|X_n-X|>\varepsilon)\le \mathbb{E}|X_n-X|^2/\varepsilon^2$.
+
+**$\mathbb P\Rightarrow d$.** Fix a continuity point $x$ of $F$ and $\varepsilon>0$. The event inclusions
+
+$$
+\begin{aligned}
+ \{X_n\le x\}&\subseteq \{X\le x+\varepsilon\}\cup\{|X_n-X|>\varepsilon\},\\
+ \{X\le x-\varepsilon\}&\subseteq \{X_n\le x\}\cup\{|X_n-X|>\varepsilon\}
+\end{aligned}
+$$
+
+give, with $\delta_n=\mathbb P(|X_n-X|>\varepsilon)\to0$,
+
+$$
+F(x-\varepsilon)-\delta_n\le F_n(x)\le F(x+\varepsilon)+\delta_n.
+$$
+
+Taking $\liminf$ and $\limsup$ in $n$, then letting $\varepsilon\downarrow0$ and using continuity of $F$ at $x$, yields
+
+$$
+F(x)\le\liminf_nF_n(x)\le\limsup_nF_n(x)\le F(x).
+$$
+
+Thus $F_n(x)\to F(x)$, proving convergence in distribution.
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch14-law-counterexample}
+
+**Example 14.6.2 — Convergence of laws without convergence in probability.**
+
+Let $Y\sim N(0,1)$ and put $X_n=-Y$ for every $n$. By Gaussian symmetry $X_n$ and $Y$ have identical distributions, so $X_n\xrightarrow dY$. Nevertheless, $|X_n-Y|=2|Y|$ does not approach zero in probability. This also rules out $L^2$ convergence. More generally, convergence of marginal distributions alone tells us nothing about whether $X_n$ and $X$ are *coupled* so that their realised values approach each other.
+
+:::
+
+In Chapter 15, Section [15.3.1](chapter-15.qmd#sec-brownian-cf), we will use characteristic functions and Lévy's continuity theorem to establish convergence in distribution without first proving $L^p$ convergence. In Chapter 20, Section 20.6.6, we will instead combine the $L^2$ construction of the Itô integral with characteristic-function uniqueness to identify its Gaussian law.
+
+::: {.semantic-box .qf-example #ex-ch14-rare-spike}
+
+**Example 14.6.3 — Rare spikes and failure of $L^1$ convergence.**
+
+Let $U\sim\mathrm{Unif}(0,1)$ and $X_n=n\mathbf1_{\{U\le1/n\}}$. For almost every $U>0$, eventually $U>1/n$, hence $X_n\to0$ almost surely. But
+
+$$
+\mathbb{E}|X_n|=n\mathbb P(U\le1/n)=1\quad\text{for all }n.
+$$
+
+So a.s. convergence and uniform first-moment boundedness do not ensure $L^1$ convergence or convergence of expectations. Rare large observations can retain nonvanishing expected contribution.
+
+:::
+
+### 14.6.3 Uniform integrability and higher-moment bounds
+
+The rare-spike example shows why controlling first moments alone is insufficient. Uniform integrability supplies the stronger tail control needed to pass expectations to a limit.
+
+::: {.semantic-box .qf-definition #def-ch14-ui}
+
+**Definition 14.6.4 — Uniform integrability.**
+
+A family $\{X_\alpha\}$ of integrable variables is *uniformly integrable* (UI) if
+
+<span id="eq-ui-definition"></span>
+
+$$
+{\lim_{K\to\infty}\sup_\alpha\mathbb{E}\big[|X_\alpha|\mathbf1_{\{|X_\alpha|>K\}}\big]=0.}\tag{14.6}
+$$
+
+:::
+
+The supremum is crucial: each individual integrable random variable has vanishing tails by DCT, but the truncation threshold must work for the *entire family*. In the rare-spike example, choose $n>K$ to obtain $\mathbb{E}[|X_n|\mathbf1_{\{|X_n|>K\}}]=1$, so UI fails.
+
+::: {.semantic-box .qf-result #res-ch14-ui-p}
+
+**Proposition 14.6.5 — Uniform higher moments imply uniform integrability.**
+
+If $\sup_n\mathbb{E}|X_n|^p<\infty$ for some $p>1$, the family $(X_n)$ is uniformly integrable.
+
+:::
+
+**Proof.** 
+Suppose for some $p>1$,
+$C=\sup_n\mathbb{E}|X_n|^p<\infty$. On $\{|X_n|>K\}$, pointwise $|X_n|\le |X_n|^p/K^{p-1}$; therefore
+
+<span id="eq-ui-p-bound"></span>
+
+$$
+\mathbb{E}[|X_n|\mathbf1_{\{|X_n|>K\}}]\le\frac{\mathbb{E}|X_n|^p}{K^{p-1}}\le\frac{C}{K^{p-1}}.\tag{14.7}
+$$
+
+The right side tends to zero uniformly in $n$ as $K\to\infty$. An equivalent argument uses H\"older with conjugate $p,q$ and Markov's inequality:
+
+$$
+\mathbb{E}[|X_n|\mathbf1_A]\le(\mathbb{E}|X_n|^p)^{1/p}\mathbb P(A)^{1/q},\qquad
+ \mathbb P(|X_n|>K)\le C/K^p.
+$$
+
+Again the total measure, not the geometric dimensions of a domain, underlies the $L^p\subset L^1$ embedding on probability spaces.
+ ∎
+
+### 14.6.4 Vitali convergence theorem
+
+Uniform integrability controls large values, while convergence in probability controls deviations of bounded truncations. Combining the two gives convergence of the full expectations.
+
+::: {.semantic-box .qf-result #res-ch14-vitali}
+
+**Theorem 14.6.6 — Vitali convergence theorem.**
+
+If $X_n\to X$ in probability and $\{X_n\}$ is UI, then $X\in L^1$ and $X_n\to X$ in $L^1$. The conclusion also holds with almost-sure convergence in place of convergence in probability.
+
+:::
+
+**Proof.** 
+For the a.s. case, set $\phi_K(x)=\max(-K,\min(x,K))$. Because
+
+$$
+|x-\phi_K(x)|=(|x|-K)^+\le |x|\mathbf1_{\{|x|>K\}},
+$$
+
+UI controls the truncation error uniformly in $n$. It also implies $\sup_n\mathbb{E}|X_n|<\infty$, by splitting $|X_n|$ into values at most $K$ and its tail. Fatou then gives $X\in L^1$.
+
+For fixed $K$, $\phi_K(X_n)\to\phi_K(X)$ a.s., and the difference is bounded by $2K$, so DCT gives $L^1$ convergence of the truncated variables. Then
+
+$$
+\begin{aligned}
+ \mathbb{E}|X_n-X|\le{}&\mathbb{E}|X_n-\phi_K(X_n)|\\
+ &+\mathbb{E}|\phi_K(X_n)-\phi_K(X)|+\mathbb{E}|\phi_K(X)-X|.
+\end{aligned}
+$$
+
+Use Fatou on $(|X_n|-K)^+$ to bound the terminal truncation error by the liminf of the earlier ones. Taking $\limsup_n$ and then $K\to\infty$ gives
+
+$$
+\limsup_n\mathbb{E}|X_n-X|\le2\sup_n\mathbb{E}[(|X_n|-K)^+]\longrightarrow0.
+$$
+
+For convergence in probability, every subsequence has a further subsequence converging almost surely: choose indices so that the probabilities of deviations exceeding $2^{-j}$ are at most $2^{-j}$, then apply the first Borel–Cantelli lemma (Lemma [12.5.3](chapter-12.qmd#res-ch12-borel-cantelli)). The almost-sure case applied to any such further subsequence establishes $X\in L^1$ and convergence in $L^1$ along it. If the original sequence failed to converge in $L^1$, some subsequence would have $\mathbb{E}|X_n-X|\ge\varepsilon>0$ throughout, contradicting this further-subsequence property.
+ ∎
+
+DCT uses a *single integrable dominator* $Y$ with $|X_n|\le Y$, which implies UI but is stronger than UI itself.
+
+### 14.6.5 Unbounded optional stopping under uniform integrability
+
+We can now return to optional stopping: Vitali provides exactly the limit argument missing when no deterministic upper bound on the stopping time exists.
+
+::: {.semantic-box .qf-result #res-ch14-unbounded-ost}
+
+**Theorem 14.6.7 — Unbounded optional stopping under uniform integrability.**
+
+Let $M$ be an integrable martingale and $T$ a stopping time. Suppose $T<\infty$ almost surely and the stopped family $\{M_{n\wedge T}\}_{n\ge0}$ is UI. Then $M_T\in L^1$ and
+
+<span id="eq-unbounded-ost"></span>
+
+$$
+\mathbb{E} M_T=\mathbb{E} M_0.\tag{14.8}
+$$
+
+:::
+
+**Proof.** 
+The stopped variables converge almost surely to $M_T$ because every finite $T$ is eventually passed. Vitali implies $M_{n\wedge T}\to M_T$ in $L^1$, hence
+
+$$
+\mathbb{E} M_T=\lim_{n\to\infty}\mathbb{E}[M_{n\wedge T}]=\mathbb{E} M_0.
+$$
+
+ ∎
+
+Sufficient UI conditions include: (i) common integrable domination of $|M_{n\wedge T}|$; (ii) increments bounded by $c$ and $\mathbb{E} T<\infty$, for then $|M_{n\wedge T}|\le|M_0|+cT$; and (iii) uniformly bounded stopped $p$-th moments for any $p>1$. Integrability of $M_T$ alone is not sufficient.
+
+### 14.6.6 The one-sided random-walk stopping counterexample
+
+Almost-sure finiteness alone cannot replace the uniform-integrability hypothesis. The following example isolates the failure of expectation interchange.
+
+::: {.semantic-box .qf-example #ex-ch14-one-sided}
+
+**Example 14.6.4 — One-sided stopping counterexample.**
+
+Let $S_0=0$ be a fair walk and $T=\inf\{n:S_n=1\}$. For $a\in\mathbb N$, let $T_a=\inf\{n:S_n\in\{-a,1\}\}$. Gambler's ruin gives $\mathbb P(S_{T_a}=1)=a/(a+1)\to1$, so $T<\infty$ a.s. For every finite $n$, $X_n=S_{n\wedge T}$ has $\mathbb{E} X_n=0$, whereas $X_n\to S_T=1$ almost surely and $\mathbb{E} S_T=1$. Thus almost-sure convergence does *not* justify expectation interchange.
+
+Indeed $X_n\le1$, and $\mathbb{E}|X_n-1|=1-\mathbb{E} X_n=1$, proving failure of $L^1$ convergence. On $\{T\le n\}$, $X_n=1$; on $\{T>n\}$, $X_n=S_n\le0$. Since $\mathbb{E} X_n=0$,
+
+$$
+\mathbb{E}[-S_n\mathbf1_{\{T>n\}}]=\mathbb P(T\le n)\to1.
+$$
+
+For each fixed $K>1$, the contribution from $-S_n\le K$ on $\{T>n\}$ is at most $K\mathbb P(T>n)\to0$; thus extreme negative tails retain mass and violate UI. Also $\mathbb{E} T=\infty$: $T_a\le T$ and $\mathbb{E} T_a=a$ by the two-sided gambler's-ruin formula, for arbitrary $a$.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch14-l2-counterexample}
+
+**Example 14.6.5 — Bounded second moments without $L^2$ convergence.**
+
+For a general sequence, $\sup_n\mathbb{E} X_n^2<\infty$ need not give any convergence. Even with a.s. convergence, it does not force $L^2$ convergence: $X_n=\sqrt n\mathbf1_{\{U\le1/n\}}\to0$ a.s., $\mathbb{E} X_n^2=1$, but $\mathbb{E}|X_n|=n^{-1/2}\to0$. For martingales a stronger theorem does hold, because their square-integrable differences are orthogonal; we prove it in Section [14.8](#sec-mart-doob).
+
+:::
+
+## 14.7 Wald's identity, biased gambler's ruin, and harmonic functions {#sec-mart-wald}
+
+### 14.7.1 Wald's first identity and the tail-sum justification
+
+Optional stopping also applies to sums with nonzero mean after subtracting their predictable drift. Wald's identity links the expected accumulated reward to the expected number of steps.
+
+::: {.semantic-box .qf-result #res-ch14-wald}
+
+**Theorem 14.7.1 — Wald's first identity.**
+
+Let $\xi_k$ be i.i.d. integrable increments with mean $m$, $S_n=\sum_{k=1}^n\xi_k$, and let $T$ be a stopping time for the natural filtration with $\mathbb{E} T<\infty$. Then
+
+<span id="eq-wald-one"></span>
+
+$$
+{\mathbb{E}\left[\sum_{k=1}^T\xi_k\right]=m\mathbb{E} T.}\tag{14.9}
+$$
+
+:::
+
+**Proof.** 
+Since $T=\sum_{k\ge1}\mathbf1_{\{T\ge k\}}$ pathwise, Tonelli yields $\mathbb{E} T=\sum_{k\ge1}\mathbb P(T\ge k)$. The event $\{T\ge k\}\in\mathcal F_{k-1}$ is independent of $\xi_k$. Hence
+
+$$
+\begin{aligned}
+ \mathbb{E}\left[\sum_{k\ge1}|\xi_k|\mathbf1_{\{T\ge k\}}\right]
+ &=\sum_{k\ge1}\mathbb{E}|\xi_k|\,\mathbb P(T\ge k)\\
+ &=\mathbb{E}|\xi_1|\mathbb{E} T<\infty.
+\end{aligned}
+$$
+
+Absolute integrability justifies Fubini for the signed sum, producing $\sum_km\mathbb P(T\ge k)=m\mathbb{E} T$. Merely having $T<\infty$ a.s. would not suffice.
+ ∎
+
+### 14.7.2 Exponential martingale for asymmetric gambler's ruin
+
+For a biased walk, an exponential transformation rather than the position itself provides a martingale for computing hitting probabilities.
+
+Let the walk start at $i\in\{1,\ldots,L-1\}$, with independent $+1$ steps of probability $p\in(0,1)$ and $-1$ steps of probability $q=1-p$. Set $T=\inf\{n:S_n\in\{0,L\}\}$, and suppose $p\ne q$. Look for a harmonic function $f(j)=r^j$, $r>0$. The condition $\mathbb{E}[f(S_{n+1})\mid S_n=j]=f(j)$ becomes
+
+$$
+pr^{j+1}+qr^{j-1}=r^j
+ \quad\Longleftrightarrow\quad
+ pr^2-r+q=(r-1)(pr-q)=0.
+$$
+
+Choose the nontrivial root $r=q/p$. Then $r^{S_{n\wedge T}}$ is bounded by $\max(1,r^L)$ and is a martingale. Consecutive blocks of $L$ upward moves force absorption with probability at least $p^L$, so $\mathbb P_i(T>mL)\le(1-p^L)^m$ and $\mathbb{E}_iT<\infty$.
+
+Apply bounded stopping at $T\wedge n$, then DCT to $r^{S_{T\wedge n}}$, giving $\mathbb{E}_i[r^{S_T}]=r^i$. If $h_i=\mathbb P_i(S_T=L)$, then $r^i=1-h_i+r^L h_i$, so
+
+<span id="eq-biased-gr-hit"></span>
+
+$$
+\boxed{h_i=\begin{cases}
+ \dfrac{1-(q/p)^i}{1-(q/p)^L},&p\ne q,\\[6pt]
+ \dfrac{i}{L},&p=q=\tfrac12.
+ \end{cases}}\tag{14.10}
+$$
+
+The fair formula is also the limit as $p\to q$.
+
+The same chain also illustrates how Wald's identity determines the mean absorption time.
+
+Write $S_T=i+\sum_{k=1}^T\xi_k$. Wald's identity applies because $\mathbb{E}_iT<\infty$ and $\mathbb{E}\xi_k=p-q$. Since $\mathbb{E}_iS_T=Lh_i$,
+
+$$
+Lh_i=i+(p-q)\mathbb{E}_iT,
+$$
+
+so for $p\ne q$,
+
+<span id="eq-biased-gr-time"></span>
+
+$$
+\boxed{\mathbb{E}_iT=\frac{Lh_i-i}{p-q}.}\tag{14.11}
+$$
+
+For $p=q=1/2$, the square martingale gives $\mathbb{E}_iT=i(L-i)$. 
+
+::: {.semantic-box .qf-example #ex-ch14-biased-ruin}
+
+**Example 14.7.1 — Biased gambler's ruin.**
+
+With $p=2/3$, $q=1/3$, $i=2$, $L=4$, Equation [(14.10)](#eq-biased-gr-hit) gives $h_i=(1-1/4)/(1-1/16)=4/5$. Substituting into Equation [(14.11)](#eq-biased-gr-time) gives $\mathbb{E}_iT=(4(4/5)-2)/(1/3)=18/5=3.6$ steps.
+
+:::
+
+The absorption probability also solves the discrete harmonic boundary-value problem
+
+$$
+h(j)=ph(j+1)+qh(j-1),\quad 1\le j<L;\qquad h(0)=0,\ h(L)=1.
+$$
+
+This is the $Ph=h$ equation from Section [12.7](chapter-12.qmd#sec-ch12-hitting). Solving its difference equation and constructing the harmonic martingale $r^{S_{n\wedge T}}$ are two versions of the same operator reasoning. The continuous-time counterpart is $Gh=0$.
+
+## 14.8 Doob inequalities, upcrossings, and martingale convergence {#sec-mart-doob}
+
+Recall Definition [14.2.1](#def-ch14-martingale): submartingales satisfy $\mathbb{E}[X_{n+1}\mid\mathcal F_n]\ge X_n$. Bounded optional sampling (Theorem [14.5.2](#res-ch14-optional-sampling) and its submartingale extension) allows us to control running maxima and oscillations. The square and absolute-value transformations in Examples [14.2.3](#ex-ch14-square) and [14.2.4](#ex-ch14-absolute-walk) already illustrate this principle. By conditional Jensen (Proposition [14.1.8](#res-ch14-jensen)), $|M_n|$ and $(M_n-a)^+$ are nonnegative submartingales for a martingale $M$.
+
+### 14.8.1 Doob's weak maximal inequality
+
+Unlike a terminal tail estimate, a maximal inequality controls whether a process ever crosses a level over a time interval. For nonnegative submartingales, optional sampling makes this possible.
+
+::: {.semantic-box .qf-result #res-ch14-doob-weak}
+
+**Theorem 14.8.1 — Doob's weak maximal inequality.**
+
+If $X$ is a nonnegative submartingale and $X_N^*=\max_{0\le k\le N}X_k$, then for $a>0$,
+
+<span id="eq-doob-weak"></span>
+
+$$
+{\mathbb P(X_N^*\ge a)\le\frac{\mathbb{E} X_N}{a}.}\tag{14.12}
+$$
+
+:::
+
+**Proof.** 
+Let $\tau$ be the first crossing of $a$ by time $N$ (set $\tau=N+1$ if none), let $\sigma=\tau\wedge N$, and put $A=\{X_N^*\ge a\}=\{\tau\le N\}\in\mathcal F_\sigma$. Bounded optional sampling for a submartingale gives
+
+$$
+\mathbb{E}[X_N\mathbf1_A]=\mathbb{E}[\mathbf1_A\mathbb{E}[X_N\mid\mathcal F_\sigma]]
+ \ge\mathbb{E}[X_\sigma\mathbf1_A]\ge a\mathbb P(A).
+$$
+
+Since $X_N\ge0$, $\mathbb{E} X_N\ge\mathbb{E}[X_N\mathbf1_A]$, which proves the stated inequality.
+ ∎
+
+This strengthens Markov's inequality (Proposition [14.6.1](#res-ch14-markov-inequality)): the event concerns *ever* reaching $a$ up to time $N$, not merely exceeding $a$ at time $N$.
+
+For any martingale $M$, conditional Jensen ensures $|M_n|$ is a nonnegative submartingale; therefore
+
+$$
+\mathbb P\left(\max_{k\le N}|M_k|\ge a\right)\le\frac{\mathbb{E}|M_N|}{a}.
+$$
+
+### 14.8.2 Layer-cake representation and Doob's $L^p$ maximal inequality
+
+The weak inequality controls individual tail events. Integrating these tails yields control of the moments of the running maximum, a stronger form of pathwise control.
+
+For $z\ge0$ and $p>0$, elementary calculus and an indicator yield
+
+$$
+z^p=\int_0^z pa^{p-1}\,da
+ =\int_0^\infty pa^{p-1}\mathbf1_{\{a\le z\}}\,da.
+$$
+
+Putting a nonnegative random variable $Z$ in place of $z$ and using Tonelli gives the *layer-cake formula*
+
+<span id="eq-layer-cake"></span>
+
+$$
+\boxed{\mathbb{E} Z^p=p\int_0^\infty a^{p-1}\mathbb P(Z\ge a)\,da.}\tag{14.13}
+$$
+
+It integrates *tail probabilities*, not a density. For $p=1$ it says $\mathbb{E} Z=\int_0^\infty\mathbb P(Z\ge a)\,da$.
+
+::: {.semantic-box .qf-result #res-ch14-doob-lp}
+
+**Theorem 14.8.2 — Doob maximal inequality in $L^p$.**
+
+If $M$ is a martingale with $M_N\in L^p$, $p>1$, then
+
+<span id="eq-doob-lp"></span>
+
+$$
+\left\|\max_{k\le N}|M_k|\right\|_p\le\frac{p}{p-1}\|M_N\|_p.\tag{14.14}
+$$
+
+:::
+
+**Proof.** 
+For a martingale with $M_N\in L^p$, $p>1$, let $Z=\max_{k\le N}|M_k|$ and $Y=|M_N|$. Retaining the crossing-event indicator in the weak inequality gives
+
+$$
+a\mathbb P(Z\ge a)\le\mathbb{E}[Y\mathbf1_{\{Z\ge a\}}].
+$$
+
+Multiply by $pa^{p-2}$, integrate, and apply Tonelli:
+
+$$
+\begin{aligned}
+ \mathbb{E} Z^p
+ &\le p\int_0^\infty a^{p-2}\mathbb{E}[Y\mathbf1_{\{Z\ge a\}}]da\\
+ &=p\mathbb{E}\left[Y\int_0^Z a^{p-2}\,da\right]
+ =\frac{p}{p-1}\mathbb{E}[YZ^{p-1}].
+\end{aligned}
+$$
+
+H\"older with exponents $p$ and $p/(p-1)$ gives
+
+$$
+\mathbb{E}[YZ^{p-1}]\le(\mathbb{E} Y^p)^{1/p}(\mathbb{E} Z^p)^{(p-1)/p}.
+$$
+
+On a finite horizon $Z\le\sum_{k=0}^N|M_k|$ and $M_k\in L^p$ by conditional Jensen, so division is legitimate unless $Z=0$ a.s. Therefore
+
+$$
+\left\|\max_{k\le N}|M_k|\right\|_p\le\frac{p}{p-1}\|M_N\|_p.
+$$
+
+ ∎
+
+For $p=2$ this becomes
+
+$$
+\mathbb{E}\left[\max_{k\le N}|M_k|^2\right]\le4\mathbb{E}[M_N^2].
+$$
+
+For a fair walk, $\mathbb{E} S_N^2=N$, so
+
+$$
+\mathbb P\left(\max_{k\le N}|S_k|\ge a\right)\le\frac{4N}{a^2}.
+$$
+
+### 14.8.3 Upcrossings: a predictable-strategy proof
+
+Maximal inequalities control large excursions, but do not exclude persistent oscillation. Counting crossings between two levels provides the additional ingredient for almost-sure convergence.
+
+For an integrable submartingale $X$ and real $a<b$, define $U_N(a,b)$ as the number of completed passages from at or below $a$ to at or above $b$ by time $N$. Define $Y_n=(X_n-a)^+$; conditional Jensen and monotonicity show that $Y$ is a nonnegative submartingale.
+
+<span id="fig-ch14-upcrossings"></span>
+
+![](figures/figure_14.3_upcrossings.png){fig-alt="Figure 14.3 — upcrossings"}
+
+**Figure 14.3.** Two completed upcrossings of $[a,b]$ and one incomplete upcrossing. The shaded intervals are the predictable holding periods for the nonnegative process $(X_n-a)^+$.
+
+::: {.semantic-box .qf-result #res-ch14-upcrossings}
+
+**Theorem 14.8.3 — Upcrossing inequality.**
+
+For an integrable submartingale $X$ and $a<b$,
+
+<span id="eq-upcrossings"></span>
+
+$$
+(b-a)\mathbb{E} U_N(a,b)\le\mathbb{E}[(X_N-a)^+]-\mathbb{E}[(X_0-a)^+].\tag{14.15}
+$$
+
+:::
+
+**Proof.** 
+Consider the predictable $0$–$1$ strategy holding one unit of $Y$ after the process reaches $X\le a$, and selling at the first subsequent $X\ge b$, repeatedly. Each completed upcrossing earns at least $b-a$. Each unfinished position has nonnegative gain because its purchase value was $Y=0$. Its gain $\Gamma_N=\sum_{k=1}^NH_k\Delta Y_k$ therefore satisfies $\Gamma_N\ge(b-a)U_N(a,b)$ pathwise.
+
+Decompose
+
+$$
+Y_N-Y_0=\sum_{k=1}^NH_k\Delta Y_k+\sum_{k=1}^N(1-H_k)\Delta Y_k.
+$$
+
+The complementary strategy is bounded, nonnegative and predictable; since $Y$ is a submartingale, $\mathbb{E}[(1-H_k)\Delta Y_k]\ge0$ by the tower and pull-out properties. Thus
+
+$$
+(b-a)\mathbb{E} U_N(a,b)\le\mathbb{E}[(X_N-a)^+]-\mathbb{E}[(X_0-a)^+].
+$$
+
+ ∎
+
+To use the upcrossing inequality for almost-sure convergence, we must obtain a common exceptional null set.
+
+If $\sup_N\mathbb{E} X_N^+<\infty$, inequality [(14.15)](#eq-upcrossings) and $(X_N-a)^+\le X_N^++|a|$ give a uniform bound on $\mathbb{E} U_N(a,b)$ for every fixed $a<b$. As $U_N(a,b)\uparrow U_\infty(a,b)$, MCT gives $\mathbb{E} U_\infty(a,b)<\infty$; hence $N_{a,b}=\{U_\infty(a,b)=\infty\}$ has probability zero.
+
+The set of ordered rational pairs $(a,b)\in\mathbb Q^2$ with $a<b$ is countable. Therefore the union $N=\bigcup_{a,b\in\mathbb Q,a<b}N_{a,b}$ is a *single* null set by countable subadditivity. Outside $N$, every rational interval has finitely many upcrossings. If $\liminf_nX_n<\limsup_nX_n$, the *density* of $\mathbb Q$ supplies rational $a<b$ strictly between them, forcing infinitely many crossings. This contradiction proves convergence in the extended real numbers. Countability combines null events; density selects a separating interval. A null set here has zero probability measure $\mathbb P$, not necessarily a geometric length in another representation.
+
+### 14.8.4 Doob's almost-sure convergence theorem
+
+Finite upcrossing counts rule out oscillation. A moment bound then excludes infinite limits and ensures that the limiting random variable is integrable.
+
+::: {.semantic-box .qf-result #res-ch14-submart-convergence}
+
+**Theorem 14.8.4 — Submartingale convergence.**
+
+If an integrable submartingale $(X_n)$ satisfies $\sup_n\mathbb{E} X_n^+<\infty$, then $X_n\to X_\infty$ almost surely for a finite integrable random variable $X_\infty$. In particular, every $L^1$-bounded martingale converges almost surely, but not necessarily in $L^1$.
+
+:::
+
+**Proof.** 
+The upcrossing argument makes $\liminf X_n=\limsup X_n$ almost surely in the extended reals. Moreover $\mathbb{E} X_n\ge\mathbb{E} X_0$ by the submartingale property, so
+
+$$
+\sup_n\mathbb{E}|X_n|
+ =\sup_n(2\mathbb{E} X_n^+-\mathbb{E} X_n)
+ \le2\sup_n\mathbb{E} X_n^+-\mathbb{E} X_0<\infty.
+$$
+
+Fatou gives $\mathbb{E}[\liminf_n|X_n|]\le\liminf_n\mathbb{E}|X_n|<\infty$, ruling out infinite limits and establishing integrability. The one-sided stopped walk of Section [14.6](#sec-mart-ui) provides a martingale with bounded $\mathbb{E}|M_n|$ and a.s. convergence to $1$ but no $L^1$ convergence.
+ ∎
+
+### 14.8.5 Martingale convergence in $L^2$
+
+Almost-sure convergence need not preserve expectations. With uniformly bounded second moments, orthogonality of increments gives a stronger Cauchy argument in $L^2$.
+
+::: {.semantic-box .qf-result #res-ch14-l2-convergence}
+
+**Theorem 14.8.5 — $L^2$ martingale convergence.**
+
+If $M$ is a martingale with $\sup_n\mathbb{E} M_n^2<\infty$, then for some $M_\infty\in L^2$, $M_n\to M_\infty$ in $L^2$, in $L^1$, and almost surely.
+
+:::
+
+**Proof.** 
+For $m\ge n$, $\mathbb{E}[M_m\mid\mathcal F_n]=M_n$. The product $M_mM_n$ is integrable by Cauchy–Schwarz, and truncation validates pull-out:
+
+$$
+\mathbb{E}[M_mM_n]=\mathbb{E}[M_n\mathbb{E}(M_m\mid\mathcal F_n)]=\mathbb{E} M_n^2.
+$$
+
+Consequently
+
+<span id="eq-l2-mart-cauchy"></span>
+
+$$
+\boxed{\mathbb{E}[(M_m-M_n)^2]=\mathbb{E} M_m^2-\mathbb{E} M_n^2.}\tag{14.16}
+$$
+
+The numbers $a_n=\mathbb{E} M_n^2$ are nondecreasing and bounded, hence Cauchy. Equation [(14.16)](#eq-l2-mart-cauchy) makes $(M_n)$ Cauchy in the complete space $L^2$. Its $L^2$ limit is also an $L^1$ limit by Cauchy–Schwarz on the probability space. Almost-sure convergence follows from the preceding $L^1$-bounded martingale theorem, and uniqueness of limits in probability identifies the limits.
+ ∎
+
+::: {.semantic-box .qf-result #res-ch14-contraction}
+
+**Proposition 14.8.6 — $L^1$ contraction of conditional expectation.**
+
+For integrable $U,V$ and a sigma-algebra $\mathcal G$,
+
+<span id="eq-conditional-contraction"></span>
+
+$$
+{\|\mathbb{E}[U\mid\mathcal G]-\mathbb{E}[V\mid\mathcal G]\|_1\le\|U-V\|_1.}\tag{14.17}
+$$
+
+:::
+
+**Proof.** 
+This “contraction” is nonexpansive, not necessarily strictly shrinking. Indeed, conditional monotonicity applied to $-|W|\le W\le|W|$ gives $|\mathbb{E}[W\mid\mathcal G]|\le\mathbb{E}[|W|\mid\mathcal G]$; taking expectations and using the tower property proves the claim with $W=U-V$.
+ ∎
+
+If a martingale is UI (in particular, uniformly $L^2$-bounded), then $M_m\to M_\infty$ in $L^1$. For fixed $n$ and all $m\ge n$, $\mathbb{E}[M_m\mid\mathcal F_n]=M_n$. Contraction gives
+
+$$
+\|M_n-\mathbb{E}[M_\infty\mid\mathcal F_n]\|_1\le\|M_m-M_\infty\|_1\to0,
+$$
+
+so the left side is zero. Thus
+
+$$
+\boxed{M_n=\mathbb{E}[M_\infty\mid\mathcal F_n]\quad\text{a.s.}}
+$$
+
+A UI martingale is the evolving conditional prediction of its terminal value.
+
+### 14.8.6 Azuma–Hoeffding: convexity to exponential concentration
+
+The preceding inequalities require only moment bounds. Bounded increments supply extra structure, allowing exponential rather than polynomial control of deviations.
+
+Let $M$ have increments $D_k$ with $\mathbb{E}[D_k\mid\mathcal F_{k-1}]=0$ and $|D_k|\le c_k$ almost surely, where the $c_k$ are deterministic. Write $V=\sum_{k=1}^Nc_k^2$.
+
+::: {.semantic-box .qf-result #res-ch14-azuma}
+
+**Theorem 14.8.7 — Azuma–Hoeffding inequality.**
+
+For $V>0$ and $t>0$,
+
+<span id="eq-azuma"></span>
+
+$$
+{\mathbb P(M_N-M_0\ge t)\le\exp\left(-\frac{t^2}{2V}\right).}\tag{14.18}
+$$
+
+The same bound for $-M$ gives the two-sided estimate $\mathbb P(|M_N-M_0|\ge t)\le2e^{-t^2/(2V)}$. If $V=0$, every increment vanishes almost surely.
+
+:::
+
+**Proof.** 
+**Step 1: convex chord bound.** For $c>0$, $x\in[-c,c]$ has the representation $x=\alpha c+(1-\alpha)(-c)$ with $\alpha=(c+x)/(2c)$. Convexity of $x\mapsto e^{\theta x}$ gives
+
+$$
+\boxed{e^{\theta x}\le\frac{c+x}{2c}e^{\theta c}+\frac{c-x}{2c}e^{-\theta c}.}
+$$
+
+**Step 2: conditional exponential bound.** For $|D|\le c$ with $\mathbb{E}[D\mid\mathcal G]=0$, condition the chord inequality and use linearity:
+
+$$
+\begin{aligned}
+ \mathbb{E}[e^{\theta D}\mid\mathcal G]
+ &\le\frac{c+\mathbb{E}[D\mid\mathcal G]}{2c}e^{\theta c}
+ +\frac{c-\mathbb{E}[D\mid\mathcal G]}{2c}e^{-\theta c}\\
+ &=\cosh(\theta c)\le e^{\theta^2c^2/2}.
+\end{aligned}
+$$
+
+The final bound follows from $\cosh u=\sum_{j\ge0}u^{2j}/(2j)!\le\sum_{j\ge0}u^{2j}/(2^jj!)=e^{u^2/2}$. If $c=0$, it is trivial.
+
+**Step 3: successive conditioning.** Put $R_{N-1}=\sum_{k=1}^{N-1}D_k$, which is $\mathcal F_{N-1}$-measurable. The tower and pull-out properties give
+
+$$
+\begin{aligned}
+ \mathbb{E}\exp\left(\theta\sum_{k=1}^ND_k\right)
+ &=\mathbb{E}\big[e^{\theta R_{N-1}}\mathbb{E}(e^{\theta D_N}\mid\mathcal F_{N-1})\big]\\
+ &\le e^{\theta^2c_N^2/2}\mathbb{E} e^{\theta R_{N-1}}.
+\end{aligned}
+$$
+
+Repeat backward through $\mathcal F_{N-2},\ldots,\mathcal F_0$, eliminating the last increment at each step without assuming independence:
+
+<span id="eq-azuma-mgf"></span>
+
+$$
+\boxed{\mathbb{E}[e^{\theta(M_N-M_0)}]\le e^{\theta^2V/2}.}\tag{14.19}
+$$
+
+**Step 4: exponential Markov inequality.** For $\theta>0$,
+
+$$
+\begin{aligned}
+ \mathbb P(M_N-M_0\ge t)
+ &=\mathbb P(e^{\theta(M_N-M_0)}\ge e^{\theta t})\\
+ &\le e^{-\theta t}\mathbb{E} e^{\theta(M_N-M_0)}
+ \le\exp(-\theta t+\theta^2V/2).
+\end{aligned}
+$$
+
+Minimising the exponent gives $\theta=t/V$ and [(14.18)](#eq-azuma). For the maximal bound, $L_k=\exp(\theta(M_k-M_0))$ is a nonnegative submartingale by conditional Jensen and the zero conditional increment mean. Doob's weak inequality and the exponential-moment estimate yield
+
+$$
+\mathbb P(\max_{k\le N}(M_k-M_0)\ge t)\le e^{-\theta t}\mathbb{E} L_N\le e^{-\theta t+\theta^2V/2}.
+$$
+
+Optimise and apply the same argument to $-M$; a union bound gives the stated two-sided maximal bound $2e^{-t^2/(2V)}$. Bounded increments are stronger than the moment assumptions of Doob's $L^2$ inequality, explaining the exponential tail.
+ ∎
+
+## 14.9 Continuous-time martingales and generator methods {#sec-mart-ctmc}
+
+### 14.9.1 Continuous-time martingales and sample paths
+
+We now transfer conditional-drift arguments to a continuous time parameter. The compensated Poisson process supplies a concrete model with jumps before we study continuous paths in Chapter 15.
+
+Recall Definition [14.2.4](#def-ch14-ct-mart) for continuous-time martingales.
+
+The phrase *continuous time* refers to the real-valued time parameter; it does not require continuous sample paths. The compensated Poisson process has jumps. A process with right-continuous paths and left limits is called *c\`adl\`ag*; finite-state CTMCs are typically c\`adl\`ag.
+
+Recall Proposition [13.5.5](chapter-13.qmd#res-ch13-poisson-moments). For $N_t\sim\mathrm{Poisson}(a)$ with $a=\lambda t$, $\mathbb P(N_t=k)=e^{-a}a^k/k!$. Direct summation gives $\mathbb{E} N_t=a$ and
+
+$$
+\begin{aligned}
+ \mathbb{E}[N_t(N_t-1)]
+ &=\sum_{k=2}^\infty k(k-1)e^{-a}\frac{a^k}{k!}\\
+ &=a^2e^{-a}\sum_{j=0}^\infty\frac{a^j}{j!}=a^2.
+\end{aligned}
+$$
+
+Since $N_t^2=N_t(N_t-1)+N_t$, we have $\mathbb{E} N_t^2=a^2+a$, hence $\operatorname{Var}(N_t)=a=\lambda t$. For $M_t=N_t-\lambda t$,
+
+$$
+\boxed{\mathbb{E} M_t=0,\quad\operatorname{Var}(M_t)=\mathbb{E} M_t^2=\lambda t.}
+$$
+
+Subtracting a deterministic constant changes the mean but not the variance.
+
+### 14.9.2 Conditional increments and a second Poisson martingale
+
+The compensated count removes the mean drift. Squaring it introduces a new deterministic drift, which can also be removed using the conditional second moment of an increment.
+
+For $s<t$, put $K=N_t-N_s\sim\mathrm{Poisson}(\lambda(t-s))$ and $\Delta M=K-\lambda(t-s)$. By independent increments, $K$ is independent of $\mathcal F_s^N$, so
+
+$$
+\mathbb{E}[\Delta M\mid\mathcal F_s^N]=0,\qquad
+ \mathbb{E}[(\Delta M)^2\mid\mathcal F_s^N]=\lambda(t-s).
+$$
+
+Expanding $M_t^2=(M_s+\Delta M)^2$ and conditioning gives $\mathbb{E}[M_t^2\mid\mathcal F_s^N]=M_s^2+\lambda(t-s)$. Therefore
+
+$$
+\boxed{(N_t-\lambda t)^2-\lambda t\quad\text{is a martingale}.}
+$$
+
+This is a precursor to predictable quadratic variation in stochastic calculus.
+
+::: {.semantic-box .qf-reminder}
+
+**Reminder — Ordinary and stochastic integrals.** For an adapted CTMC $X_t$, the expression $\int_0^t(Gf)(X_s)\,ds$ is an *ordinary time integral* along each sample path: it accumulates the drift while the chain occupies its states. By contrast, an Itô integral such as $\int_0^t H_s\,dB_s$ is defined from limits of predictable stochastic sums $\sum_kH_{t_k}(B_{t_{k+1}}-B_{t_k})$, not from ordinary Riemann integration against a differentiable curve. Its construction will be deferred to Unit V.
+
+:::
+
+### 14.9.3 Generator acting on an observable
+
+For a general CTMC, the observable need not be a count. The generator from Chapter 13 identifies the instantaneous drift that must be subtracted.
+
+For a finite-state, time-homogeneous CTMC with generator $G=(g_{ij})$, define the function $Gf$ by matrix multiplication:
+
+<span id="eq-generator-observable"></span>
+
+$$
+\boxed{(Gf)(i)=\sum_jg_{ij}f(j)=\sum_{j\ne i}g_{ij}[f(j)-f(i)].}\tag{14.20}
+$$
+
+The second equality uses the zero row sum $\sum_jg_{ij}=0$. Each rate $g_{ij}$ multiplies the change in the observable $f$ when the chain jumps from $i$ to $j$. Thus $Gf(i)$ is the instantaneous *conditional mean drift* of $f(X_t)$ at state $i$:
+
+$$
+\lim_{h\downarrow0}\frac1h\mathbb{E}[f(X_{t+h})-f(X_t)\mid X_t=i]=(Gf)(i).
+$$
+
+Indeed, the Markov property writes the numerator as $((P(h)-I)f)(i)$; dividing by $h$ and using the finite-state generator limit proves the identity. The notation $(Gf)(i)$ means first apply $G$ to $f$, then evaluate at state $i$.
+
+::: {.semantic-box .qf-example #ex-ch14-machine}
+
+**Example 14.9.1 — Generator acting on a broken-state indicator.**
+
+With working state $W$, broken state $B$, failure rate $\alpha$, repair rate $\beta$, and $f(W)=0$, $f(B)=1$,
+
+$$
+G=\begin{pmatrix}-\alpha&\alpha\\\beta&-\beta\end{pmatrix},\qquad
+ G\begin{pmatrix}0\\1\end{pmatrix}=
+ \begin{pmatrix}\alpha\\-\beta\end{pmatrix}.
+$$
+
+Therefore $(Gf)(W)=\alpha$ and $(Gf)(B)=-\beta$. The first is positive because failure increases the broken-state indicator; the second is negative because repair decreases it.
+
+:::
+
+### 14.9.4 Generator-martingale theorem
+
+Accumulating the instantaneous drift over time gives a candidate compensator. The semigroup identities let us prove that the remaining fluctuation is a martingale.
+
+::: {.semantic-box .qf-result #res-ch14-generator-martingale}
+
+**Theorem 14.9.1 — Generator martingale.**
+
+Let $X$ be a finite-state CTMC with generator $G$ and semigroup $P(t)=e^{tG}$. For every function $f$ on the state space,
+
+<span id="eq-generator-martingale"></span>
+
+$$
+{M_t^f=f(X_t)-f(X_0)-\int_0^t(Gf)(X_u)\,du}\tag{14.21}
+$$
+
+is a continuous-time martingale with respect to its natural filtration.
+
+:::
+
+**Proof.** 
+Both $f$ and $Gf$ are bounded because the state space is finite; hence integrability and adaptedness hold on each finite horizon. Fix $s<t$. The Markov property gives
+
+$$
+\mathbb{E}[f(X_t)-f(X_s)\mid\mathcal F_s]
+ =\big(P(t-s)f-f\big)(X_s).
+$$
+
+Boundedness permits conditional Fubini: testing the proposed integral of conditional expectations on each $A\in\mathcal F_s$ and applying ordinary Fubini proves the defining integral identity. The Markov property then yields
+
+$$
+\begin{aligned}
+ &\mathbb{E}\left[\int_s^t(Gf)(X_u)\,du\,\middle|\,\mathcal F_s\right]\\
+ &\quad=\int_s^t(P(u-s)Gf)(X_s)\,du
+ =\left(\int_0^{t-s}P(v)Gf\,dv\right)(X_s).
+\end{aligned}
+$$
+
+For a finite-state semigroup, $\frac{d}{dv}P(v)f=P(v)Gf$, so the integral equals $(P(t-s)f-f)(X_s)$ by the fundamental theorem of calculus. Subtracting shows $\mathbb{E}[M_t^f-M_s^f\mid\mathcal F_s]=0$. Thus the change in the observable decomposes as accumulated predictable drift plus a martingale fluctuation.
+ ∎
+
+### 14.9.5 Dynkin's formula and the two-state machine
+
+Taking expectations removes the martingale fluctuation, giving a practical method for calculating expected observables without finding the entire transition law.
+
+::: {.semantic-box .qf-result #res-ch14-dynkin}
+
+**Corollary 14.9.2 — Dynkin's formula.**
+
+For a finite-state CTMC starting at $i$ and a function $f$ on its state space,
+
+<span id="eq-dynkin"></span>
+
+$$
+{\mathbb{E}_i[f(X_t)]=f(i)+\mathbb{E}_i\int_0^t(Gf)(X_s)\,ds.}\tag{14.22}
+$$
+
+:::
+
+**Proof.** 
+Take expectations in [(14.21)](#eq-generator-martingale); the martingale begins at zero.
+ ∎
+
+For the two-state machine above, put $m(t)=\mathbb P(X_t=B)=\mathbb{E}[f(X_t)]$. The identity $(Gf)(i)=\alpha-(\alpha+\beta)f(i)$ gives
+
+$$
+m'(t)=\alpha-(\alpha+\beta)m(t),
+$$
+
+whose solution is
+
+$$
+\boxed{m(t)=\frac{\alpha}{\alpha+\beta}
+ +\left(m(0)-\frac{\alpha}{\alpha+\beta}\right)e^{-(\alpha+\beta)t}.}
+$$
+
+This recovers the stationary broken-state probability and exponential relaxation from Section [13.4](chapter-13.qmd#sec-iii-ctmc-semigroup) without explicitly exponentiating the transition matrix.
+
+### 14.9.6 The $M/M/\infty$ mean from a generator
+
+The generator approach can also recover the mean of a countably infinite queue, but unbounded observables require a careful localisation argument.
+
+For an immigration–death process with arrival rate $\lambda$ and individual service rate $\mu$, the generator acting on $f(n)=n$ gives
+
+$$
+(Gf)(n)=\lambda[f(n+1)-f(n)]+n\mu[f(n-1)-f(n)]=\lambda-\mu n.
+$$
+
+This $f$ is unbounded, so the finite-state proof above must be extended. If $X_0=x_0<\infty$, then $X_t\le x_0+A(t)$, where $A(t)$ is a Poisson arrival count; hence $\mathbb{E}\int_0^tX_sds\le x_0t+\lambda t^2/2<\infty$. Let $R>x_0$ and stop upon first reaching level $R$. The stopped process is a finite-state CTMC on $\{0,\ldots,R\}$ with $R$ absorbing, so its bounded Dynkin formula applies to $f(n)=n$. Before hitting $R$ its generator agrees with the original generator. The stopped process is bounded above by $x_0+A(t)$, and its drift integral by $\int_0^t(\lambda+\mu(x_0+A(s)))\,ds$, both integrable. Since only finitely many arrivals occur on a finite horizon, the stopping times eventually exceed that horizon on almost every path. DCT therefore justifies the formula for the unbounded $f(n)=n$. Writing $m(t)=\mathbb{E} X_t$ yields the integral equation $m(t)=x_0+\int_0^t(\lambda-\mu m(s))\,ds$ by Fubini. Thus $m$ is absolutely continuous, hence continuous; the continuous integrand then gives
+
+$$
+m'(t)=\lambda-\mu m(t),\qquad
+ \boxed{m(t)=\frac\lambda\mu+\left(x_0-\frac\lambda\mu\right)e^{-\mu t}.}
+$$
+
+This agrees with the transient distribution computed by Poisson thinning in Section [13.8.4](chapter-13.qmd#sec-iii-mminfty-transient).
+
+### 14.9.7 Continuous-time bounded stopping and stopped Dynkin's formula
+
+To use Dynkin's identity for hitting problems, we must evaluate it at random times. Approximating a bounded stopping time on discrete grids connects this step to the earlier optional-stopping theorem.
+
+::: {.semantic-box .qf-result #res-ch14-stopped-dynkin}
+
+**Corollary 14.9.3 — Stopped Dynkin formula.**
+
+Let $X$ be a finite-state CTMC starting at $i$, $f$ a real function on its state space and $T$ a stopping time. For every finite $t\ge0$,
+
+<span id="eq-stopped-dynkin"></span>
+
+$$
+{\mathbb{E}_i[f(X_{T\wedge t})]
+ =f(i)+\mathbb{E}_i\int_0^{T\wedge t}(Gf)(X_s)\,ds.}\tag{14.23}
+$$
+
+:::
+
+**Proof.** 
+In a finite-state chain, $|M_s^f|\le2\|f\|_\infty+t\|Gf\|_\infty$ for $s\le t$. For a stopping time $\tau\le t$, define $\tau_m=2^{-m}t\lceil 2^m\tau/t\rceil$ when $t>0$ (the case $t=0$ is immediate). Then $\tau_m\downarrow\tau$, $\tau_m\le t$, and $\{\tau_m\le kt2^{-m}\}=\{\tau\le kt2^{-m}\}\in\mathcal F_{kt2^{-m}}$, so these are stopping times on the sampled grid. Optional stopping on the sampled discrete martingale gives $\mathbb{E} M_{\tau_m}^f=0$. Right-continuity yields $M_{\tau_m}^f\to M_\tau^f$ almost surely, while the deterministic bound permits DCT. Thus $\mathbb{E} M_\tau^f=0$.
+
+Taking $\tau=T\wedge t$ in the martingale identity proves the stated formula.
+ ∎
+
+If $T<\infty$ a.s. and $\mathbb{E}_iT<\infty$, bounded $f,Gf$ permit DCT as $t\to\infty$, replacing $T\wedge t$ by $T$.
+
+### 14.9.8 Continuous-time gambler's ruin and a Poisson equation
+
+The stopped formula reduces hitting problems to equations for the generator, the continuous-time counterparts of the discrete harmonic and expected-time equations.
+
+Let $X_t$ be a CTMC on $\{0,1,\ldots,L\}$, absorbing at $0$ and $L$, with equal jump rates $r>0$ upward and downward in every interior state. Let $T$ be absorption time. The observable $f(i)=i$ satisfies $Gf=0$ in the interior and on the absorbing boundaries, so $X_t$ is a bounded martingale. For $g(i)=i(L-i)$,
+
+$$
+(Gg)(i)=r[g(i+1)-g(i)]+r[g(i-1)-g(i)]=-2r
+$$
+
+in the interior. Hence stopped Dynkin gives
+
+$$
+\mathbb{E}_i[g(X_{T\wedge t})]=g(i)-2r\mathbb{E}_i[T\wedge t].
+$$
+
+Since $g\ge0$, $\mathbb{E}_i[T\wedge t]\le g(i)/(2r)$; MCT implies $\mathbb{E}_iT<\infty$ and $T<\infty$ a.s. DCT gives $\mathbb{E}_i[g(X_T)]=0$, so $\mathbb{E}_iT=g(i)/(2r)$. Applying bounded optional stopping to $X_{T\wedge t}$ and then DCT as $t\to\infty$ gives $i=\mathbb{E}_iX_T=L\mathbb P_i(X_T=L)$. Thus
+
+<span id="eq-ctmc-ruin"></span>
+
+$$
+\boxed{\mathbb P_i(X_T=L)=\frac iL,\qquad
+ \mathbb{E}_iT=\frac{i(L-i)}{2r}.}\tag{14.24}
+$$
+
+More generally, for a finite-state chain, hitting probabilities $h$ for exit from an interior region $D$ solve $Gh=0$ inside $D$ with prescribed boundary values (a Dirichlet problem). Expected exit times $u$, when finite, solve $Gu=-1$ inside $D$ and $u=0$ on the exit boundary (a Poisson equation). Both follow from first-step analysis or stopped Dynkin.
+
+### 14.9.9 Conditional terminal payoffs and the backward equation
+
+Finally, instead of predicting a present observable, we forecast a payoff at a fixed future time. This combines the conditional-expectation martingale with the CTMC semigroup and anticipates derivative pricing.
+
+Let $h(X_T)$ be a terminal payoff for a finite-state CTMC at fixed maturity $T$. Define
+
+$$
+v(t,i)=(P(T-t)h)(i),\qquad0\le t\le T.
+$$
+
+The finite-dimensional semigroup derivative implies the backward terminal-value equation
+
+$$
+\boxed{\partial_t v(t,i)+(Gv(t,\cdot))(i)=0,\qquad v(T,i)=h(i).}
+$$
+
+Also $V_t=v(t,X_t)$ is a martingale: for $s\le t\le T$,
+
+$$
+\begin{aligned}
+ \mathbb{E}[V_t\mid\mathcal F_s]
+ &=(P(t-s)v(t,\cdot))(X_s)\\
+ &=(P(t-s)P(T-t)h)(X_s)=V_s.
+\end{aligned}
+$$
+
+Financial pricing analogues typically involve a risk-neutral probability measure and discounted values; the construction does not imply real-world undiscounted prices are martingales.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis — From information to fair stochastic dynamics.**
+Conditional expectation uses the information in a filtration to define the best available forecast. Martingale differences remove conditional drift; predictable transforms and stopping times specify decisions without foresight. Optional stopping and convergence theorems specify when expectations may pass to limits. Generator compensation extends the same ideas to continuous time.
+
+| **Object or theorem** | **Mathematical interpretation and hypotheses** |
+| --- | --- |
+| Martingale | Adapted, $L^1$, zero conditional drift; constant unconditional mean is insufficient. |
+| Predictable transform | $\Gamma_n=\sum_{k\le n}H_k\Delta M_k$ remains a martingale for bounded predictable holdings. |
+| Bounded optional stopping | $T\le N$ deterministic gives $\mathbb{E} M_T=\mathbb{E} M_0$ without a limit. |
+| Unbounded stopping | Almost-surely finite $T$ plus UI of the stopped family gives $L^1$ convergence and expectation interchange. |
+| Doob maximal inequalities | Control running maxima by terminal moments, not just the terminal event. |
+| Upcrossing inequality | Controls oscillations and proves a.s. convergence for $L^1$-bounded martingales. |
+| $L^2$ convergence | Uniform second moments combined with martingale orthogonality yield $L^2$, $L^1$, and a.s. convergence. |
+| Azuma–Hoeffding | Bounded martingale differences imply Gaussian-type tail bounds without independence. |
+| Generator martingale | Subtract $\int_0^tGf(X_s)ds$ from $f(X_t)-f(X_0)$ to remove conditional drift. |
+| Dynkin's formula | Generator equations $Gh=0$ and $Gu=-1$ encode hitting probabilities and expected exit times. |
+
+**Convergence hierarchy.** On probability spaces, $L^p\to L^q\to$ probability for $p>q\ge1$, and a.s. convergence implies convergence in probability. UI plus probability convergence upgrades to $L^1$. Uniform $L^2$ boundedness alone does not imply convergence for arbitrary sequences, but does for martingales.
+
+**Two contrasting stopping problems.** A fair walk stopped between *two* boundaries has bounded stopped values and gives $\mathbb P_i(\tau_L<\tau_0)=i/L$ and $\mathbb{E}_iT=i(L-i)$. Stopping a fair walk only at its first hit of $+1$ gives $S_{T\wedge n}\to1$ almost surely while $\mathbb{E} S_{T\wedge n}=0$ for all $n$; the family is not UI.
+
+**Bridge to Chapter 15.** Brownian motion provides a continuous-path Gaussian martingale. Its quadratic variation underpins Itô calculus, extending the compensation, stopping and generator ideas developed here.
+
+:::

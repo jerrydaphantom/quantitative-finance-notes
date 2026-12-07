@@ -5,7 +5,7 @@ number-sections: false
 
 <span id="app-asymptotics"></span>
 
-This appendix develops the probability results underlying the logistic MLE limit in Section [7.5](../unit-02/chapter-07.qmd#sec-logistic-inference), including independent triangular arrays, the continuous mapping and Slutsky theorems, and the delta method. The treatment is finite-dimensional. We use standard measure-theoretic integration results (dominated and monotone convergence, Fubini–Tonelli), the Borel–Cantelli lemma, and Fourier inversion for smooth compactly supported functions. These foundational results are used as prerequisites, not proved here. A proof of weak compactness for arbitrary tight families of laws is also outside the scope; where needed it is identified explicitly. Related probabilistic constructions in Chapters 14 and 15 are retained.
+This appendix develops the probability results underlying the logistic MLE limit in Section [7.5](../unit-02/chapter-07.qmd#sec-logistic-inference), including independent triangular arrays, the continuous mapping and Slutsky theorems, and the delta method. The treatment is finite-dimensional. We use standard measure-theoretic integration results (dominated and monotone convergence, Fubini–Tonelli), the Borel–Cantelli lemma, and Fourier inversion for smooth compactly supported functions. These foundational results are used as prerequisites, not proved here. A proof of weak compactness for arbitrary tight families of laws is also outside the scope; where needed it is identified explicitly. For an event $A$, $\mathbf1_A$ denotes its indicator, equal to one on $A$ and zero otherwise, as in Unit III. Related probabilistic constructions are developed in [Chapter 14](../unit-03/chapter-14.qmd) and [Chapter 15](../unit-03/chapter-15.qmd).
 
 ## C.1 Modes of convergence {#appsec-asym-modes}
 
@@ -197,7 +197,7 @@ An independent-array weak law also follows when centred row terms have $n^{-2}\s
 
 **Definition C.4.1 — Characteristic function.**
 
-The characteristic function of a random vector $X$ is $\phi_X(t)=\mathbb{E}[e^{\mathrm i t^\top X}]$, $t\in\mathbb{R}^d$. It exists without moment assumptions, is continuous by dominated convergence, and $\phi_X(0)=1$, $|\phi_X(t)|\le1$. Independence gives $\phi_{X+Y}(t)=\phi_X(t)\phi_Y(t)$.
+The characteristic function of a random vector $X$ is $\varphi_X(t)=\mathbb{E}[e^{\mathrm i t^\top X}]$, $t\in\mathbb{R}^d$. It exists without moment assumptions, is continuous by dominated convergence, and $\varphi_X(0)=1$, $|\varphi_X(t)|\le1$. Independence gives $\varphi_{X+Y}(t)=\varphi_X(t)\varphi_Y(t)$.
 
 :::
 
@@ -205,14 +205,14 @@ The characteristic function of a random vector $X$ is $\phi_X(t)=\mathbb{E}[e^{\
 
 **Theorem C.4.2 — Characteristic-function convergence to a known law.**
 
-If $\phi_{X_n}(t)\to\phi_X(t)$ for every $t$, then $X_n\xrightarrow{d}X$. The converse holds as well. In particular, characteristic functions determine distributions.
+If $\varphi_{X_n}(t)\to\varphi_X(t)$ for every $t$, then $X_n\xrightarrow{d}X$. The converse holds as well. In particular, characteristic functions determine distributions.
 
 :::
 
 **Proof.** The converse follows by applying weak convergence to the real and imaginary parts of the exponential. For the forward implication, first establish tightness. Let $T\sim N_d(0,I)$, independent of all variables. Gaussian integration and Fubini give
 
 $$
-\mathbb{E}[1-e^{-\delta^2\|X_n\|^2/2}]=\mathbb{E}_T[1-\operatorname{Re}\phi_{X_n}(\delta T)].
+\mathbb{E}[1-e^{-\delta^2\|X_n\|^2/2}]=\mathbb{E}_T[1-\operatorname{Re}\varphi_{X_n}(\delta T)].
 $$
 
 For each $\delta>0$, dominated convergence gives the limit $\mathbb{E}[1-e^{-\delta^2\|X\|^2/2}]$, which tends to zero as $\delta\downarrow0$. On $\{\|X_n\|>1/\delta\}$ the integrand on the left is at least $1-e^{-1/2}>0$. This bounds the limsup tail and yields tightness (enlarge the radius for finitely many initial $n$).
@@ -220,7 +220,7 @@ For each $\delta>0$, dominated convergence gives the limit $\mathbb{E}[1-e^{-\de
 For $f\in C_c^\infty(\mathbb{R}^d)$ define $\widehat f(t)=\int e^{-\mathrm i t^\top x}f(x)\,dx$. Its Fourier transform is integrable, by repeated integration by parts. Fourier inversion and Fubini give
 
 $$
-\mathbb{E} f(X_n)=(2\pi)^{-d}\int\widehat f(t)\phi_{X_n}(t)\,dt
+\mathbb{E} f(X_n)=(2\pi)^{-d}\int\widehat f(t)\varphi_{X_n}(t)\,dt
  \longrightarrow\mathbb{E} f(X).
 $$
 
@@ -228,7 +228,7 @@ For a general bounded continuous $f$, select a large ball so that the probabilit
 
 ::: {.semantic-box .qf-reminder}
 
-**General Lévy continuity theorem.** A pointwise limit $\phi$ of characteristic functions that is continuous at zero is itself a characteristic function, and the laws converge weakly to that law. To extend the proof above, the same Gaussian tightness argument uses continuity of $\phi$ at zero. Invoke the standard weak compactness theorem for tight probability laws on $\mathbb{R}^d$ (Prokhorov's theorem, quoted), extract a weakly convergent subsequence and identify its characteristic function as $\phi$. Uniqueness and the subsequence argument give the full convergence. The known-limit version proved above suffices for the CLTs below.
+**General Lévy continuity theorem.** A pointwise limit $\varphi$ of characteristic functions that is continuous at zero is itself a characteristic function, and the laws converge weakly to that law. To extend the proof above, the same Gaussian tightness argument uses continuity of $\varphi$ at zero. Invoke the standard weak compactness theorem for tight probability laws on $\mathbb{R}^d$ (Prokhorov's theorem, quoted), extract a weakly convergent subsequence and identify its characteristic function as $\varphi$. Uniqueness and the subsequence argument give the full convergence. The known-limit version proved above suffices for the CLTs below.
 
 :::
 
@@ -238,7 +238,7 @@ For a general bounded continuous $f$, select a large ball so that the probabilit
 
 **Lemma C.5.1 — Second-order characteristic-function expansion.**
 
-If $Z$ is centred scalar with $\mathbb{E} Z^2=s^2<\infty$, then $\phi_Z(t)=1-s^2t^2/2+o(t^2)$ as $t\to0$.
+If $Z$ is centred scalar with $\mathbb{E} Z^2=s^2<\infty$, then $\varphi_Z(t)=1-s^2t^2/2+o(t^2)$ as $t\to0$.
 
 :::
 
@@ -256,7 +256,7 @@ $$
 
 :::
 
-**Proof.** Let $Z_i=X_i-\mu$. The characteristic function of $n^{-1/2}\sum_iZ_i$ is $[\phi_Z(t/\sqrt n)]^n$. By Lemma [C.5.1](#lem-app-cf-expansion), this equals
+**Proof.** Let $Z_i=X_i-\mu$. The characteristic function of $n^{-1/2}\sum_iZ_i$ is $[\varphi_Z(t/\sqrt n)]^n$. By Lemma [C.5.1](#lem-app-cf-expansion), this equals
 
 $$
 \left[1-\frac{s^2t^2}{2n}+o(n^{-1})\right]^n\longrightarrow e^{-s^2t^2/2}.
@@ -274,7 +274,7 @@ For random vectors in $\mathbb{R}^d$, $X_n\xrightarrow{d}X$ if and only if $a^\t
 
 :::
 
-**Proof.** The forward implication follows by composing any bounded continuous scalar test function with the continuous linear map $x\mapsto a^\top x$. For the converse, take the scalar characteristic function of each projection at argument $1$: $\phi_{X_n}(a)=\phi_{a^\top X_n}(1)\to\phi_{a^\top X}(1)=\phi_X(a)$. Apply Theorem [C.4.2](#thm-app-levy-known). ∎
+**Proof.** The forward implication follows by composing any bounded continuous scalar test function with the continuous linear map $x\mapsto a^\top x$. For the converse, take the scalar characteristic function of each projection at argument $1$: $\varphi_{X_n}(a)=\varphi_{a^\top X_n}(1)\to\varphi_{a^\top X}(1)=\varphi_X(a)$. Apply Theorem [C.4.2](#thm-app-levy-known). ∎
 
 ::: {.semantic-box .qf-result #stmt-app-c-multivariate-i-i-d-central-limit-theorem}
 
@@ -316,7 +316,7 @@ $$
 
 Take the limsup as $n\to\infty$, then $\varepsilon\downarrow0$, to obtain $\sum_i|r_{ni}|\to0$. Also $v_{ni}\le\varepsilon^2+\mathbb{E}[\xi_{ni}^2\mathbf1_{\{|\xi_{ni}|>\varepsilon\}}]$, so $\max_i v_{ni}\to0$.
 
-By centring, $\phi_{\xi_{ni}}(t)=1+u_{ni}$ with $u_{ni}=-t^2v_{ni}/2+r_{ni}$. Thus $\max_i|u_{ni}|\to0$, $\sum_i|u_{ni}|=O(1)$, and $\sum_i|u_{ni}|^2\le\max_i|u_{ni}|\sum_i|u_{ni}|\to0$. For sufficiently large $n$ the local complex logarithm yields
+By centring, $\varphi_{\xi_{ni}}(t)=1+u_{ni}$ with $u_{ni}=-t^2v_{ni}/2+r_{ni}$. Thus $\max_i|u_{ni}|\to0$, $\sum_i|u_{ni}|=O(1)$, and $\sum_i|u_{ni}|^2\le\max_i|u_{ni}|\sum_i|u_{ni}|\to0$. For sufficiently large $n$ the local complex logarithm yields
 
 $$
 \sum_i\log(1+u_{ni})=\sum_i u_{ni}+O\left(\sum_i|u_{ni}|^2\right)\to-t^2s^2/2.

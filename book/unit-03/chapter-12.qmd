@@ -1,0 +1,1702 @@
+---
+title: "Chapter 12 — Long-Run Behaviour of Markov Chains"
+number-sections: false
+---
+
+<span id="chap-markov-long-run"></span>
+
+**Motivation.** Chapter 11 established how transition laws determine the evolution of a Markov chain. We now ask which states can be reached, whether they are visited again, when an equilibrium exists, and whether distributions or empirical averages converge to it. These questions distinguish properties of the transition kernel from properties of a particular path or initial law.
+
+**Scope.** We develop communication, recurrence and return cycles, periodicity, stationary distributions, convergence and time averages for finite chains. We then study reversibility, hitting-time equations, conditioning on successful absorption, and the absorbing-chain fundamental matrix.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 12.1 | Accessibility, communication and closed classes. |
+| 12.2 | Recurrence, stopping times, positive recurrence and Kac's formula. |
+| 12.3 | Periodicity and possible return lengths. |
+| 12.4 | Existence and uniqueness of stationary distributions. |
+| 12.5 | Distributional convergence and the ergodic theorem. |
+| 12.6 | Reversibility, probability flows and detailed balance. |
+| 12.7 | Hitting probabilities, first-step analysis and conditional laws. |
+| 12.8 | Absorbing chains, fundamental matrices and absorption moments. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Unless stated otherwise, $(X_n)_{n\geq0}$ is time-homogeneous on a finite state space $S=\{1,\ldots,d\}$ with row-stochastic matrix $P=(p_{ij})$. The natural filtration is $\mathcal F_n=\sigma(X_0,\ldots,X_n)$. Write $\mathbb P_i$ and $\mathbb{E}_i$ for probability and expectation under the law started at $i$, and $\mu_n=\mu_0P^n$ for its actual marginal law. A stationary row probability vector satisfies $\pi P=\pi$; the initial law need not be stationary. The symbol $\mathbf1$ denotes a column of ones of appropriate dimension.
+
+## 12.1 Accessibility, communication and closed classes {#sec-iii-communication}
+
+::: {.semantic-box .qf-definition #def-ch12-access}
+
+**Definition 12.1.1 — Accessibility and communication.**
+
+For $i,j\in S$, write $i\to j$ (*$j$ is accessible from $i$*) if there exists $n\geq0$ for which $(P^n)_{ij}>0$. We allow $n=0$, since $P^0=I$. Two states *communicate*, denoted $i\leftrightarrow j$, if $i\to j$ and $j\to i$.
+
+:::
+
+Communication is an equivalence relation: reflexivity follows from $P^0=I$, symmetry is built into the definition, and transitivity follows by concatenating positive-probability paths. The resulting equivalence classes are called *communicating classes*. A chain is **irreducible** when the entire state space is one communicating class; otherwise it is **reducible**. In graph language, an irreducible finite chain has a strongly connected directed transition graph (arrows correspond to strictly positive entries).
+
+::: {.semantic-box .qf-definition #def-ch12-closed}
+
+**Definition 12.1.2 — Closed sets.**
+
+A subset $C\subseteq S$ is *closed* if no one-step transition can leave it:
+
+<span id="eq-iii-closed-class"></span>
+
+$$
+p_{ij}=0\qquad (i\in C,\ j\notin C).\tag{12.1}
+$$
+
+:::
+
+Consequently, once a trajectory enters a closed set, it stays there. A closed communicating class is a self-contained irreducible chain when viewed on its own state space.
+
+::: {.semantic-box .qf-example #ex-ch12-classes}
+
+**Example 12.1.1 — A reducible three-state chain.**
+
+Consider
+
+<span id="eq-iii-class-example"></span>
+
+$$
+P=\begin{pmatrix}0.5&0.5&0\\0.5&0.5&0\\1&0&0\end{pmatrix}.\tag{12.2}
+$$
+
+States $1$ and $2$ communicate and form a closed class $\{1,2\}$. State $3$ can reach $1$ but cannot be reached from either $1$ or $2$; $\{3\}$ is a nonclosed class. The chain is reducible.
+
+:::
+
+<span id="fig-iii-communicating-classes"></span>
+
+![](figures/figure_12.1_communicating_classes.png){fig-alt="Figure 12.1 — communicating classes"}
+
+**Figure 12.1.** State 3 leads into the closed communicating class $\{1,2\}$ (dashed boundary) but cannot be reached again.
+
+## 12.2 Recurrence, stopping times and return cycles {#sec-iii-recurrence}
+
+### 12.2.1 First hitting and first return times
+
+::: {.semantic-box .qf-definition #def-ch12-return}
+
+**Definition 12.2.1 — Hitting and return times.**
+
+For $A\subseteq S$, define its *hitting time* $\tau_A=\inf\{n\geq0:X_n\in A\}$, with $\inf\varnothing=\infty$. For a particular state $i$, the *strictly positive first return time* is
+
+<span id="eq-iii-return-time"></span>
+
+$$
+T_i^+=\inf\{n\geq1:X_n=i\}.\tag{12.3}
+$$
+
+:::
+
+When $X_0=i$, the first hitting time of $\{i\}$ is $0$, but the first return time need not be finite.
+
+::: {.semantic-box .qf-definition #def-ch12-return-prob}
+
+**Definition 12.2.2 — Eventual return probability.**
+
+Define the eventual-return probability
+
+$$
+f_{ii}=\mathbb P_i(T_i^+<\infty).
+$$
+
+A state is **recurrent** if $f_{ii}=1$ and **transient** if $f_{ii}<1$. This concerns eventual return, not immediate self-transition: $p_{ii}$ can be zero for a recurrent state.
+
+:::
+
+### 12.2.2 Stopping times and conditional expectations
+
+The sigma-algebra, measurability, and filtration language was already introduced in Section [6.5](../unit-02/chapter-06.qmd#sec-filtration-validation) of Chapter 6. We recall only what our proofs require. The natural filtration $\mathcal F_t=\sigma(X_0,\ldots,X_t)$ is increasing: $\mathcal F_t\subseteq\mathcal F_{t+1}$.
+
+::: {.semantic-box .qf-definition #def-ch12-stopping}
+
+**Definition 12.2.3 — Stopping time.**
+
+A discrete random time $T$ taking values in $\{0,1,\ldots\}\cup\{\infty\}$ is a *stopping time* if
+
+<span id="eq-iii-stopping-time"></span>
+
+$$
+\{T\leq t\}\in\mathcal F_t\quad\text{for every }t.\tag{12.4}
+$$
+
+:::
+
+Hence $\{T>t\}\in\mathcal F_t$ by closure under complements. This last detail is crucial: at time $t$ one can determine whether the stopping event has already occurred. Hitting times and first return times are stopping times for the natural filtration; the time of a *last* visit generally is not.
+
+::: {.semantic-box .qf-definition #def-ch12-conditional-expectation}
+
+**Definition 12.2.4 — Conditional expectation.**
+
+For integrable $Y$, its conditional expectation $Z=\mathbb{E}[Y\mid\mathcal F_t]$ is the integrable $\mathcal F_t$-measurable random variable unique up to almost-sure equality and characterised by
+
+<span id="eq-iii-conditional-def"></span>
+
+$$
+\mathbb{E}[\mathbf1_A Z]=\mathbb{E}[\mathbf1_A Y]\qquad(A\in\mathcal F_t).\tag{12.5}
+$$
+
+:::
+
+By first proving this identity for finite linear combinations of indicators and then approximating bounded measurable functions by simple functions, we obtain the **pull-out identity**: for bounded, $\mathcal F_t$-measurable $H$,
+
+<span id="eq-iii-pullout"></span>
+
+$$
+\boxed{\mathbb{E}\!\left[H\mathbb{E}[Y\mid\mathcal F_t]\right]=\mathbb{E}[HY].}\tag{12.6}
+$$
+
+The same reasoning applies under $\mathbb P_i$. This is an application of the *defining property* of conditional expectation (closely related to the tower property); it is not an optional stopping theorem. For nonnegative summands we may exchange expectation and a countable sum by *Tonelli's theorem*. If the sum is absolutely integrable, ordinary Fubini interchange also applies.
+
+### 12.2.3 The strong Markov property
+
+The ordinary (sometimes called *simple* or *weak*) Markov property conditions at each *deterministic* time $t$:
+
+$$
+\mathbb{E}[g(X_{t+n})\mid\mathcal F_t]=(P^n g)(X_t),\qquad
+ (P^ng)(i)=\sum_j(P^n)_{ij}g(j).
+$$
+
+::: {.semantic-box .qf-definition #def-ch12-stopped-sigma}
+
+**Definition 12.2.5 — Stopped sigma-algebra.**
+
+For a stopping time $T$, define $\mathcal F_T=\{A\in\mathcal F:A\cap\{T\leq t\}\in\mathcal F_t\text{ for every }t\}$. It describes the information available when the stopping time occurs.
+
+:::
+
+::: {.semantic-box .qf-result #res-ch12-strong-markov}
+
+**Theorem 12.2.6 — Strong Markov property.**
+
+The *strong Markov property* replaces that fixed time with a *stopping time* $T$. On $\{T<\infty\}$, for any bounded function $g:S\to\mathbb{R}$ and any fixed $n\geq0$,
+
+<span id="eq-iii-strong-markov"></span>
+
+$$
+\mathbb{E}[g(X_{T+n})\mid\mathcal F_T]=(P^ng)(X_T).\tag{12.7}
+$$
+
+The formula means the process restarts from the random state $X_T$ after $T$, with no additional dependence on the stopped history.
+
+:::
+
+**Proof.**  Let $A\in\mathcal F_T$ and let $g$ be bounded. Partition by the value of $T$:
+
+$$
+\begin{aligned}\mathbb{E}[\mathbf1_{A\cap\{T<\infty\}}g(X_{T+n})]
+ &=\sum_{t=0}^{\infty}\mathbb{E}[\mathbf1_{A\cap\{T=t\}}g(X_{t+n})]\\
+ &=\sum_{t=0}^{\infty}\mathbb{E}[\mathbf1_{A\cap\{T=t\}}(P^ng)(X_t)]\\
+ &=\mathbb{E}[\mathbf1_{A\cap\{T<\infty\}}(P^ng)(X_T)].\end{aligned}
+$$
+
+Indeed $A\cap\{T=t\}\in\mathcal F_t$ by the definition of $\mathcal F_T$, so the ordinary Markov property applies in the middle line. When $T=\infty$, interpret both sides after multiplication by $\mathbf1_{\{T<\infty\}}$, with the products defined as zero there. The sums are absolutely integrable because $g$ is bounded and the events $\{T=t\}$ are disjoint. The last equality for every $A\in\mathcal F_T$ is exactly the defining characterisation of the conditional expectation in [(12.7)](#eq-iii-strong-markov). To obtain the corresponding statement for a *finite string* $(X_{T+1},\ldots,X_{T+m})$, apply the same partition argument to a bounded function of the string and the fixed-time finite-dimensional Markov property.  ∎
+
+::: {.semantic-box .qf-warning}
+
+**What strong Markov does not assert.** The process after $T$ is not necessarily *unconditionally* independent of the past: its starting state $X_T$ may be random and dependent on the history. The conditional future law is that of the original chain *started from $X_T$*. If $T_i^+<\infty$, then $X_{T_i^+}=i$, and this particular stopping-time restart always begins at state $i$.
+
+:::
+
+### 12.2.4 Visit counts and the recurrence criterion
+
+Starting from $i$, define the total visit count $N_i=\sum_{n=0}^{\infty}\mathbf1_{\{X_n=i\}}\in\{1,2,\ldots,\infty\}$. Define successive return times $\tau_0=0$ and $\tau_{k+1}=\inf\{n>\tau_k:X_n=i\}$, with $\infty$ allowed. The first visit at time zero is certain. By the strong Markov property, whenever $\tau_k<\infty$, the chance of another return equals the same $f_{ii}$, independent of the information accumulated before $\tau_k$. Induction yields
+
+<span id="eq-iii-visit-tail"></span>
+
+$$
+\boxed{\mathbb P_i(N_i\geq k)=f_{ii}^{\,k-1},\qquad k\geq1.}\tag{12.8}
+$$
+
+If $f_{ii}<1$, subtract successive tail probabilities:
+
+<span id="eq-iii-visits-geom"></span>
+
+$$
+\boxed{\mathbb P_i(N_i=k)=(1-f_{ii})f_{ii}^{k-1},\qquad
+\mathbb{E}_i[N_i]=\frac{1}{1-f_{ii}}.}\tag{12.9}
+$$
+
+The mean follows either from the geometric series or the tail-sum formula $\mathbb{E}[N_i]=\sum_{k\geq1}\mathbb P(N_i\geq k)$. If $f_{ii}=1$, [(12.8)](#eq-iii-visit-tail) shows that every finite number of returns occurs almost surely, hence $N_i=\infty$ almost surely.
+
+On the other hand, Tonelli's theorem applies to the nonnegative indicators and gives
+
+<span id="eq-iii-green-series"></span>
+
+$$
+\boxed{\mathbb{E}_i[N_i]=\sum_{n=0}^{\infty}\mathbb P_i(X_n=i)
+=\sum_{n=0}^{\infty}(P^n)_{ii}.}\tag{12.10}
+$$
+
+Combining these calculations establishes the *return-probability series criterion*:
+
+::: {.semantic-box .qf-result #res-ch12-return-criterion}
+
+**Proposition 12.2.7 — Return-probability series criterion.**
+
+<span id="eq-iii-recurrence-criterion"></span>
+
+$$
+\begin{aligned}
+ i\text{ transient}&\iff\sum_{n\geq0}(P^n)_{ii}<\infty,\\
+ i\text{ recurrent}&\iff\sum_{n\geq0}(P^n)_{ii}=\infty.
+\end{aligned}\tag{12.11}
+$$
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch12-transient}
+
+**Example 12.2.1 — Transient and absorbing states.**
+
+In $P=\begin{pmatrix}0.7&0.3\\0&1\end{pmatrix}$, state 2 is absorbing. Starting in state 1, $(P^n)_{11}=0.7^n$, so $\mathbb{E}_1[N_1]=\sum_{n\geq0}0.7^n=1/0.3=10/3$; state 1 is transient. State 2 is recurrent because $p_{22}=1$.
+
+:::
+
+::: {.semantic-box .qf-result #res-ch12-recurrence-is-a-class-property}
+
+**Theorem 12.2.8 — Recurrence is a class property.**
+
+If $i\leftrightarrow j$, then $i$ and $j$ are either both recurrent or both transient.
+
+:::
+
+**Proof.**  Since $j\to i$ and $i\to j$, choose integers $a,b\geq0$ such that $\alpha=(P^a)_{ji}>0$ and $\beta=(P^b)_{ij}>0$. Concatenate a path $j\to i$ taking $a$ steps, a return $i\to i$ taking $n$ steps, and a path $i\to j$ taking $b$ steps. Chapman–Kolmogorov yields
+
+$$
+(P^{a+n+b})_{jj}\geq(P^a)_{ji}(P^n)_{ii}(P^b)_{ij}
+ =\alpha\beta(P^n)_{ii}.
+$$
+
+If $i$ is recurrent, sum over $n\geq0$ to obtain
+
+$$
+\sum_{m\geq0}(P^m)_{jj}\geq
+\sum_{n\geq0}(P^{a+n+b})_{jj}\geq
+\alpha\beta\sum_{n\geq0}(P^n)_{ii}=\infty.
+$$
+
+Thus $j$ is recurrent by [(12.11)](#eq-iii-recurrence-criterion). Interchanging $i$ and $j$ gives the reverse implication.  ∎
+
+### 12.2.5 Positive recurrence and finite classes {#sec-iii-kac}
+
+::: {.semantic-box .qf-definition #def-ch12-positive}
+
+**Definition 12.2.9 — Positive and null recurrence.**
+
+A recurrent state $i$ is *positive recurrent* if $\mathbb{E}_i[T_i^+]<\infty$ and *null recurrent* if it returns almost surely but $\mathbb{E}_i[T_i^+]=\infty$. Null recurrence requires an infinite state space: every recurrent state of a finite Markov chain is positive recurrent.
+
+:::
+
+The following theorem explains why.
+
+::: {.semantic-box .qf-result #res-ch12-positive-recurrence-in-finite-irreducible-chains}
+
+**Theorem 12.2.10 — Positive recurrence in finite irreducible chains.**
+
+Every state of a finite irreducible Markov chain is positive recurrent.
+
+:::
+
+**Proof.**  Fix a target state $i$. Irreducibility provides, for every $j\ne i$, a finite path from $j$ to $i$ with strictly positive probability. For $j=i$, use the zero-step path when discussing hitting from $i$. Since $S$ is finite, we may choose a common integer $M\geq1$ and $\varepsilon>0$ such that
+
+<span id="eq-iii-uniform-hit"></span>
+
+$$
+\boxed{\mathbb P_j(\tau_{\{i\}}\leq M)\geq\varepsilon
+\quad\text{for all }j\in S.}\tag{12.12}
+$$
+
+For example, choose for each $j$ one such path, take $M$ at least as long as each chosen path and $\varepsilon$ at most the smallest positive path probability. From the Markov property, conditioned on avoiding $i$ for the first $kM$ steps, the probability of also avoiding it during the next block of $M$ steps is at most $1-\varepsilon$. Inductively,
+
+<span id="eq-iii-hit-tail"></span>
+
+$$
+\boxed{\mathbb P_j(\tau_{\{i\}}>kM)\leq(1-\varepsilon)^k.}\tag{12.13}
+$$
+
+Hence $\tau_{\{i\}}<\infty$ almost surely, from every initial state. The tail-sum formula and grouping into blocks of length $M$ imply
+
+$$
+\mathbb{E}_j[\tau_{\{i\}}]
+=\sum_{n\geq0}\mathbb P_j(\tau_{\{i\}}>n)
+\leq M\sum_{k\geq0}(1-\varepsilon)^k
+=\frac{M}{\varepsilon}<\infty.
+$$
+
+Starting from $i$, take one step, then let the process hit $i$ again; by the ordinary Markov property and the uniform bound,
+
+$$
+\mathbb{E}_i[T_i^+]\leq1+\max_{j\in S}\mathbb{E}_j[\tau_{\{i\}}]
+\leq1+\frac{M}{\varepsilon}<\infty.
+$$
+
+Thus $i$ is positive recurrent. Since $i$ is arbitrary, all states are positive recurrent.  ∎
+
+::: {.semantic-box .qf-result #res-ch12-finite-classes}
+
+**Corollary 12.2.11 — Classification of finite communicating classes.**
+
+Every state in a finite closed communicating class is positive recurrent; every state in a nonclosed communicating class is transient (for a finite-state chain).
+
+:::
+
+**Proof.** 
+For a closed class, restrict the chain to that class and apply the preceding theorem. For a nonclosed class, irreducibility within the class and the existence of an exit imply that every state has a positive-probability path leading outside the class. By finiteness, there is a uniform lower bound on the probability of exiting within a fixed number of steps, so exit occurs almost surely. Once outside, return to the class is impossible; otherwise the outside state would communicate with the class and already be part of it. Hence the number of visits to any state in the class is almost surely finite, so the states are transient by the return-count criterion.
+ ∎
+
+### 12.2.6 Kac's return-time formula
+
+We recall that a *stationary distribution* is a row probability vector $\pi$ satisfying $\pi P=\pi$. We will prove in Section [12.4](#sec-iii-stationary-existence) that every finite chain has such a vector and irreducibility makes it unique and strictly positive. Its coordinate $\pi_i$ is the probability mass at state $i$ in the stationary law. The chain need *not* be initialised from $\pi$ for the next result.
+
+::: {.semantic-box .qf-result #res-ch12-kac-s-return-time-formula}
+
+**Theorem 12.2.12 — Kac's return-time formula.**
+
+For a finite irreducible chain with stationary distribution $\pi$, every state $i$ satisfies
+
+<span id="eq-iii-kac"></span>
+
+$$
+\mathbb{E}_i[T_i^+]=\frac{1}{\pi_i}.\tag{12.14}
+$$
+
+:::
+
+**Intuition.** A chain that spends an equilibrium fraction $\pi_i$ of its time at state $i$ should make approximately one visit to $i$ every $1/\pi_i$ time steps. The rigorous proof constructs equilibrium from entire *return cycles*; it does not assume an equilibrium start.
+
+**Proof.** 
+Fix $i$ and abbreviate $T=T_i^+$. We have $T<\infty$ a.s. and $\mathbb{E}_i[T]<\infty$ by the preceding theorem. For each state $j$, define
+
+<span id="eq-iii-cycle-a"></span>
+
+$$
+\boxed{a_j=\mathbb{E}_i\left[\sum_{t=0}^{T-1}\mathbf1_{\{X_t=j\}}\right].}\tag{12.15}
+$$
+
+Thus $a_j$ is the expected number of visits to $j$ in one cycle from $i$ up to but excluding the next return to $i$. Since exactly one state is occupied at every time,
+
+<span id="eq-iii-cycle-length"></span>
+
+$$
+\boxed{\sum_j a_j=\mathbb{E}_i[T].}\tag{12.16}
+$$
+
+Furthermore, $a_i=1$: the cycle begins at $i$ and, by definition of the *first* return time, never visits $i$ at times $1,\ldots,T-1$.
+
+**The main identity $aP=a$.** Fix a destination state $j$. Since $p_{X_tj}=\sum_k\mathbf1_{\{X_t=k\}}p_{kj}$,
+
+$$
+(aP)_j=\sum_k a_kp_{kj}
+ =\mathbb{E}_i\left[\sum_{t=0}^{T-1}p_{X_tj}\right].
+$$
+
+Why can the conditional transition probability inside this stopped sum be replaced by the next-state indicator *inside the expectation*? We give each step explicitly.
+
+1. **One-step conditional expectation:** by the Markov property,
+
+    <span id="eq-iii-kac-ce"></span>
+    
+    $$
+    p_{X_tj}=\mathbb{E}_i[\mathbf1_{\{X_{t+1}=j\}}\mid\mathcal F_t].\tag{12.17}
+    $$
+
+    This is a conditional probability expressed as the expectation of an indicator. No independence of adjacent states is claimed.
+
+2. **Convert a random endpoint to a deterministic sum:** for every realised finite $T$,
+
+    $$
+    \sum_{t=0}^{T-1}p_{X_tj}
+     =\sum_{t\geq0}\mathbf1_{\{T>t\}}p_{X_tj}.
+    $$
+
+    Because $T$ is a stopping time, the event $\{T>t\}$ belongs to $\mathcal F_t$. Thus its indicator is known at time $t$.
+
+3. **Pull out what is already known:** apply [(12.6)](#eq-iii-pullout) with $H=\mathbf1_{\{T>t\}}$ and $Y=\mathbf1_{\{X_{t+1}=j\}}$. For each deterministic $t$,
+
+    <span id="eq-iii-kac-one-term"></span>
+    
+    $$
+    \begin{aligned}
+     \mathbb{E}_i[\mathbf1_{\{T>t\}}p_{X_tj}]
+     &=\mathbb{E}_i\!\left[\mathbf1_{\{T>t\}}
+      \mathbb{E}_i[\mathbf1_{\{X_{t+1}=j\}}\mid\mathcal F_t]\right]\\
+     &=\mathbb{E}_i[\mathbf1_{\{T>t\}}\mathbf1_{\{X_{t+1}=j\}}].
+    \end{aligned}\tag{12.18}
+    $$
+
+4. **Sum over times:** all summands are nonnegative, so Tonelli justifies swapping the expectation and infinite sum; alternatively, $\mathbb{E}_i[T]<\infty$ makes both sums integrable:
+
+    <span id="eq-iii-kac-stopped-sum"></span>
+    
+    $$
+    \begin{aligned}
+    \mathbb{E}_i\left[\sum_{t=0}^{T-1}p_{X_tj}\right]
+     &=\sum_{t\geq0}\mathbb{E}_i[\mathbf1_{\{T>t\}}p_{X_tj}]\\
+     &=\sum_{t\geq0}\mathbb{E}_i[\mathbf1_{\{T>t\}}\mathbf1_{\{X_{t+1}=j\}}]\\
+     &=\mathbb{E}_i\left[\sum_{t=0}^{T-1}\mathbf1_{\{X_{t+1}=j\}}\right].
+    \end{aligned}\tag{12.19}
+    $$
+
+5. **Shift the index and cancel the endpoints:** pathwise,
+
+    $$
+    \sum_{t=0}^{T-1}\mathbf1_{\{X_{t+1}=j\}}
+     -\sum_{t=0}^{T-1}\mathbf1_{\{X_t=j\}}
+     =\mathbf1_{\{X_T=j\}}-\mathbf1_{\{X_0=j\}}=0,
+    $$
+
+     because $X_T=X_0=i$. Taking expectations proves $(aP)_j=a_j$.
+
+The stopped-sum step uses the *stopping-time measurability and the defining property of conditional expectation*, not an optional-stopping theorem for martingales. The final equality is simply the balance of transitions into and visits to each state over a complete cycle.
+
+Now normalise $a$ by its total mass:
+
+$$
+\widetilde\pi_j=\frac{a_j}{\mathbb{E}_i[T]}.
+$$
+
+By $aP=a$ and [(12.16)](#eq-iii-cycle-length), $\widetilde\pi$ is a stationary probability distribution. Uniqueness for finite irreducible chains (proved in Section [12.4](#sec-iii-stationary-existence)) implies $\widetilde\pi=\pi$. Since $a_i=1$,
+
+$$
+\pi_i=\frac{a_i}{\mathbb{E}_i[T]}=\frac{1}{\mathbb{E}_i[T]},
+$$
+
+which proves [(12.14)](#eq-iii-kac).  ∎
+
+::: {.semantic-box .qf-example #ex-ch12-kac}
+
+**Example 12.2.2 — Kac formula for the two-state chain.**
+
+For the chain $P=\begin{pmatrix}0.8&0.2\\0.3&0.7\end{pmatrix}$, $\pi=(0.6,0.4)$ (verified below). Starting from $A$, with probability $0.8$ we return at the first step. Otherwise we visit $B$ and need an additional expected $1/0.3=10/3$ steps to hit $A$. Thus
+
+$$
+\mathbb{E}_A[T_A^+]=0.8(1)+0.2\left(1+\frac{10}{3}\right)
+ =\frac53=\frac1{0.6}.
+$$
+
+:::
+
+## 12.3 Periodicity and return lengths {#sec-iii-periodicity}
+
+::: {.semantic-box .qf-definition #def-ch12-period}
+
+**Definition 12.3.1 — Period and aperiodicity.**
+
+For a recurrent state $i$, the set of possible positive return lengths is $D_i=\{n\geq1:(P^n)_{ii}>0\}$. More generally the same definition applies whenever $D_i$ is nonempty. Its *period* is
+
+<span id="eq-iii-period"></span>
+
+$$
+d(i)=\gcd D_i.\tag{12.20}
+$$
+
+We call $i$ *aperiodic* if $d(i)=1$, and *periodic* if $d(i)>1$. We take the gcd of *all possible* return lengths, not the shortest return length.
+
+:::
+
+In the deterministic alternation $P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$, returns to either state occur at times $2,4,6,\ldots$, so the period is $2$.
+
+If $p_{ii}>0$, then $1\in D_i$, hence $d(i)=1$. This is sufficient for aperiodicity, *not* necessary. Here is a counterexample with no self-loop anywhere:
+
+<span id="eq-iii-no-selfloop"></span>
+
+$$
+\boxed{P=\begin{pmatrix}0&1&0\\0.5&0&0.5\\1&0&0\end{pmatrix}.}\tag{12.21}
+$$
+
+Starting at state $1$, the paths $1\to2\to1$ and $1\to2\to3\to1$ have lengths $2$ and $3$ and both have positive probability. Therefore $2,3\in D_1$ and $d(1)=\gcd(D_1)=1$. The chain is irreducible, so the next theorem gives period $1$ at every state even though all diagonal entries of $P$ are zero.
+
+<span id="fig-iii-aperiodic-no-selfloop"></span>
+
+![](figures/figure_12.2_aperiodic_no_selfloop.png){fig-alt="Figure 12.2 — aperiodic no selfloop"}
+
+**Figure 12.2.** The cycles $1\to2\to1$ and $1\to2\to3\to1$ have lengths $2$ and $3$: their gcd is $1$ despite the absence of self-loops.
+
+::: {.semantic-box .qf-result #res-ch12-period-is-a-class-property}
+
+**Theorem 12.3.2 — Period is a class property.**
+
+If $i\leftrightarrow j$ and both have possible returns, then $d(i)=d(j)$.
+
+:::
+
+**Proof.**  Select positive-probability paths $i\to j$ and $j\to i$ of lengths $a$ and $b$. Their concatenation is a return from $i$ to itself of length $a+b$, so $d(i)\mid(a+b)$. For any $n\in D_j$, insert a return from $j$ to itself of length $n$ between the two paths. The resulting $i$-return has length $a+n+b$, so $d(i)\mid(a+n+b)$. Subtracting gives $d(i)\mid n$. As this is true for every $n\in D_j$, the definition of gcd implies $d(i)\mid d(j)$. Interchanging the states shows $d(j)\mid d(i)$; since both are positive, $d(i)=d(j)$.  ∎
+
+## 12.4 Existence and uniqueness of stationary distributions {#sec-iii-stationary-existence}
+
+::: {.semantic-box .qf-definition #def-ch12-stationary}
+
+**Definition 12.4.1 — Stationary distribution.**
+
+A row probability vector $\pi$ is stationary for $P$ when
+
+<span id="eq-iii-ch12-stationary"></span>
+
+$$
+\pi P=\pi,\qquad\pi_j\geq0,\qquad\sum_j\pi_j=1.\tag{12.22}
+$$
+
+:::
+
+The number $\pi_j$ is the *stationary mass* of state $j$. This is a property of $P$. The *process* is strictly stationary if its entire finite-dimensional distributions are invariant under time translation (see Section [11.3](chapter-11.qmd#sec-ch11-stationarity)). For a time-homogeneous Markov chain, initialising with $X_0\sim\pi$ makes the process strictly stationary: indeed, for any $t_0<\cdots<t_m$ and states $i_0,\ldots,i_m$,
+
+$$
+\mathbb P(X_{t_0}=i_0,\ldots,X_{t_m}=i_m)
+=\pi_{i_0}\prod_{r=1}^{m}(P^{t_r-t_{r-1}})_{i_{r-1}i_r},
+$$
+
+which depends only on time differences, not on $t_0$. Conversely a strictly stationary homogeneous Markov chain necessarily has a stationary marginal $\pi$.
+
+A time-homogeneous chain can possess a stationary distribution without *starting* with it. We continue to denote the actual time-$n$ marginal by $\mu_n=\mu_0P^n$; it need not equal $\pi$.
+
+A *row-stochastic matrix* is square, has nonnegative entries, and each row sums to $1$. Let $\mathbf1=(1,\ldots,1)^\top$ be the column vector of ones. The row-sum condition implies
+
+<span id="eq-iii-right-one-eigen"></span>
+
+$$
+\boxed{P\mathbf1=\mathbf1.}\tag{12.23}
+$$
+
+Thus $1$ is an eigenvalue of $P$, with right eigenvector $\mathbf1$. A stationary vector $\pi$ is instead a *left eigenvector* for eigenvalue $1$, satisfying the additional nonnegativity and normalisation constraints. Existence of a nonnegative normalised left eigenvector will be proved directly below rather than inferred only from the existence of a right eigenvector.
+
+::: {.semantic-box .qf-result #res-ch12-existence-of-a-stationary-distribution}
+
+**Theorem 12.4.2 — Existence of a stationary distribution.**
+
+Every finite row-stochastic matrix has at least one stationary probability distribution.
+
+:::
+
+**Proof.**  Fix any initial probability distribution $\mu$ and define
+
+$$
+\bar\mu_N=\frac1N\sum_{n=0}^{N-1}\mu P^n.
+$$
+
+Each summand and thus each average belongs to the finite-dimensional probability simplex $\Delta_d=\{v\in\mathbb{R}^d:v_j\geq0,\sum_jv_j=1\}$. Telescoping gives
+
+<span id="eq-iii-cesaro-telescope"></span>
+
+$$
+\begin{aligned}
+ \bar\mu_NP-\bar\mu_N
+ &=\frac1N\left(\sum_{n=1}^{N}\mu P^n-\sum_{n=0}^{N-1}\mu P^n\right)\\
+ &=\frac{\mu P^N-\mu}{N}\longrightarrow0.
+\end{aligned}\tag{12.24}
+$$
+
+Every coordinate of $\mu P^N-\mu$ is bounded in absolute value by $1$. Since $\Delta_d$ is compact, a subsequence $\bar\mu_{N_k}$ converges to some $\pi\in\Delta_d$. Matrix multiplication is continuous, so passing to the limit in [(12.24)](#eq-iii-cesaro-telescope) gives $\pi P=\pi$.  ∎
+
+::: {.semantic-box .qf-result #res-ch12-positivity-and-uniqueness}
+
+**Theorem 12.4.3 — Positivity and uniqueness.**
+
+A finite irreducible Markov chain has exactly one stationary distribution, and it satisfies $\pi_j>0$ for all $j$.
+
+:::
+
+**Proof.** 
+**Positivity.** Let $\pi$ be any stationary distribution, whose existence was just proved. There exists $i$ with $\pi_i>0$. By irreducibility, for each $j$ there is $n$ with $(P^n)_{ij}>0$. Since $\pi P^n=\pi$,
+
+$$
+\pi_j=\sum_k\pi_k(P^n)_{kj}\geq\pi_i(P^n)_{ij}>0.
+$$
+
+**Uniqueness.** Suppose $\pi$ and $\nu$ are stationary. All coordinates of $\pi$ are strictly positive, so define $r_i=\nu_i/\pi_i$. Choose a state $j$ maximising $r_j$. From stationarity,
+
+<span id="eq-iii-max-principle"></span>
+
+$$
+r_j=\sum_i\underbrace{\frac{\pi_i p_{ij}}{\pi_j}}_{q_{ji}}r_i,
+ \qquad q_{ji}\geq0,\quad\sum_iq_{ji}=1.\tag{12.25}
+$$
+
+This expresses the maximum $r_j$ as a convex combination of $r_i\leq r_j$. Thus every $i$ with $p_{ij}>0$ must satisfy $r_i=r_j$. The same argument propagates backwards along any positive-probability path leading to $j$. Because the chain is irreducible, every state has such a path; hence $r_i=c$ for all $i$. Therefore $\nu=c\pi$, and normalisation forces $c=1$. So $\nu=\pi$.  ∎
+
+::: {.semantic-box .qf-example #ex-ch12-stationary}
+
+**Example 12.4.1 — Stationary law of the two-state chain.**
+
+For the running two-state model,
+
+$$
+P=\begin{pmatrix}0.8&0.2\\0.3&0.7\end{pmatrix},\qquad
+ \pi=(u,1-u),
+$$
+
+solving $\pi P=\pi$ gives $0.8u+0.3(1-u)=u$, whence
+
+<span id="eq-iii-original-pi"></span>
+
+$$
+\pi=(0.6,0.4).\tag{12.26}
+$$
+
+The chain is irreducible and $\pi$ is uniquely determined.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch12-unique}
+
+**Example 12.4.2 — Reducibility with a unique stationary distribution.**
+
+$$
+P=\begin{pmatrix}1&0\\1&0\end{pmatrix},\qquad \pi=(1,0).
+$$
+
+State $2$ can reach $1$ but not conversely; the chain is reducible. Yet state $1$ is the only closed class, so $\pi=(1,0)$ is the only stationary distribution. Therefore *irreducibility is sufficient for uniqueness, not necessary*.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch12-many}
+
+**Example 12.4.3 — Reducibility with infinitely many stationary distributions.**
+
+$$
+P=\begin{pmatrix}1&0\\0&1\end{pmatrix},\qquad
+\pi_\alpha=(\alpha,1-\alpha),\quad0\leq\alpha\leq1.
+$$
+
+Both states are separate absorbing classes. Every mixture $\pi_\alpha$ is stationary, producing infinitely many stationary distributions.
+
+:::
+
+## 12.5 Distributional convergence and ergodic averages {#sec-iii-convergence}
+
+::: {.semantic-box .qf-example #ex-ch12-alternation}
+
+**Example 12.5.1 — Stationarity without convergence.**
+
+The irreducible two-state alternating chain
+
+$$
+P=\begin{pmatrix}0&1\\1&0\end{pmatrix}
+$$
+
+has unique stationary distribution $\pi=(0.5,0.5)$, but, from $\mu_0=(1,0)$,
+
+$$
+\mu_{2n}=(1,0),\qquad \mu_{2n+1}=(0,1).
+$$
+
+The distribution oscillates indefinitely. The obstacle is period $2$, not nonexistence of equilibrium. Thus *one-time marginal convergence* and *existence of a stationary distribution* are different questions.
+
+:::
+
+### 12.5.1 Distributional convergence
+
+We first establish that all sufficiently large transition powers have strictly positive entries. This will yield a total-variation contraction and hence the convergence theorem without requiring diagonalisation.
+
+::: {.semantic-box .qf-result #res-ch12-positive-powers}
+
+**Lemma 12.5.1 — Eventually positive transition powers.**
+
+If $P$ is finite, irreducible and aperiodic, there is $M\geq1$ such that $(P^n)_{ij}>0$ for all $i,j$ and all $n\geq M$.
+
+:::
+
+**Proof.**  Fix a reference state $o$. The set $D_o=\{n\geq1:(P^n)_{oo}>0\}$ is closed under addition: concatenate return paths. Its gcd is $1$ by aperiodicity. There are finitely many $a_1,\ldots,a_r\in D_o$ whose gcd is already $1$, because the gcd of an increasing finite subset can decrease only finitely many times before reaching the gcd of the whole set.
+
+We claim every sufficiently large integer is a nonnegative integer combination of the $a_k$. To see this, fix $a=a_1$. The residue classes modulo $a$ generated by the positive $a_k$ form the entire cyclic group $\mathbb Z/a\mathbb Z$, because their gcd with $a$ is $1$. Moreover, in a finite group the additive inverse of a generator can be represented by a *positive* multiple of it, so each residue class has a representative $s_r\geq0$ that is a nonnegative combination of the $a_k$. For each residue $r$, every integer $n=s_r+ka$ with $k\geq0$ is also a nonnegative combination. Taking a maximum over the finitely many $s_r$, every sufficiently large $n$ lies in $D_o$.
+
+By irreducibility, for every $i,j$ select positive-probability paths $i\to o$ and $o\to j$ of lengths $u_i,v_j$. For all sufficiently large $n$, the integer $n-u_i-v_j$ is a possible return length at $o$. Concatenating these paths gives a positive-probability path $i\to j$ of exactly $n$ steps. Since there are finitely many pairs $(i,j)$, choose a single common threshold $M$.  ∎
+
+::: {.semantic-box .qf-result #res-ch12-finite-state-convergence}
+
+**Theorem 12.5.2 — Finite-state convergence.**
+
+If $P$ is finite, irreducible and aperiodic, with its unique stationary distribution $\pi$, then for all $i,j$,
+
+<span id="eq-iii-convergence-theorem"></span>
+
+$$
+\lim_{n\to\infty}(P^n)_{ij}=\pi_j,\qquad
+ P^n\longrightarrow\mathbf1\pi,\qquad\mu_0P^n\longrightarrow\pi.\tag{12.27}
+$$
+
+:::
+
+**Proof.** 
+By Lemma [12.5.1](#res-ch12-positive-powers), choose one $m\geq M$ and put $Q=P^m$. Every entry $Q_{ij}$ is positive; let $c=\min_{i,j}Q_{ij}>0$ and $\delta=dc\in(0,1]$. Write $u=(1/d,\ldots,1/d)$ for the uniform row distribution. If $\delta<1$,
+
+<span id="eq-iii-minorization"></span>
+
+$$
+\boxed{Q=\delta\mathbf1u+(1-\delta)R,\qquad
+R=\frac{Q-\delta\mathbf1u}{1-\delta},}\tag{12.28}
+$$
+
+where $R$ is row-stochastic because each entry is nonnegative and each row sums to $1$. If $\delta=1$, then $Q=\mathbf1u$, every distribution is sent to $u$ after $m$ steps. Since $\pi Q=\pi$, we have $u=\pi$, and all subsequent distributions equal $\pi$. For the remaining case $0<\delta<1$, let $\mu,\nu$ be any row probability distributions. Since $\mu\mathbf1=\nu\mathbf1=1$,
+
+$$
+\mu Q-\nu Q=(1-\delta)(\mu R-\nu R).
+$$
+
+Define $\|\mu-\nu\|_{\rm TV}=\tfrac12\sum_j|\mu_j-\nu_j|$. Any row-stochastic matrix contracts this distance *non-strictly*:
+
+<span id="eq-iii-tv-nonexpansion"></span>
+
+$$
+\begin{aligned}
+\|\mu R-\nu R\|_{\rm TV}
+&=\frac12\sum_j\left|\sum_i(\mu_i-\nu_i)R_{ij}\right|\\
+&\leq\frac12\sum_i|\mu_i-\nu_i|\sum_jR_{ij}
+=\|\mu-\nu\|_{\rm TV}.
+\end{aligned}\tag{12.29}
+$$
+
+Hence
+
+<span id="eq-iii-tv-strict"></span>
+
+$$
+\boxed{\|\mu P^m-\nu P^m\|_{\rm TV}
+\leq(1-\delta)\|\mu-\nu\|_{\rm TV}.}\tag{12.30}
+$$
+
+Taking $\nu=\pi$ and using $\pi P^m=\pi$ yields, by iteration,
+
+$$
+\|\mu P^{km}-\pi\|_{\rm TV}
+ \leq(1-\delta)^k\|\mu-\pi\|_{\rm TV}\longrightarrow0.
+$$
+
+For any $n=km+r$, $0\leq r<m$, multiply by $P^r$ and apply [(12.29)](#eq-iii-tv-nonexpansion) once more; $\pi P^r=\pi$. Thus $\mu P^n\to\pi$ for all $n$. Taking $\mu=e_i$ (unit mass at $i$) gives $(P^n)_{ij}\to\pi_j$. This proves the theorem.  ∎
+
+**Why the limit is $\mathbf1\pi$.** Every row of $\mathbf1\pi$ equals $\pi$, so $\mu_0(\mathbf1\pi)=(\mu_0\mathbf1)\pi=\pi$. Here $\mu_0\mathbf1=\sum_i\mu_0(i)=1$ is merely the normalisation of a probability distribution.
+
+### 12.5.2 Spectral interpretation and an explicit two-state formula
+
+The right eigenvector $\mathbf1$ has eigenvalue $1$, and $\pi$ is the corresponding normalised left eigenvector. For an irreducible aperiodic finite chain, all other eigenvalues lie strictly inside the complex unit circle. The contraction proof above establishes convergence without diagonalising $P$, so it applies even to nonnormal or nondiagonalisable stochastic matrices.
+
+For a general irreducible two-state matrix
+
+$$
+P=\begin{pmatrix}1-a&a\\b&1-b\end{pmatrix},\qquad a,b>0,
+$$
+
+the stationary law and eigenvalues are
+
+$$
+\pi=\left(\frac{b}{a+b},\frac{a}{a+b}\right),\qquad
+\lambda_1=1,\quad\lambda_2=1-a-b.
+$$
+
+Put $\Pi=\mathbf1\pi$. Direct multiplication verifies $\Pi^2=\Pi$, $(I-\Pi)^2=I-\Pi$, $\Pi(I-\Pi)=0$, and
+
+<span id="eq-iii-two-state-power"></span>
+
+$$
+\boxed{P^n=\Pi+(1-a-b)^n(I-\Pi).}\tag{12.31}
+$$
+
+For $a=0.2$, $b=0.3$, and $\mu_0=(0.4,0.6)$,
+
+<span id="eq-iii-two-state-converging"></span>
+
+$$
+\boxed{\mu_n=\bigl(0.6-0.2(0.5)^n,\ 0.4+0.2(0.5)^n\bigr)
+\longrightarrow(0.6,0.4).}\tag{12.32}
+$$
+
+The nonstationary component decays by a factor $0.5$ each step. This motivates the concept of a mixing rate. For general nonreversible chains, finite-time rates need not be captured completely by one eigenvalue.
+
+### 12.5.3 The ergodic theorem {#sec-iii-ergodic}
+
+Consider one observed trajectory. The empirical fraction of time spent in state $j$ is
+
+$$
+\frac1n\sum_{t=0}^{n-1}\mathbf1_{\{X_t=j\}}.
+$$
+
+Unlike the marginal probability $\mu_n(j)=\mathbb P(X_n=j)$, this is a *time average* along one sample path.
+The proof of convergence along an entire trajectory requires control of the final, possibly incomplete return cycle. To achieve this, we introduce a fundamental probability lemma that converts summable probability bounds into almost-sure statements about the eventual behaviour of random sequences.
+
+The lemma is not specific to Markov chains. We will use it again in Chapter 14 to establish convergence results, in Chapter 15 to investigate Brownian path regularity and quadratic variation, and in Unit V to construct stochastic integrals.
+
+::: {.semantic-box .qf-result #res-ch12-borel-cantelli}
+
+**Lemma 12.5.3 — First Borel–Cantelli lemma.**
+
+Let $(A_n)_{n\geq1}$ be events on a probability space. If $\sum_{n=1}^\infty\mathbb P(A_n)<\infty$, then
+
+$$
+\mathbb P\!\left(\limsup_{n\to\infty}A_n\right)=0.
+$$
+
+Equivalently, almost surely only finitely many of the events occur. No independence assumption is needed.
+
+:::
+
+**Proof.** 
+The event of infinitely many occurrences is $\limsup_n A_n=\bigcap_{N\geq1}\bigcup_{n\geq N}A_n$. For every $N$, it is contained in $\bigcup_{n\geq N}A_n$. By monotonicity and countable subadditivity of probability,
+
+$$
+0\leq\mathbb P(\limsup_n A_n)\leq\mathbb P\!\left(\bigcup_{n\geq N}A_n\right)
+ \leq\sum_{n\geq N}\mathbb P(A_n)\longrightarrow0.
+$$
+
+The last limit follows from convergence of the series.
+ ∎
+
+Merely knowing $\mathbb P(A_n)\to0$ does not ensure that only finitely many $A_n$ occur almost surely. Summability is stronger: by choosing $A_n$ to be the event that a desired bound fails, the lemma converts a summable bound on failure probabilities into eventual pathwise control. Independence is not required.
+
+::: {.semantic-box .qf-result #res-ch12-finite-state-ergodic-theorem}
+
+**Theorem 12.5.4 — Finite-state ergodic theorem.**
+
+If $P$ is finite and irreducible with unique stationary distribution $\pi$, then for every $f:S\to\mathbb{R}$ and every initial distribution,
+
+<span id="eq-iii-ergodic-theorem"></span>
+
+$$
+\frac1n\sum_{t=0}^{n-1}f(X_t)
+\xrightarrow{\mathrm{a.s.}}\sum_{j\in S}\pi_j f(j).\tag{12.33}
+$$
+
+In particular, with $f=\mathbf1_{\{\cdot=j\}}$,
+
+<span id="eq-iii-ergodic-visits"></span>
+
+$$
+\frac1n\sum_{t=0}^{n-1}\mathbf1_{\{X_t=j\}}
+\xrightarrow{\mathrm{a.s.}}\pi_j.\tag{12.34}
+$$
+
+**No aperiodicity is required.**
+
+:::
+
+We prove the result using return cycles, the strong Markov property, Kac's formula and the strong law of large numbers. This will also show precisely why distributional convergence and ergodic averages are different assertions.
+
+**Proof.** 
+**Independent return cycles.**
+Fix a state $i$ and first suppose $X_0=i$. Define successive returns $\tau_0=0$, $\tau_{k+1}=\inf\{t>\tau_k:X_t=i\}$. Positive recurrence shows $\tau_k<\infty$ for every fixed $k$ almost surely. Define the cycle durations and rewards
+
+<span id="eq-iii-ergodic-cycles"></span>
+
+$$
+\boxed{L_k=\tau_k-\tau_{k-1},\qquad
+R_k=\sum_{t=\tau_{k-1}}^{\tau_k-1}f(X_t),\qquad k\geq1.}\tag{12.35}
+$$
+
+By the strong Markov property at $\tau_{k-1}$, the successive *cycle paths* have identical laws and are independent; consequently the pairs $(L_k,R_k)$ are IID. (Within each pair, $L_k$ and $R_k$ may be dependent.) Since $S$ is finite, $M_f=\max_{j\in S}|f(j)|<\infty$ and $|R_k|\leq M_fL_k$. From finite positive recurrence,
+
+$$
+\mathbb{E}_i[L_1]=\mathbb{E}_i[T_i^+]<\infty,
+\qquad \mathbb{E}_i[|R_1|]<\infty.
+$$
+
+**Strong law at cycle endpoints.**
+At the end of $m$ complete cycles, $\tau_m=\sum_{k=1}^mL_k$ and
+
+$$
+\frac1{\tau_m}\sum_{t=0}^{\tau_m-1}f(X_t)
+=\frac{m^{-1}\sum_{k=1}^mR_k}{m^{-1}\sum_{k=1}^mL_k}.
+$$
+
+Apply the strong law of large numbers (Appendix [C](../appendices/appendix-c.qmd#app-asymptotics)) separately to the IID rewards and lengths. Their finite means give
+
+<span id="eq-iii-ergodic-renewal-reward"></span>
+
+$$
+\boxed{\frac1{\tau_m}\sum_{t=0}^{\tau_m-1}f(X_t)
+\xrightarrow{\mathrm{a.s.}}
+\frac{\mathbb{E}_i[R_1]}{\mathbb{E}_i[L_1]}.}\tag{12.36}
+$$
+
+**Limiting reward per unit time.**
+In the proof of Kac's formula we defined
+
+$$
+a_j=\mathbb{E}_i\left[\sum_{t=0}^{T_i^+-1}\mathbf1_{\{X_t=j\}}\right],\qquad
+\pi_j=\frac{a_j}{\mathbb{E}_i[T_i^+]}.
+$$
+
+By finiteness of $S$, interchange a finite sum with expectation:
+
+$$
+\mathbb{E}_i[R_1]
+=\mathbb{E}_i\left[\sum_{t=0}^{T_i^+-1}f(X_t)\right]
+=\sum_{j\in S}f(j)a_j.
+$$
+
+Hence
+
+<span id="eq-iii-ergodic-limit-identify"></span>
+
+$$
+\boxed{\frac{\mathbb{E}_i[R_1]}{\mathbb{E}_i[L_1]}
+=\sum_{j\in S}f(j)\frac{a_j}{\mathbb{E}_i[T_i^+]}
+=\sum_{j\in S}\pi_jf(j).}\tag{12.37}
+$$
+
+**Final incomplete cycle.**
+We still need convergence for *every* integer $n$, not only the subsequence of cycle endpoints $\tau_m$. Let $m(n)=\max\{m:\tau_m\leq n\}$, so $\tau_{m(n)}\leq n<\tau_{m(n)+1}$. The leftover reward has absolute value at most $M_f L_{m(n)+1}$.
+
+Figure [12.3](#fig-ch12-return-cycles) illustrates the completed cycles and the leftover interval.
+
+<span id="fig-ch12-return-cycles"></span>
+
+![](figures/figure_12.3_return_cycles.png){fig-alt="Figure 12.3 — return cycles"}
+
+**Figure 12.3.** Return cycles at time $n$, with $m=m(n)$ (schematic). Intermediate cycles are omitted. The remainder is bounded by the whole next cycle $L_{m+1}$.
+
+We claim $L_m/m\to0$ almost surely. Fix $\eta>0$. The cycles have identical laws, and for a nonnegative integer-valued $L_1$,
+
+$$
+\sum_{m\geq1}\mathbb P_i(L_m>\eta m)
+ =\mathbb{E}_i\!\left[\sum_{m\geq1}\mathbf1_{\{L_1>\eta m\}}\right]
+ \leq\frac{\mathbb{E}_i[L_1]}{\eta}<\infty.
+$$
+
+The equality follows by monotone convergence for nonnegative sums; for each realised length $\ell$, the number of positive integers $m$ with $\eta m<\ell$ is at most $\ell/\eta$. By Lemma [12.5.3](#res-ch12-borel-cantelli), $L_m>\eta m$ occurs only finitely often almost surely. Intersect over positive rational $\eta$ to obtain $L_m/m\to0$.
+The strong law also gives $\tau_m/m\to\mathbb{E}[L_1]>0$, hence $m(n)/n\to1/\mathbb{E}[L_1]$. It follows that
+
+$$
+\frac{L_{m(n)+1}}n
+=\frac{L_{m(n)+1}}{m(n)+1}\cdot\frac{m(n)+1}{n}
+\longrightarrow0\quad\text{a.s.}
+$$
+
+Therefore the last incomplete cycle contributes negligibly to the empirical average; also $\tau_{m(n)}/n\to1$. Combining these observations with [(12.36)](#eq-iii-ergodic-renewal-reward) and [(12.37)](#eq-iii-ergodic-limit-identify) proves convergence for all $n$ when $X_0=i$.
+
+If the chain starts elsewhere, it hits $i$ in finite time almost surely by finite irreducibility. The finite initial segment before that hit has vanishing contribution after division by $n$. The strong Markov property restarts the proof at that hitting time. Thus the ergodic theorem holds from any starting distribution.  ∎
+
+For the deterministic alternating chain $P=\begin{pmatrix}0&1\\1&0\end{pmatrix}$, starting from state $1$ gives
+
+$$
+\mu_{2n}=(1,0),\qquad\mu_{2n+1}=(0,1).
+$$
+
+So $\mu_n$ fails to converge. Nevertheless, each state appears on exactly half the time indices up to an error of at most one observation, and hence
+
+$$
+\frac1n\sum_{t=0}^{n-1}\mathbf1_{\{X_t=1\}}\longrightarrow0.5=\pi_1.
+$$
+
+::: {.semantic-box .qf-warning}
+
+**Three non-equivalent concepts.** A stationary vector $\pi$ satisfies $\pi P=\pi$; the one-time distribution $\mu_n$ converges to $\pi$ from every start under finite irreducibility *plus aperiodicity*; and time averages converge almost surely under finite irreducibility *without* aperiodicity. Neither “stationary distribution exists” nor “time averages converge” should be confused with pointwise convergence of $P^n$.
+
+:::
+
+## 12.6 Reversibility, probability flows and detailed balance {#sec-ch12-reversible}
+
+### 12.6.1 Probability flows and detailed balance
+
+Let $\pi$ be a stationary distribution: $\pi P=\pi$, with $\pi_i=\mathbb P_\pi(X_t=i)$. Here $\mathbb P_\pi$ means that the chain starts with $X_0\sim\pi$. For any two states $i,j$, the probability of seeing a particular transition $i\to j$ in stationarity is
+
+<span id="eq-iii-stationary-flow"></span>
+
+$$
+F_{ij}:=\mathbb P_\pi(X_t=i,X_{t+1}=j)=\pi_i p_{ij}.\tag{12.38}
+$$
+
+The quantity $F_{ij}$ is a *probability flow per time step*, not the conditional transition probability $p_{ij}$. Stationarity asks that total incoming flow equal total outgoing flow at every state:
+
+$$
+\sum_i F_{ij}=\sum_i\pi_i p_{ij}=\pi_j
+ =\pi_j\sum_kp_{jk}=\sum_kF_{jk}.
+$$
+
+It does not insist on equality of the individual flows on every pair of directed edges.
+
+::: {.semantic-box .qf-definition #def-ch12-detailed-balance}
+
+**Definition 12.6.1 — Detailed balance.**
+
+A probability vector $\pi$ satisfies *detailed balance* with $P$ if
+
+<span id="eq-iii-detailed-balance"></span>
+
+$$
+\pi_i p_{ij}=\pi_jp_{ji}\quad\text{for every }i,j.\tag{12.39}
+$$
+
+It balances flow separately on each pair of states, a stronger condition than the stationarity equation $\pi P=\pi$.
+
+:::
+
+::: {.semantic-box .qf-result #res-ch12-detailed-stationary}
+
+**Proposition 12.6.2 — Detailed balance implies stationarity.**
+
+Every probability vector satisfying detailed balance is stationary.
+
+:::
+
+**Proof.**  For each fixed $j$, sum [(12.39)](#eq-iii-detailed-balance) over $i$:
+
+$$
+(\pi P)_j=\sum_i\pi_i p_{ij}
+ =\sum_i\pi_jp_{ji}=\pi_j\sum_ip_{ji}=\pi_j.
+$$
+
+The last sum is over row $j$, so it equals one. Thus $\pi P=\pi$.  ∎
+
+### 12.6.2 Time reversal and reversibility
+
+::: {.semantic-box .qf-definition #def-ch12-reversible}
+
+**Definition 12.6.3 — Reversibility.**
+
+A *stationary* Markov process is *reversible* if for all $n$,
+
+<span id="eq-iii-reverse-definition"></span>
+
+$$
+(X_0,X_1,\ldots,X_n)\overset d=(X_n,X_{n-1},\ldots,X_0).\tag{12.40}
+$$
+
+This is equality in joint distribution, not the assertion that an observed path literally runs backward.
+
+:::
+
+::: {.semantic-box .qf-result #res-ch12-reversibility-and-detailed-balance}
+
+**Proposition 12.6.4 — Reversibility and detailed balance.**
+
+For a finite stationary Markov chain, reversibility is equivalent to detailed balance. If $\pi_i>0$ on the relevant state space, a stationary time-reversal has transition matrix
+
+<span id="eq-iii-reverse-kernel"></span>
+
+$$
+\widetilde p_{ij}=\mathbb P_\pi(X_{t-1}=j\mid X_t=i)
+ =\frac{\pi_jp_{ji}}{\pi_i}.\tag{12.41}
+$$
+
+Thus reversibility means $\widetilde P=P$.
+
+:::
+
+**Proof.**  Reversibility for length-one paths gives
+$\mathbb P_\pi(X_0=i,X_1=j)=\mathbb P_\pi(X_0=j,X_1=i)$, which is precisely detailed balance. Conversely assume detailed balance and first consider a path $i_0,\ldots,i_n$ with positive $\pi_{i_k}$. Its forward probability is
+
+$$
+\pi_{i_0}\prod_{k=0}^{n-1}p_{i_ki_{k+1}}
+ =\pi_{i_0}\prod_{k=0}^{n-1}
+ \left(\frac{\pi_{i_{k+1}}}{\pi_{i_k}}p_{i_{k+1}i_k}\right)
+ =\pi_{i_n}\prod_{k=0}^{n-1}p_{i_{k+1}i_k}.
+$$
+
+The stationary probabilities telescope; the right-hand side is the probability of the reversed path. If some $\pi_i=0$, restrict to the positive-mass support, which is closed under stationary transitions: transitions out of positive-mass states to zero-mass states have probability zero. Thus the equality holds for every path with nonzero probability.  ∎
+
+**Why is [(12.41)](#eq-iii-reverse-kernel) a probability matrix?** Bayes' theorem yields its formula, and stationarity shows that
+
+$$
+\sum_j\widetilde p_{ij}=\frac{\sum_j\pi_jp_{ji}}{\pi_i}=1.
+$$
+
+The difference between $P$ and $\widetilde P$ measures the asymmetry between forward and backward dynamics.
+
+For a stationary two-state chain
+
+$$
+P=\begin{pmatrix}1-a&a\\b&1-b\end{pmatrix},\qquad
+ \pi=(\pi_1,\pi_2),
+$$
+
+the first component of $\pi P=\pi$ is
+$\pi_1(1-a)+\pi_2b=\pi_1$, equivalently
+$\pi_1a=\pi_2b$. That is exactly the only nontrivial detailed-balance equation. *Every stationary two-state chain is reversible.*
+
+In contrast, consider the clockwise three-state chain
+
+<span id="eq-iii-clockwise-P"></span>
+
+$$
+P=\begin{pmatrix}
+ 0.5&0.5&0\\0&0.5&0.5\\0.5&0&0.5
+ \end{pmatrix},\qquad \pi=\left(\frac13,\frac13,\frac13\right).\tag{12.42}
+$$
+
+$P$ is doubly stochastic, meaning its *columns* as well as rows sum to one, so the uniform vector is stationary. But
+
+$$
+\pi_1p_{12}=\frac16\neq0=\pi_2p_{21}.
+$$
+
+The process circulates clockwise while maintaining a uniform distribution: stationary does not imply reversible. The self-loops make this irreducible chain aperiodic as well; neither irreducibility nor aperiodicity adds reversibility.
+
+<span id="fig-iii-nonrev-cycle"></span>
+
+![](figures/figure_12.4_nonrev_cycle.png){fig-alt="Figure 12.4 — nonrev cycle"}
+
+**Figure 12.4.** A stationary yet nonreversible chain. Equal stationary occupancy coexists with positive net clockwise flow; detailed balance fails along the directed edges.
+
+### 12.6.3 Spectral benefit of detailed balance
+
+Assume $\pi_i>0$ and define $D=\operatorname{diag}(\pi_1,\ldots,\pi_d)$. Detailed balance is exactly $DP=P^\top D$. Hence
+
+$$
+S=D^{1/2}PD^{-1/2},\qquad
+ S^\top=D^{-1/2}P^\top D^{1/2}=D^{1/2}PD^{-1/2}=S.
+$$
+
+Thus $S$ is symmetric and $P$ is similar to a real symmetric matrix. Consequently a reversible finite chain has real eigenvalues and is diagonalisable. Every stochastic-matrix eigenvalue satisfies $|\lambda|\leq1$ (for instance, by the row-sum bound on the $\ell^\infty$ operator norm), so reversible eigenvalues lie in $[-1,1]$. This is a mathematical reason detailed balance is convenient for studying mixing; it is not an assumption that all real-world systems are reversible.
+
+## 12.7 Hitting probabilities and first-step analysis {#sec-ch12-hitting}
+
+Recall the first hitting time from Section [12.2](#sec-iii-recurrence):
+
+<span id="eq-iii-hitting-time"></span>
+
+$$
+\boxed{\tau_A=\inf\{n\geq0:X_n\in A\},\qquad\inf\varnothing=\infty.}\tag{12.43}
+$$
+
+It is a stopping time, since $\{\tau_A\leq n\}=\bigcup_{k=0}^n\{X_k\in A\}\in\mathcal F_n$. Two distinct quantities describe whether and when the target is reached.
+
+::: {.semantic-box .qf-definition #def-ch12-hitting-quantities}
+
+**Definition 12.7.1 — Hitting probability and mean hitting time.**
+
+For each starting state $i$, define
+
+<span id="eq-iii-hitting-quantities"></span>
+
+$$
+u_i=\mathbb P_i(\tau_A<\infty),\qquad h_i=\mathbb{E}_i[\tau_A].\tag{12.44}
+$$
+
+:::
+
+The first is a *probability*, always in $[0,1]$; the second is an *expected number of time steps*, which may be infinite. If $\mathbb P_i(\tau_A=\infty)>0$ then $h_i=\infty$. Even if $\tau_A<\infty$ almost surely, the mean can in principle be infinite in an infinite-state chain.
+
+::: {.semantic-box .qf-definition #def-ch12-first-step}
+
+**Definition 12.7.2 — First-step analysis.**
+
+Starting outside $A$, separate the first transition from the future: one time unit passes, and the conditional distribution of what remains depends only on the next state. This is the same conditioning principle behind Bellman equations. Absorbing boundary conditions close the system.
+
+:::
+
+### 12.7.1 Hitting probabilities and harmonic equations
+
+::: {.semantic-box .qf-result #res-ch12-hitting-recursion}
+
+**Proposition 12.7.3 — Harmonic equations for hitting probabilities.**
+
+The hitting-probability vector $u$ satisfies
+
+<span id="eq-iii-hitting-prob-recursion"></span>
+
+$$
+u_i=\sum_{j\in S}p_{ij}u_j\quad(i\notin A),\qquad u_i=1\quad(i\in A).\tag{12.45}
+$$
+
+It is the minimal nonnegative solution to these equations; it is the unique solution when hitting $A$ is almost sure from every state.
+
+:::
+
+**Proof.** 
+If $i\in A$, the target is reached at time zero. For $i\notin A$, conditioning on $X_1=j$ and using the Markov property gives $u_i=\sum_jp_{ij}u_j$. Thus the hitting-probability function is *$P$-harmonic outside $A$*: $Pu=u$ there. This is the discrete analogue of harmonic functions in boundary-value problems for PDEs.
+
+**Minimality and uniqueness.** Suppose $v\geq0$ satisfies the same equations and $v|_A=1$. For $t<n$, the conditional expected value of $v(X_{\tau_A\wedge(t+1)})$ given $\mathcal F_t$ equals $v(X_{\tau_A\wedge t})$: on $\{\tau_A\leq t\}$ the state is unchanged, and on its complement the harmonic equation applies. Iterating expectations gives
+
+$$
+v_i=\mathbb{E}_i[v(X_{\tau_A\wedge n})]
+ \geq\mathbb P_i(\tau_A\leq n).
+$$
+
+Letting $n\to\infty$, $v_i\geq u_i$. Therefore the actual hitting probabilities form the *minimal nonnegative solution*. If hitting $A$ is almost sure from every state and $S$ is finite, then $v$ is bounded and $X_{\tau_A\wedge n}=X_{\tau_A}$ eventually almost surely. Bounded convergence gives $v_i=1=u_i$, proving uniqueness. Without almost-sure hitting, the equations alone need not determine the probabilities. The bounded-convergence argument in fact applies to any real-valued solution on finite $S$, not only nonnegative ones.
+ ∎
+
+### 12.7.2 Expected hitting times and the added unit of time
+
+::: {.semantic-box .qf-result #res-ch12-hitting-mean}
+
+**Proposition 12.7.4 — First-step equations for expected hitting times.**
+
+The mean hitting-time vector $h$ satisfies the following identity in $[0,\infty]$ (terms with $p_{ij}=0$ contribute zero):
+
+<span id="eq-iii-hitting-mean-recursion"></span>
+
+$$
+h_i=1+\sum_{j\in S}p_{ij}h_j\quad(i\notin A),\qquad h_i=0\quad(i\in A).\tag{12.46}
+$$
+
+:::
+
+**Proof.** 
+For $i\in A$, $\tau_A=0$. Otherwise the chain takes one step and then restarts from $X_1$; the conditional expected remaining time is $h_j$ given $X_1=j$. Total expectation, valid for nonnegative random variables even with infinite expectation, yields the equation. The extra $1$ counts the first step; $h_j$ represents expected *remaining* time after landing in $j$. Here $h_j$ is not the probability of reaching $A$. If the target is not hit almost surely, the expected time may be infinite, so solving a finite linear system needs justification.
+ ∎
+
+The symmetric walk in Figure [12.5](#fig-ch12-ruin-chain) will serve as a running example for hitting probabilities, conditional laws and absorption moments.
+
+<span id="fig-ch12-ruin-chain"></span>
+
+![](figures/figure_12.5_ruin_chain.png){fig-alt="Figure 12.5 — ruin chain"}
+
+**Figure 12.5.** The unconditioned gambler's ruin chain: from an interior state, move one step left or right with probability $0.5$; at either boundary, remain there.
+
+::: {.semantic-box .qf-example #ex-ch12-ruin}
+
+**Example 12.7.1 — Gambler's ruin: probabilities and times.**
+
+Consider a symmetric nearest-neighbour walk on $\{0,1,2,3\}$, with 0 and 3 absorbing. From 1 or 2 the process moves left or right with probability $0.5$. Let $u_i=\mathbb P_i(\tau_3<\tau_0)$. The boundary conditions and first-step equations are
+
+$$
+u_0=0,\quad u_3=1,\quad u_1=0.5u_2,\quad u_2=0.5u_1+0.5,
+$$
+
+which give
+
+<span id="eq-iii-gambler-hitting"></span>
+
+$$
+u_1=\frac13,\qquad u_2=\frac23.\tag{12.47}
+$$
+
+For the time $T=\tau_{\{0,3\}}=\min(\tau_0,\tau_3)$ until either absorption,
+
+$$
+h_0=h_3=0,\qquad h_1=1+0.5h_2,\qquad h_2=1+0.5h_1,
+$$
+
+so $\mathbb{E}_1[T]=\mathbb{E}_2[T]=2$. We will also obtain these results from a single matrix inverse in the next section.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**Unconditional versus conditional hitting time.** Starting from 1, absorption at 0 has probability $2/3$, and then state 3 is never reached. Thus $\mathbb P_1(\tau_3=\infty)=2/3$, and $\mathbb{E}_1[\tau_3]=\infty$. On the other hand, the *conditional* expectation $\mathbb{E}_1[\tau_3\mid\tau_3<\tau_0]$ is finite and equals $8/3$. The conditioning changes the law of the paths rather than merely renaming the expectation.
+
+:::
+
+### 12.7.3 Conditioning on success: the Doob $h$-transform
+
+This example admits a particularly intuitive construction. Put $A=\{\tau_3<\tau_0\}$ and define the success-probability function
+
+$$
+g_i=\mathbb P_i(A),\qquad (g_0,g_1,g_2,g_3)=\left(0,\frac13,\frac23,1\right).
+$$
+
+We use $g$ for this *harmonic success-probability function* to avoid confusing it with the mean hitting-time vector $h$ in [(12.44)](#eq-iii-hitting-quantities). The traditional name of the construction is nevertheless the Doob $h$-transform.
+
+::: {.semantic-box .qf-result #res-ch12-doob-transform}
+
+**Proposition 12.7.5 — Doob transform for the conditioned gambler's-ruin chain.**
+
+On the state space $\{i:g_i>0\}$, the chain conditioned on success $A$ is Markov with kernel
+
+<span id="eq-iii-htransform"></span>
+
+$$
+\widetilde p_{ij}:=\mathbb P_i(X_1=j\mid A)
+ =\frac{\mathbb P_i(X_1=j,A)}{\mathbb P_i(A)}
+ =p_{ij}\frac{g_j}{g_i}.\tag{12.48}
+$$
+
+:::
+
+**Proof.** 
+Bayes' rule and the Markov property give $\mathbb P_i(X_1=j,A)=p_{ij}g_j$. Because $g_i=\sum_jp_{ij}g_j$ at nonabsorbing states, $\sum_j\widetilde p_{ij}=1$. At the successful absorbing state 3 we set $\widetilde p_{33}=1$. The unsuccessful state 0 has $g_0=0$ and is excluded from the conditioned state space. For the ordering $(1,2,3)$,
+
+<span id="eq-iii-htransform-matrix"></span>
+
+$$
+\boxed{\widetilde P=\begin{pmatrix}
+ 0&1&0\\1/4&0&3/4\\0&0&1
+ \end{pmatrix}.}\tag{12.49}
+$$
+
+Thus conditioned on success, $1\to2$ occurs with probability one; *but the transitions from state 2 change too*. In particular, $2\to3$ has conditional probability $3/4$, not $1/2$. A step closer to success is overrepresented among successful paths.
+
+The new law is genuinely Markov: if the chain reaches a state $j$ before absorption, the conditional probability of future success depends on the past only through $j$. On a finite successful path $i_0,\ldots,i_n=3$ the factors telescope,
+
+$$
+\prod_{k=0}^{n-1}\widetilde p_{i_ki_{k+1}}
+ =\left(\prod_{k=0}^{n-1}p_{i_ki_{k+1}}\right)
+ \frac{g_{i_n}}{g_{i_0}}
+ =\frac{\mathbb P_{i_0}(\text{specified path})}{g_{i_0}}.
+$$
+
+This is exactly the conditional path probability. More generally, the finite-time likelihood ratio on surviving paths is $g(X_n)/g(X_0)$: a concrete change of measure, related to the Radon–Nikodym derivative developed in Chapter 23.
+ ∎
+
+**Conditional mean without summing geometric paths.** Define $H_i=\mathbb{E}_i[\tau_3\mid A]$ under the conditioned law. First-step analysis for [(12.49)](#eq-iii-htransform-matrix) gives
+
+$$
+H_3=0,\qquad H_1=1+H_2,\qquad H_2=1+\frac14H_1.
+$$
+
+Substitution yields $\frac34H_1=2$, so
+
+<span id="eq-iii-conditional-abs-time"></span>
+
+$$
+\boxed{\mathbb{E}_1[\tau_3\mid\tau_3<\tau_0]=H_1=\frac83,
+ \qquad H_2=\frac53.}\tag{12.50}
+$$
+
+This is the same first-step mechanism as for ordinary absorption times, now applied to a *different probability law*. We will recover $8/3$ again from the conditioned chain's fundamental matrix.
+
+## 12.8 Absorbing chains and the fundamental matrix {#sec-ch12-absorbing}
+
+### 12.8.1 Absorbing chains and block structure
+
+An *absorbing state* $i$ has $p_{ii}=1$. Consider a finite chain with $r$ transient states and $a$ absorbing states, such that every transient state can reach an absorbing state. Order the transient states first. Then
+
+<span id="eq-iii-absorbing-block"></span>
+
+$$
+\boxed{P=\begin{pmatrix}Q&R\\0&I_a\end{pmatrix},}\tag{12.51}
+$$
+
+where $Q\in\mathbb R^{r\times r}$ gives transitions *among transient states* and $R\in\mathbb R^{r\times a}$ gives transitions *from transient to absorbing states*. The lower-left block is zero because absorption cannot be undone, and the lower-right block is the identity.
+
+::: {.semantic-box .qf-definition #def-ch12-substochastic}
+
+**Definition 12.8.1 — Substochastic matrix.**
+
+$Q_{ij}$ is the one-step chance of moving from transient state $i$ to transient state $j$, *without being absorbed on that step*. The rows of $Q$ may sum to less than one: the missing probability is precisely the chance of moving to an absorbing state, recorded in $R$. Such a nonnegative matrix with row sums at most one is called *substochastic*.
+
+:::
+
+For the conditioned chain [(12.49)](#eq-iii-htransform-matrix), the transient states are $1,2$ and
+
+$$
+\widetilde Q=\begin{pmatrix}0&1\\1/4&0\end{pmatrix},
+ \qquad \widetilde R=\begin{pmatrix}0\\3/4\end{pmatrix}.
+$$
+
+The row sums of $\widetilde Q$ are $1$ and $1/4$: from state 2, the remaining $3/4$ is probability of being absorbed at state 3.
+
+### 12.8.2 Transient occupancy and survival
+
+Let $T$ be the first time any absorbing state is reached. From the block structure, for transient starting state $i$ and transient destination $j$,
+
+<span id="eq-iii-Q-power"></span>
+
+$$
+\boxed{(Q^n)_{ij}=\mathbb P_i(X_n=j,T>n).}\tag{12.52}
+$$
+
+Since an absorbing state cannot be left, the event $X_n=j$ with transient $j$ automatically implies $T>n$. Consequently the $i$th row sum of $Q^n$ has a direct probabilistic meaning:
+
+<span id="eq-iii-survival-Q"></span>
+
+$$
+\boxed{(Q^n\mathbf1)_i=\mathbb P_i(T>n).}\tag{12.53}
+$$
+
+We assume absorption occurs almost surely from every transient state. Finiteness makes this quantitative: from every transient state there is a positive-probability path to absorption; choosing a maximum path length $M$ and minimum positive path probability $\varepsilon>0$ yields
+
+$$
+\mathbb P_i(T>kM)\leq(1-\varepsilon)^k.
+$$
+
+Hence the expected absorption time is finite, $Q^n\to0$, and $\sum_{n\geq0}Q^n$ converges entrywise.
+
+### 12.8.3 The fundamental matrix
+
+::: {.semantic-box .qf-definition #def-ch12-fundamental}
+
+**Definition 12.8.2 — Fundamental matrix.**
+
+For a finite absorbing chain with transient transition matrix $Q$ and almost-sure absorption from each transient state, define
+
+$$
+N:=\sum_{n=0}^\infty Q^n,\qquad N_{ij}=\sum_{n=0}^\infty(Q^n)_{ij}.
+$$
+
+The geometric survival bound above guarantees entrywise convergence.
+
+:::
+
+For a transient starting state $i$, let $V_j$ be the total number of visits to transient state $j$ before absorption, including the initial visit when $i=j$:
+
+$$
+V_j=\sum_{n=0}^{T-1}\mathbf1_{\{X_n=j\}}.
+$$
+
+::: {.semantic-box .qf-result #res-ch12-fundamental}
+
+**Proposition 12.8.3 — Fundamental matrix and expected visit counts.**
+
+The fundamental matrix satisfies
+
+<span id="eq-iii-fundamental-matrix"></span>
+
+$$
+N=(N_{ij})_{i,j\leq r}=\sum_{n=0}^\infty Q^n=(I-Q)^{-1}.\tag{12.54}
+$$
+
+Its entry $N_{ij}$ equals $\mathbb{E}_i[V_j]$.
+
+:::
+
+**Proof.** 
+The geometric tail bound ensures convergence of the series. Indeed, $(I-Q)\sum_{n=0}^mQ^n=I-Q^{m+1}\to I$, so the series is the inverse of $I-Q$.
+
+For the visit count, remove the random upper summation limit by inserting the indicator of $n<T$. The product of two indicators equals the indicator of their intersection, so pathwise
+
+$$
+V_j=\sum_{n=0}^\infty\mathbf1_{\{n<T\}}\mathbf1_{\{X_n=j\}}
+ =\sum_{n=0}^\infty\mathbf1_{\{X_n=j,T>n\}}.
+$$
+
+By nonnegativity, Tonelli's theorem (or monotone convergence of partial sums) permits the interchange. Using the expectation of an indicator and [(12.52)](#eq-iii-Q-power),
+
+$$
+\begin{aligned}
+ \mathbb{E}_i[V_j]&=\sum_{n=0}^\infty\mathbb{E}_i[\mathbf1_{\{X_n=j,T>n\}}]\\
+ &=\sum_{n=0}^\infty\mathbb P_i(X_n=j,T>n)\\
+ &=\sum_{n=0}^\infty(Q^n)_{ij}=N_{ij}.
+\end{aligned}
+$$
+
+The term $Q^0=I$ accounts for the initial visit if $i=j$.
+ ∎
+
+Figure [12.6](#fig-ch12-visit-count) illustrates this pathwise count.
+
+<span id="fig-ch12-visit-count"></span>
+
+![](figures/figure_12.6_visit_count.png){fig-alt="Figure 12.6 — visit count"}
+
+**Figure 12.6.** A possible path of the chain in Figure [12.5](#fig-ch12-ruin-chain). The indicator $\mathbf1_{\{X_n=1,T>n\}}$ is shown below each state; its sum is $V_1=2$. Here $V_2=2$ as well.
+
+::: {.semantic-box .qf-reminder}
+
+**Interpretation of $N$.** $N_{ij}=\mathbb{E}_i[V_j]$ is an *expected count of visits to transient state $j$*, starting from transient state $i$, before absorption. It can exceed one. For example, $N_{12}=4$ means *four expected visits to state 2 starting from state 1*, not a probability of four. The event probability $\mathbb P_1(\text{ever visit state 2})$ is at most one and is a distinct quantity.
+
+:::
+
+There is a useful relationship between the two. Let $r_{ij}=\mathbb P_i(\tau_j<T)$ for transient $i,j$ (with $\tau_j=0$ when $i=j$). By the strong Markov property at the first visit to $j$,
+
+<span id="eq-iii-visit-hit-factor"></span>
+
+$$
+\boxed{N_{ij}=r_{ij}N_{jj},\qquad
+ r_{ij}=\frac{N_{ij}}{N_{jj}}.}\tag{12.55}
+$$
+
+Indeed, if $j$ is never hit, it contributes zero visits; if it is hit, the expected number of visits from that point onward, including the first, is $N_{jj}$. Because $N_{jj}\geq1$, the resulting probability is well-defined. This gives a separate interpretation for an abstract matrix entry and a way to recover hitting probabilities.
+
+### 12.8.4 Expected absorption times
+
+::: {.semantic-box .qf-result #res-ch12-absorption-time}
+
+**Proposition 12.8.4 — Expected absorption time.**
+
+For each transient starting state, the vector of expected absorption times is given by
+
+<span id="eq-iii-N-absorption-time"></span>
+
+$$
+t_i:=\mathbb{E}_i[T]=\sum_{j=1}^rN_{ij},\qquad
+ t=N\mathbf1.\tag{12.56}
+$$
+
+:::
+
+**Proof.** 
+Every pre-absorption time step corresponds to occupancy of exactly one transient state. Thus $T=\sum_{j=1}^rV_j$ on every path starting transient; taking expectations and using $N_{ij}=\mathbb{E}_i[V_j]$ gives the stated formula. Here $t_i$ is an *expected number of steps*, not a transition probability. Alternatively, first-step analysis gives $t=\mathbf1+Qt$, hence $(I-Q)t=\mathbf1$ and $t=N\mathbf1$.
+ ∎
+
+### 12.8.5 Absorption probabilities
+
+::: {.semantic-box .qf-result #res-ch12-absorption-prob}
+
+**Proposition 12.8.5 — Absorption probabilities.**
+
+Let $B_{ik}$ be the probability of eventual absorption at absorbing state $k$ from transient state $i$. Then
+
+<span id="eq-iii-NR-absorption"></span>
+
+$$
+B=\sum_{n=0}^\infty Q^nR=NR.\tag{12.57}
+$$
+
+:::
+
+**Proof.** 
+To be absorbed on step $n+1$, the chain must remain transient for $n$ steps and then use a transition in $R$. The corresponding probability matrix is $Q^nR$. Summing over the mutually exclusive absorption times gives the stated formula. Each row of $B$ is a probability distribution over absorbing states; because absorption is certain, $B\mathbf1=\mathbf1$. Unlike $N$, each entry of $B$ must lie in $[0,1]$.
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch12-fundamental}
+
+**Example 12.8.1 — Fundamental matrix for gambler's ruin.**
+
+Return to the unconditioned chain of Example [12.7.1](#ex-ch12-ruin). Order the states $(1,2,0,3)$ so that the first two are transient and the last two are absorbing. Then
+
+$$
+Q=\begin{pmatrix}0&0.5\\0.5&0\end{pmatrix},\qquad
+ R=\begin{pmatrix}0.5&0\\0&0.5\end{pmatrix}.
+$$
+
+Since
+
+$$
+I-Q=\begin{pmatrix}1&-0.5\\-0.5&1\end{pmatrix},
+ \qquad\det(I-Q)=0.75,
+$$
+
+we obtain
+
+<span id="eq-iii-N-gambler"></span>
+
+$$
+N=(I-Q)^{-1}=\begin{pmatrix}4/3&2/3\\2/3&4/3\end{pmatrix}.\tag{12.58}
+$$
+
+{ **Interpretation:** starting from 1, the expected number of pre-absorption visits to state 1 is $4/3$ (including the initial visit), and to state 2 is $2/3$. These are *expected counts*; their sum is the expected absorption time $2$. Indeed,}
+
+<span id="eq-iii-t-and-B-gambler"></span>
+
+$$
+t=N\mathbf1=\begin{pmatrix}2\\2\end{pmatrix},\qquad
+ B=NR=\begin{pmatrix}2/3&1/3\\1/3&2/3\end{pmatrix}.\tag{12.59}
+$$
+
+The rows of $B$ correspond to starting states $(1,2)$ and columns to absorbing states $(0,3)$. Thus, starting at 1, the chance of absorption at 0 is $2/3$, at 3 is $1/3$, consistent with [(12.47)](#eq-iii-gambler-hitting).
+
+:::
+
+For the Doob-transformed chain, $\widetilde Q=\begin{pmatrix}0&1\\1/4&0\end{pmatrix}$, so
+
+$$
+\widetilde N=(I-\widetilde Q)^{-1}
+ =\begin{pmatrix}4/3&4/3\\1/3&4/3\end{pmatrix},
+ \qquad\widetilde t=\widetilde N\mathbf1
+ =\begin{pmatrix}8/3\\5/3\end{pmatrix}.
+$$
+
+Starting at state 1 under the conditioned law, expected visits to states 1 and 2 are both $4/3$; their sum $8/3$ is the expected time to reach 3, *conditional on reaching 3 before 0*. Compare with $t_1=2$ for the *unconditioned* time to reach either boundary. Changing the probability measure changes $Q$, $N$, and the expected time.
+
+### 12.8.6 Second moments and variances
+
+The matrix inverse also gives the variability of absorption time. Write
+
+$$
+t_i=\mathbb{E}_i[T],\qquad s_i=\mathbb{E}_i[T^2],
+$$
+
+where $s_i$ is the *second raw moment*, not the variance. The geometric tail bound above implies that every absorption-time moment is finite.
+
+::: {.semantic-box .qf-result #res-ch12-absorption-moments}
+
+**Proposition 12.8.6 — Second moments and variances of absorption times.**
+
+For a finite absorbing chain with almost-sure absorption, $s=(2N-I)t$ and $\operatorname{Var}_i(T)=s_i-t_i^2$.
+
+:::
+
+**Proof.** 
+For a transient start $i$, write $T=1+T_{\rm rem}$, where $T_{\rm rem}$ is the time remaining after the first step. By time homogeneity and the Markov property, conditional on $X_1=j$ with $j$ transient, the remaining time has the same distribution as $T$ for a chain started at $j$. Thus its first two conditional moments are $t_j$ and $s_j$. If $X_1$ is absorbing, both conditional moments are zero (Figure [12.7](#fig-ch12-first-step-moments)).
+
+<span id="fig-ch12-first-step-moments"></span>
+
+![](figures/figure_12.7_first_step_moments.png){fig-alt="Figure 12.7 — first step moments"}
+
+**Figure 12.7.** First-step decomposition: weight each remaining moment by the transition probability. Both branches include the initial step.
+
+Taking expectations over the possible destinations (zero-probability transitions contribute zero), the law of total expectation gives
+
+$$
+\begin{aligned}
+ \mathbb{E}_i[T_{\rm rem}]&=\sum_{j=1}^r Q_{ij}t_j+\sum_{a\in\mathcal A}R_{ia}\cdot0=\sum_{j=1}^r Q_{ij}t_j,\\
+ \mathbb{E}_i[T_{\rm rem}^2]&=\sum_{j=1}^r Q_{ij}s_j,
+\end{aligned}
+$$
+
+where $\mathcal A$ is the set of absorbing states and the columns of $R$ are indexed by those states. Expanding the square and substituting,
+
+$$
+\begin{aligned}
+ s_i=\mathbb{E}_i[T^2]&=\mathbb{E}_i[(1+T_{\rm rem})^2]\\
+ &=1+2\mathbb{E}_i[T_{\rm rem}]+\mathbb{E}_i[T_{\rm rem}^2]\\
+ &=1+\sum_{j=1}^r Q_{ij}(2t_j+s_j).
+\end{aligned}
+$$
+
+The constant $1$ is outside the sum because the first step occurs even if the next state is absorbing. Writing the equations for all transient states at once,
+
+$$
+s=\mathbf1+2Qt+Qs,\qquad
+ (I-Q)s=\mathbf1+2Qt.
+$$
+
+Since $t=\mathbf1+Qt$, we have $Qt=t-\mathbf1$. Multiply the second equation by $N=(I-Q)^{-1}$ and use $N\mathbf1=t$:
+
+<span id="eq-iii-absorption-second-moment"></span>
+
+$$
+\boxed{s=N(\mathbf1+2Qt)=N(2t-\mathbf1)=(2N-I)t.}\tag{12.60}
+$$
+
+Finally the elementary variance identity (proved by expanding $(T-\mathbb{E}_i[T])^2$) gives
+
+<span id="eq-iii-absorption-variance"></span>
+
+$$
+\boxed{\operatorname{Var}_i(T)=\mathbb{E}_i[T^2]-(\mathbb{E}_i[T])^2=s_i-t_i^2.}\tag{12.61}
+$$
+
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch12-variance}
+
+**Example 12.8.2 — Absorption-time variance.**
+
+Consider the unconditioned gambler's ruin chain from Example [12.7.1](#ex-ch12-ruin) (Figure [12.5](#fig-ch12-ruin-chain)). Example [12.8.1](#ex-ch12-fundamental) gives its fundamental matrix and $t=(2,2)^\top$. Thus
+
+$$
+s=(2N-I)t
+ =\begin{pmatrix}5/3&4/3\\4/3&5/3\end{pmatrix}
+  \begin{pmatrix}2\\2\end{pmatrix}
+ =\begin{pmatrix}6\\6\end{pmatrix}.
+$$
+
+Hence from either interior state,
+
+$$
+\mathbb{E}_i[T]=2\text{ steps},\quad\mathbb{E}_i[T^2]=6\text{ steps}^2,\quad
+ \operatorname{Var}_i(T)=6-2^2=2\text{ steps}^2.
+$$
+
+This example also agrees with the geometric distribution $\mathbb P_i(T=k)=0.5^k$ for $k\geq1$: from either transient state, each next step is absorbing with chance $0.5$. In general the matrix method works without this special equal-hazard simplification.
+
+:::
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis — Long-run and stopping-time laws.**
+Identify the starting state and distinguish probabilities, visit counts, waiting times and moments.
+
+| **Expression** | **Practical interpretation** |
+| --- | --- |
+| $(P^n)_{ij}$ | Probability of state $j$ at step $n$ from state $i$. |
+| $\pi_j$ | Stationary mass of $j$; long-run visit fraction if irreducible. |
+| $1/\pi_i$ | Mean return time to $i$ (finite irreducible chain). |
+| $\pi_ip_{ij}$ | Stationary one-step flow along $i\to j$. |
+| $u_i=\mathbb P_i(\tau_A<\infty)$ | Probability of ever reaching $A$ from $i$. |
+| $N_{ij}$ | Expected pre-absorption visits to $j$ from $i$; may exceed one. |
+| $(N\mathbf1)_i$ | Expected steps to absorption from transient $i$. |
+| $(NR)_{ik}$ | Probability of absorption at $k$ from transient $i$. |
+| $s_i$, $s_i-t_i^2$ | Second moment and variance (steps squared). |
+
+Finite irreducibility gives a unique positive $\pi$, positive recurrence and almost-sure convergence of time averages. Aperiodicity additionally gives $P^n\to\mathbf1\pi$. Detailed balance characterises stationary reversibility. Conditioning on success changes the path law.
+
+For an absorbing chain with $P=\begin{pmatrix}Q&R\\0&I\end{pmatrix}$ and almost-sure absorption,
+
+<span id="eq-iii-ch12-summary"></span>
+
+$$
+\begin{gathered}
+ N=(I-Q)^{-1},\qquad t=N\mathbf1,\qquad B=NR,\\[3pt]
+ s=(2N-I)t,\qquad\operatorname{Var}_i(T)=s_i-t_i^2.
+\end{gathered}\tag{12.62}
+$$
+
+ Chapter 13 extends these ideas to continuous time using generators and transition semigroups.
+
+:::

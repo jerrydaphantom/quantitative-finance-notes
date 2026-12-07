@@ -1,0 +1,1169 @@
+---
+title: "Chapter 15 — Brownian Motion"
+number-sections: false
+---
+
+<span id="chap-brownian"></span>
+
+**Motivation.** Brownian motion, or the Wiener process, is the continuous-path Gaussian model for random fluctuations. The fair random walk in Example [14.2.1](chapter-14.qmd#ex-ch14-walk) motivates its diffusive scaling; the martingale and stopping-time tools of Chapter [14](chapter-14.qmd#chap-martingales) explain its conditional behaviour and first-passage laws.
+
+**Scope.** We develop Gaussian laws, random-walk limits, transition operators, martingales, path regularity, quadratic variation and barrier-crossing probabilities, then connect these ideas to Brownian bridges, time-series models and stochastic calculus. Existence, the functional limit theorem and the strong Markov theorem are quoted; the principal path-regularity results are proved using elementary Gaussian estimates and Borel–Cantelli.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 15.1 | Brownian motion and its defining properties. |
+| 15.2 | Covariance, Gaussian laws and conditioning. |
+| 15.3 | Characteristic functions and random-walk limits. |
+| 15.4 | Scaling, Markov and martingale properties. |
+| 15.5 | Sample-path regularity. |
+| 15.6 | Quadratic variation and volatility. |
+| 15.7 | Reflection, first passage, bounded optional stopping and two-sided exit. |
+| 15.8 | Brownian bridges, exponential martingales and applications. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Work on $(\Omega,\mathcal F,\mathbb P)$ with natural filtration $\mathcal F_t^B=\sigma(B_u:0\leq u\leq t)$, augmented in the usual way when using continuous-time stopping results. Equalities of conditional expectations hold almost surely. The notation $N(\mu,v)$ uses variance $v$; $\Phi$ and $\phi$ denote the standard normal CDF and density. Write $\varphi_X$ for a characteristic function, as in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics), to distinguish it from the normal density. Convergence modes follow Proposition [14.6.3](chapter-14.qmd#res-ch14-convergence).
+
+## 15.1 Definition and Gaussian increments {#sec-brownian-definition}
+
+The definition combines the independent-increment law with a common almost-sure continuity requirement.
+
+::: {.semantic-box .qf-definition #def-ch15-brownian}
+
+**Definition 15.1.1 — Standard Brownian motion.**
+
+ A real-valued process $(B_t)_{t\ge0}$ on $(\Omega,\mathcal F,\mathbb P)$ is a standard Brownian motion if:
+
+1. $\mathbb P(B_0=0)=1$;
+
+2. for $0\le t_0<t_1<\cdots<t_n$, the increments $B_{t_1}-B_{t_0},\ldots,B_{t_n}-B_{t_{n-1}}$ are independent;
+
+3. $B_t-B_s\sim N(0,t-s)$ whenever $0\le s<t$;
+
+4. with probability one, $t\mapsto B_t(\omega)$ is continuous for *every* $t\ge0$.
+
+:::
+
+The initial condition is a normalisation. Existence of a process with these four properties is a foundational theorem; we take it as given here. The Gaussian finite-dimensional laws below determine the law on the continuous-path space. If $X_t=x+B_t$, it has identical increments but begins at $x$; specifying $B_0=0$ fixes the otherwise undetermined additive starting position. In particular,
+
+$$
+\boxed{B_t=B_t-B_0\sim N(0,t),\quad \mathbb{E} B_t=0,\quad\operatorname{Var}(B_t)=t.}
+$$
+
+The normal density for $t>0$ is $p_t(0,y)=(2\pi t)^{-1/2}e^{-y^2/(2t)}$. Brownian motion has *stationary increments*, because the distribution of $B_t-B_s$ depends only on $t-s$, but it is not a stationary process: $\operatorname{Var}(B_t)=t$ changes with time.
+
+### 15.1.1 Diffusive scaling and path continuity
+
+For an interval of duration $h>0$,
+
+$$
+B_{s+h}-B_s\sim N(0,h),\qquad
+ \operatorname{SD}(B_{s+h}-B_s)=\sqrt h.
+$$
+
+The characteristic displacement scale is $\sqrt h$, not $h$; this does not mean every increment equals $\sqrt h$. Quantitatively, $\mathbb{E}|B_t|=\sqrt{2t/\pi}$ and $\mathbb P(|B_{s+h}-B_s|\le\sqrt h)\approx0.683$. The increasing variance expresses diffusion over time.
+
+A stochastic process $B_t(\omega)$ depends on time $t$ and the random outcome $\omega$. A *sample path* fixes $\omega$ and regards $t\mapsto B_t(\omega)$ as an ordinary function. Continuous time means $t$ ranges over an interval of real numbers, while continuous sample paths mean the ordinary function is continuous at every time outside one common null set. Poisson processes are continuous-time but have jumps; Brownian motion has no jumps but is almost surely nowhere differentiable (Section [15.5](#sec-brownian-paths)).
+
+## 15.2 Covariance, joint Gaussian laws and conditioning {#sec-brownian-gaussian}
+
+The increment law determines the distribution of each position. We now determine the dependence between positions at different times, which is needed for conditioning on observations.
+
+### 15.2.1 Why the covariance is $\min(s,t)$
+
+::: {.semantic-box .qf-result #res-ch15-cov}
+
+**Proposition 15.2.1 — Brownian covariance kernel.**
+
+For standard Brownian motion,
+
+<span id="eq-brownian-cov"></span>
+
+$$
+K(s,t)=\operatorname{Cov}(B_s,B_t)=\min(s,t).\tag{15.1}
+$$
+
+:::
+
+**Proof.** 
+Let $0\le s\le t$. The random variable $B_s=B_s-B_0$ represents the increment over $[0,s]$, and $B_t-B_s$ the increment over $[s,t]$. These are independent by the independent-increments definition. Since $B_t=B_s+(B_t-B_s)$ and all means vanish,
+
+$$
+\begin{aligned}
+ \operatorname{Cov}(B_s,B_t)
+ &=\mathbb{E}[B_s(B_s+B_t-B_s)]\\
+ &=\mathbb{E}[B_s^2]+\mathbb{E}[B_s]\mathbb{E}[B_t-B_s]\\
+ &=s.
+\end{aligned}
+$$
+
+Interchanging the roles of $s,t$ gives the claimed identity.
+ ∎
+
+Its physical interpretation is *shared random history*: positions observed at times $s$ and $t$ contain the same increments accumulated up to the earlier time, while subsequent increments add no covariance.
+
+### 15.2.2 The Gaussian-process property
+
+::: {.semantic-box .qf-result #res-ch15-gaussian}
+
+**Proposition 15.2.2 — Gaussian finite-dimensional distributions.**
+
+Every finite vector of Brownian positions is jointly Gaussian, with mean zero and covariance given by [(15.1)](#eq-brownian-cov).
+
+:::
+
+**Proof.** 
+For $0<t_1<\cdots<t_n$, define $Z_1=B_{t_1}$ and $Z_k=B_{t_k}-B_{t_{k-1}}$ for $k\ge2$. The $Z_k$ are independent Gaussian variables, and
+
+$$
+\begin{pmatrix}B_{t_1}\\B_{t_2}\\\vdots\\B_{t_n}\end{pmatrix}
+ =\begin{pmatrix}
+ 1&0&\cdots&0\\1&1&\cdots&0\\\vdots&\vdots&\ddots&\vdots\\1&1&\cdots&1
+ \end{pmatrix}
+ \begin{pmatrix}Z_1\\Z_2\\\vdots\\Z_n\end{pmatrix}.
+$$
+
+Because every linear transform of a multivariate Gaussian vector is Gaussian, every finite vector $(B_{t_1},\ldots,B_{t_n})$ is multivariate Gaussian. Standard Brownian motion is therefore a *Gaussian process* with zero mean function and covariance kernel [(15.1)](#eq-brownian-cov). These determine all its finite-dimensional distributions.
+ ∎
+
+### 15.2.3 Forward and backward Gaussian conditioning
+
+For $0<s<t$, independent increments imply
+
+$$
+\boxed{B_t\mid B_s=b\sim N(b,t-s).}
+$$
+
+The forward conditional mean equals the observed position. Backward conditioning is different: the earlier position is uncertain even when a later endpoint is known. The pair $(B_s,B_t)$ is jointly Gaussian, with covariance matrix
+
+$$
+\Sigma=\begin{pmatrix}\operatorname{Var}(B_s)&\operatorname{Cov}(B_s,B_t)\\\operatorname{Cov}(B_t,B_s)&\operatorname{Var}(B_t)\end{pmatrix}
+ =\begin{pmatrix}s&s\\s&t\end{pmatrix}.
+$$
+
+The Gaussian independence principle introduced in Section 1.2.3 and the Gaussian linear-transformation argument used in Proposition [2.5.4](../unit-01/chapter-02.qmd#prop-ch2-whitening) give a direct derivation of the conditioning law. The following scalar result is developed here before its matrix generalisation in Chapter 19.
+
+::: {.semantic-box .qf-result #res-ch15-bivariate-conditioning}
+
+**Proposition 15.2.3 — Bivariate Gaussian conditioning.**
+
+Let $(X,Y)$ be jointly Gaussian, with means $\mu_X,\mu_Y$ and $\operatorname{Var}(Y)>0$. A version of the conditional Gaussian law is
+
+$$
+X\mid Y=y\sim N\left(\mu_X+\frac{\operatorname{Cov}(X,Y)}{\operatorname{Var}(Y)}(y-\mu_Y),\quad
+ \operatorname{Var}(X)-\frac{\operatorname{Cov}(X,Y)^2}{\operatorname{Var}(Y)}\right).
+$$
+
+:::
+
+**Proof.** 
+Put $\beta=\operatorname{Cov}(X,Y)/\operatorname{Var}(Y)$ and $R=X-\mu_X-\beta(Y-\mu_Y)$. Then $\mathbb{E} R=0$ and
+
+$$
+\operatorname{Cov}(R,Y)=\operatorname{Cov}(X,Y)-\beta\operatorname{Var}(Y)=0.
+$$
+
+The pair $(R,Y)$ is jointly Gaussian, since it is an affine transformation of $(X,Y)$. Its zero cross-covariance therefore implies independence. Moreover,
+
+$$
+\begin{aligned}
+ \operatorname{Var}(R)&=\operatorname{Var}(X)+\beta^2\operatorname{Var}(Y)-2\beta\operatorname{Cov}(X,Y)\\
+ &=\operatorname{Var}(X)-\frac{\operatorname{Cov}(X,Y)^2}{\operatorname{Var}(Y)}.
+\end{aligned}
+$$
+
+From $X=\mu_X+\beta(Y-\mu_Y)+R$, conditioning on $Y=y$ fixes the affine part while preserving the centred Gaussian law of the independent residual. This gives the stated mean and variance, including the degenerate case of a zero residual variance.
+ ∎
+
+::: {.semantic-box .qf-result #res-ch15-backward}
+
+**Proposition 15.2.4 — Backward Brownian conditioning.**
+
+For $0<s<t$, the conditional Gaussian law is
+
+<span id="eq-brownian-conditional"></span>
+
+$$
+B_s\mid B_t=b\sim N\left(\frac{s}{t}b,\ \frac{s(t-s)}{t}\right).\tag{15.2}
+$$
+
+:::
+
+**Proof.** 
+Substitute $\mu_X=\mu_Y=0$, $\operatorname{Var}(X)=s$, $\operatorname{Var}(Y)=t$ and $\operatorname{Cov}(X,Y)=s$ into Proposition [15.2.3](#res-ch15-bivariate-conditioning). The variance is $s-s^2/t=s(t-s)/t$.
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch15-condition}
+
+**Example 15.2.1 — Conditioning on a future position.**
+
+$B_1\mid B_2=4\sim N(2,1/2)$. The *conditional mean* $\mathbb{E}[B_s\mid B_2=4]=2s$ traces a straight line joining $(0,0)$ and $(2,4)$, but individual conditioned sample paths fluctuate randomly around that line. 
+
+:::
+
+Conditioning on $B_t=b$ is understood via a regular conditional Gaussian law because the exact event has probability zero.
+
+<span id="fig-brownian-condition"></span>
+
+![](figures/figure_15.1_brownian_condition.png){fig-alt="Figure 15.1 — brownian condition"}
+
+**Figure 15.1.** The straight dashed line is the conditional mean given $B_2=4$; the marked point at $s=1$ is the conditional mean $2$. The two irregular paths are schematic, not simulated draws.
+
+## 15.3 Brownian motion as a random-walk limit {#sec-brownian-donsker}
+
+The square-root-time scaling is also the scaling of a sum of independent fair steps. Characteristic functions make that connection precise.
+
+### 15.3.1 Characteristic functions: definition and elementary properties {#sec-brownian-cf}
+
+We have already developed characteristic functions in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics), Section [C.4](../appendices/appendix-c.qmd#appsec-asym-cf). We recall the scalar case to identify the Gaussian limits of random walks. In Unit V, Chapter 20 constructs the Itô integral; Section 20.6.6 uses these transforms to identify the Gaussian law of integrals with deterministic integrands, a result subsequently used in the SDEs of Chapter 22.
+
+::: {.semantic-box .qf-definition #def-ch15-cf}
+
+**Definition 15.3.1 — Characteristic function.**
+
+For a real-valued random variable $X$, its characteristic function is
+
+$$
+\varphi_X(u)=\mathbb{E}[e^{\mathrm i uX}],\qquad u\in\mathbb{R},\quad \mathrm i^2=-1.
+$$
+
+:::
+
+By Euler's identity, $e^{\mathrm i uX}=\cos(uX)+\mathrm i\sin(uX)$, so the expectation is understood through real and imaginary parts. At a fixed frequency $u$, the map $x\mapsto e^{\mathrm i ux}$ wraps the real line around the unit circle. The characteristic function is the probability-weighted mean of the resulting unit vectors. Phases can reinforce or cancel; varying $u$ probes the law at different frequencies. For a density $f_X$, this is its Fourier transform with the positive-exponent convention,
+
+$$
+\varphi_X(u)=\int_{\mathbb{R}}e^{\mathrm i ux}f_X(x)\,dx.
+$$
+
+For a fair sign $X\in\{-1,1\}$, the two points $e^{\pm\mathrm i u}$ have equal weights; their imaginary parts cancel, leaving $\varphi_X(u)=\cos u$. Unlike a moment-generating function $\mathbb{E}[e^{uX}]$, the characteristic function always exists: $|e^{\mathrm i uX}|=1$, hence $\mathbb{E}|e^{\mathrm i uX}|=1$. In particular,
+
+$$
+\varphi_X(0)=1,\qquad |\varphi_X(u)|\le1.
+$$
+
+If $u_n\to u$, dominated convergence applied to $e^{\mathrm i u_nX}\to e^{\mathrm i uX}$ gives $\varphi_X(u_n)\to\varphi_X(u)$: *every characteristic function is continuous*.
+
+<span id="fig-ch15-characteristic-circle"></span>
+
+![](figures/figure_15.2_characteristic_circle.png){fig-alt="Figure 15.2 — characteristic circle"}
+
+**Figure 15.2.** Characteristic function of a fair sign at an illustrative frequency $0<u<\pi/2$. The mean of the two equally weighted unit vectors is real and equals $\cos u$.
+
+For constants $a,b\in\mathbb{R}$, direct substitution gives the affine transformation rule
+
+$$
+\boxed{\varphi_{aX+b}(u)=e^{\mathrm i ub}\varphi_X(au).}
+$$
+
+If $X,Y$ are independent, the factors $e^{\mathrm i uX}$ and $e^{\mathrm i uY}$ are independent and integrable; therefore
+
+$$
+\boxed{\varphi_{X+Y}(u)=\mathbb{E}[e^{\mathrm i uX}e^{\mathrm i uY}]
+ =\varphi_X(u)\varphi_Y(u).}
+$$
+
+Thus convolution of probability laws becomes multiplication of characteristic functions, a particularly useful fact for sums of independent increments.
+
+### 15.3.2 Deriving the Gaussian characteristic function
+
+The Gaussian transform is especially useful because sums of independent Gaussian increments retain their law's form.
+
+::: {.semantic-box .qf-result #res-ch15-gaussian-cf}
+
+**Proposition 15.3.2 — Gaussian characteristic function.**
+
+If $X\sim N(\mu,v)$ with $v\geq0$, its characteristic function is $\exp(\mathrm i\mu u-vu^2/2)$.
+
+:::
+
+**Proof.** 
+We now derive the expression used later for Gaussian Itô integrals. Let $Z\sim N(0,1)$, with density $\rho(z)=(2\pi)^{-1/2}e^{-z^2/2}$. Put
+
+$$
+\varphi_Z(u)=\int_{\mathbb{R}}e^{\mathrm i uz}\rho(z)\,dz.
+$$
+
+Differentiation under the integral is legitimate: the derivative has absolute value $|z|\rho(z)$, which is integrable. Since $\rho'(z)=-z\rho(z)$,
+
+$$
+\begin{aligned}
+ \varphi_Z'(u)
+ &=\mathrm i\int_{\mathbb{R}}ze^{\mathrm i uz}\rho(z)\,dz
+ =-\mathrm i\int_{\mathbb{R}}e^{\mathrm i uz}\rho'(z)\,dz.
+\end{aligned}
+$$
+
+Integrate by parts. The boundary term $[e^{\mathrm i uz}\rho(z)]_{-\infty}^{\infty}$ vanishes because $|e^{\mathrm i uz}|=1$ and $\rho(z)\to0$; hence
+
+$$
+\varphi_Z'(u)=-\mathrm i\left(-\mathrm i u\int_{\mathbb{R}}e^{\mathrm i uz}\rho(z)\,dz\right)
+ =-u\varphi_Z(u).
+$$
+
+The ODE $\varphi_Z'=-u\varphi_Z$, with $\varphi_Z(0)=1$, has unique solution $\varphi_Z(u)=e^{-u^2/2}$. If $X\sim N(\mu,v)$ with $v\ge0$, then $X\overset d=\mu+\sqrt v\,Z$. The affine rule gives
+
+<span id="eq-brownian-gaussian-cf"></span>
+
+$$
+\boxed{\varphi_X(u)=\exp\left(\mathrm i\mu u-\frac12vu^2\right).}\tag{15.3}
+$$
+
+This also covers the degenerate case $v=0$, when $X=\mu$ almost surely.
+ ∎
+
+Our derivation does not assume that the moment-generating function can be evaluated at a complex argument.
+
+### 15.3.3 Uniqueness and Lévy's continuity theorem {#sec-brownian-levy}
+
+The *uniqueness theorem for characteristic functions* states that $\varphi_X(u)=\varphi_Y(u)$ for all real $u$ implies $X\overset d=Y$. For sufficiently regular densities this follows from Fourier inversion; in full generality the result also includes discrete and singular probability distributions. This result was established in Theorem [C.4.2](../appendices/appendix-c.qmd#thm-app-levy-known); the Fourier-inversion ingredients are taken as prerequisites there.
+
+::: {.semantic-box .qf-result #res-ch15-levy}
+
+**Theorem 15.3.3 — Lévy's continuity theorem (real-valued case).**
+
+ If $X_n\xrightarrow dX$, then $\varphi_{X_n}(u)\to\varphi_X(u)$ for every $u\in\mathbb{R}$. Conversely, if the characteristic functions $\varphi_{X_n}(u)$ converge pointwise to a function $\varphi(u)$ that is continuous at $u=0$, then $\varphi$ is a characteristic function and $X_n\xrightarrow dX$ for some $X$ having characteristic function $\varphi$. The limit law is unique.
+
+:::
+
+For the forward implication, convergence in distribution implies convergence of expectations of bounded continuous test functions (the Portmanteau characterization). Apply it separately to $\cos(ux)$ and $\sin(ux)$, both bounded and continuous, and combine the real and imaginary parts. The converse follows from the tightness and weak compactness argument in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics), Section [C.4](../appendices/appendix-c.qmd#appsec-asym-cf). We recall the statement rather than duplicate that proof.
+
+::: {.semantic-box .qf-example #ex-ch15-cf-escape}
+
+**Example 15.3.1 — Why continuity at zero matters.**
+
+ If $X_n\sim N(0,n)$, then $\varphi_{X_n}(u)=e^{-nu^2/2}$. For $u\ne0$ this tends to zero, while at $u=0$ it equals one. The pointwise limit is discontinuous at zero and cannot be any probability law's characteristic function. The distributions spread out rather than converge weakly to a probability law on $\mathbb{R}$.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch15-cf-coupling}
+
+**Example 15.3.2 — Convergence of laws does not imply convergence in probability.**
+
+ Lévy's theorem proves *convergence in distribution*, not convergence in probability or $L^2$. For example, take a fixed $Y\sim N(0,1)$ and define $X_n=-\sqrt{1+1/n}\,Y$. Then $X_n\sim N(0,1+1/n)$, so their characteristic functions converge to $e^{-u^2/2}$ and $X_n\xrightarrow dY$. But $X_n-Y=-(1+\sqrt{1+1/n})Y$ does not converge to zero in probability, and $\mathbb{E}|X_n-Y|^2\to4$. The coupling, not the marginal normal laws, determines $L^2$ convergence; compare Section [14.6.2](chapter-14.qmd#sec-mart-convergence-distribution).
+
+:::
+
+### 15.3.4 Random-walk limits
+
+::: {.semantic-box .qf-example #ex-ch15-walk-clt}
+
+**Example 15.3.3 — Gaussian limit of a symmetric random walk.**
+
+Let $\xi_k$ be independent fair steps taking values $\pm1$. Their characteristic function is
+
+$$
+\varphi_{\xi_1}(u)=\tfrac12e^{\mathrm i u}+\tfrac12e^{-\mathrm i u}=\cos u.
+$$
+
+For $S_n=\sum_{k=1}^n\xi_k$, independence and the affine rule give
+
+$$
+\varphi_{S_n/\sqrt n}(u)=\left(\cos\frac{u}{\sqrt n}\right)^n.
+$$
+
+For fixed $u$, the Taylor expansion $\cos z=1-z^2/2+O(z^4)$ implies
+
+$$
+n\log\cos(u/\sqrt n)=-\frac12u^2+O(n^{-1}),
+$$
+
+for all sufficiently large $n$ (when the cosine is positive). Therefore,
+
+$$
+\varphi_{S_n/\sqrt n}(u)\longrightarrow e^{-u^2/2}.
+$$
+
+The limiting function is continuous at zero and equals the $N(0,1)$ characteristic function from [(15.3)](#eq-brownian-gaussian-cf). Lévy's theorem proves
+
+$$
+\frac{S_n}{\sqrt n}\xrightarrow d N(0,1).
+$$
+
+This establishes the classical central limit theorem for *fair $\pm1$ steps*. The general i.i.d. central limit theorem is proved in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics), Section [C.5](../appendices/appendix-c.qmd#appsec-asym-clt). This fixed-time limit motivates Brownian scaling; it does not by itself prove convergence of entire sample paths.
+
+:::
+
+### 15.3.5 Diffusive scaling and the functional limit
+
+Let $S_n=\sum_{k=1}^n\xi_k$ for independent fair $\pm1$ steps. Then $\mathbb{E} S_n=0$, $\operatorname{Var}(S_n)=n$, and the characteristic-function proof in the preceding subsection has established $S_n/\sqrt n\xrightarrow{d}N(0,1)$. To obtain a process, use $n$ time steps per unit time and spatial step length $1/\sqrt n$:
+
+<span id="eq-brownian-scaled-walk"></span>
+
+$$
+\boxed{B_t^{(n)}=\frac{S_{\lfloor nt\rfloor}}{\sqrt n}.}\tag{15.4}
+$$
+
+The step duration is $\Delta t=1/n$ and the step magnitude is $\Delta x=1/\sqrt n=\sqrt{\Delta t}$. Its variance is $\operatorname{Var}(B_t^{(n)})=\lfloor nt\rfloor/n\to t$, so fixed-time CLT convergence gives $B_t^{(n)}\xrightarrow{d}N(0,t)$ for $t>0$.
+
+Convergence at each time does not by itself establish convergence of *random paths*. Join the grid values $S_k/\sqrt n$ at times $k/n$ by linear interpolation, obtaining continuous paths $\widetilde B^{(n)}$.
+
+::: {.semantic-box .qf-result #thm-ch15-donsker}
+
+**Theorem 15.3.4 — Donsker's invariance principle (quoted).**
+
+For i.i.d. increments with mean zero and variance one, $\widetilde B^{(n)}\xrightarrow{d}B$ as random elements of $C([0,T])$, with the supremum-norm topology, for each fixed $T>0$.
+
+:::
+
+This strengthens the classical CLT; its proof requires tightness in a function space as well as convergence of finite-dimensional distributions. We state it without proof for now. The result motivates diffusion approximations and later time-series unit-root asymptotics; dependence or heavy tails can change the limiting process.
+
+<span id="fig-ch15-scaled-walk"></span>
+
+![](figures/figure_15.3_scaled_walk.png){fig-alt="Figure 15.3 — scaled walk"}
+
+**Figure 15.3.** Illustrative linearly interpolated fair walks over one time unit, using independent draws and the scaling $\Delta x=1/\sqrt n$. The figure illustrates refinement, not convergence of these particular paths.
+
+## 15.4 Scaling, Markov and martingale properties {#sec-brownian-properties}
+
+The preceding limit motivates Brownian motion; its defining properties now yield exact scaling and conditional forecasts.
+
+### 15.4.1 Brownian scaling
+
+::: {.semantic-box .qf-result #res-ch15-scaling}
+
+**Proposition 15.4.1 — Brownian scaling.**
+
+For $c>0$, the process $(c^{-1/2}B_{ct})_{t\geq0}$ is standard Brownian motion.
+
+:::
+
+**Proof.** 
+For any $c>0$, define $\widetilde B_t=c^{-1/2}B_{ct}$. Its increments are independent, centred Gaussian with variance
+
+$$
+\operatorname{Var}(\widetilde B_t-\widetilde B_s)=c^{-1}\operatorname{Var}(B_{ct}-B_{cs})=t-s,
+$$
+
+and its paths are continuous with $\widetilde B_0=0$. By the defining properties, it is standard Brownian motion, giving the process-law identity
+
+<span id="eq-brownian-scaling"></span>
+
+$$
+\boxed{(B_{ct})_{t\ge0}\overset{d}{=}(\sqrt c\,B_t)_{t\ge0}.}\tag{15.5}
+$$
+
+A fourfold increase in the horizon therefore doubles the standard deviation, the origin of square-root-of-time volatility scaling under Brownian models.
+ ∎
+
+### 15.4.2 The Markov transition operator is Gaussian convolution
+
+The transition-operator viewpoint in Chapters [11](chapter-11.qmd#chap-discrete-markov-chains) and [13](chapter-13.qmd#chap-continuous-time-markov) extends from sums over states to integrals. Write $B_t=B_s+(B_t-B_s)$. The future increment is independent of the natural filtration $\mathcal F_s^B$: by independent increments it is independent of every finite vector of past positions, and the monotone-class argument for cylinder events extends this to the generated $\sigma$-algebra. The property also holds for the usual augmented Brownian filtration; for right-continuous enlargement this follows by approximating $s$ from above and using continuity of $B$. For bounded measurable $f$, define $\phi_h(z)=(2\pi h)^{-1/2}e^{-z^2/(2h)}$ and
+
+<span id="eq-brownian-semigroup"></span>
+
+$$
+\boxed{(P_hf)(x)=\int_{\mathbb{R}}f(x+z)\phi_h(z)\,dz
+ =\int_{\mathbb{R}}f(y)\phi_h(y-x)\,dy.}\tag{15.6}
+$$
+
+The second equality uses $y=x+z$. Since $\phi_h$ is symmetric, $P_hf=f*\phi_h$: Gaussian *convolution*. Independence of the new increment gives the Markov property
+
+$$
+\boxed{\mathbb{E}[f(B_t)\mid\mathcal F_s^B]=(P_{t-s}f)(B_s).}
+$$
+
+The transition density is $p_h(x,y)=\phi_h(y-x)$. Addition of independent Gaussian increments gives $\phi_{h+k}=\phi_h*\phi_k$, equivalent to the semigroup identity $P_hP_k=P_{h+k}$.
+
+### 15.4.3 The strong Markov property
+
+::: {.semantic-box .qf-result #thm-ch15-strong-markov}
+
+**Theorem 15.4.2 — Strong Markov property (quoted).**
+
+For an almost surely finite stopping time $T$ relative to the usual augmented Brownian filtration, the shifted process $(B_{T+u}-B_T)_{u\ge0}$ is a standard Brownian motion independent of $\mathcal F_T$.
+
+:::
+
+This extends independent increments from fixed clock times to appropriate random times, as in the discrete-time result of Theorem [12.2.6](chapter-12.qmd#res-ch12-strong-markov). Its technical proof is omitted for now, but its use in the reflection principle will be explicit.
+
+### 15.4.4 Two fundamental Brownian martingales
+
+The compensated square of the fair walk (Example [14.2.3](chapter-14.qmd#ex-ch14-square)) suggests the analogous continuous-time compensation.
+
+::: {.semantic-box .qf-result #res-ch15-marts}
+
+**Proposition 15.4.3 — Two Brownian martingales.**
+
+Both $B_t$ and $B_t^2-t$ are martingales with respect to the Brownian filtration.
+
+:::
+
+**Proof.** 
+For $s<t$, the increment $\Delta B=B_t-B_s$ is independent of $\mathcal F_s^B$ and has mean zero. Thus
+
+$$
+\mathbb{E}[B_t\mid\mathcal F_s^B]=B_s+\mathbb{E}[\Delta B]=B_s.
+$$
+
+Brownian motion is an adapted integrable martingale. For the square, expand $B_t^2=B_s^2+2B_s\Delta B+(\Delta B)^2$. Conditional expectation gives
+
+$$
+\mathbb{E}[B_t^2\mid\mathcal F_s^B]=B_s^2+(t-s),
+$$
+
+since $\mathbb{E}[(\Delta B)^2]=t-s$. Subtracting $t$ yields
+
+<span id="eq-brownian-marts"></span>
+
+$$
+\boxed{B_t\quad\text{and}\quad B_t^2-t\quad\text{are martingales}.}\tag{15.7}
+$$
+
+The term $t$ compensates the predictable accumulation of Brownian second moments, analogous to $S_n^2-n$ for a fair random walk.
+ ∎
+
+## 15.5 Sample-path regularity {#sec-brownian-paths}
+
+Although Brownian paths are continuous, the scaling of their increments rules out ordinary differential calculus.
+
+### 15.5.1 Continuity is not differentiability
+
+A continuous function $f$ satisfies $f(t+h)\to f(t)$ as $h\to0$. Differentiability asks for the much stronger finite limit
+
+$$
+\lim_{h\to0}\frac{f(t+h)-f(t)}{h},
+$$
+
+where the fraction is the *difference quotient*: change in function value divided by change in time, i.e. the secant-line slope. For Brownian motion $\Delta B\sim N(0,h)$ over a positive interval of length $h$, so a typical increment has size $\sqrt h$ and a typical difference quotient has size $\sqrt h/h=h^{-1/2}$, which grows as $h\downarrow0$.
+
+### 15.5.2 Nondifferentiability at a fixed deterministic time
+
+::: {.semantic-box .qf-result #res-ch15-nondiff}
+
+**Proposition 15.5.1 — Nondifferentiability at a fixed time.**
+
+For each deterministic $t\geq0$, a finite right derivative exists with probability zero.
+
+:::
+
+**Proof.** 
+Fix $t\ge0$ and let $Q_h=(B_{t+h}-B_t)/h$. Then
+
+$$
+Q_h\sim N(0,1/h),\qquad
+ \mathbb P(|Q_h|\le K)=\mathbb P(|Z|\le K\sqrt h)\to0
+$$
+
+for every fixed $K>0$, with $Z\sim N(0,1)$. If a finite right derivative existed on an event of positive probability, there would be a $K$ and an event of positive probability on which all sufficiently small difference quotients lie in $[-K,K]$. Taking $h_m\downarrow0$, the event of eventual boundedness is $\bigcup_{N\geq1}\bigcap_{m\geq N}\{|Q_{h_m}|\leq K\}$. Each intersection has probability zero since it is contained in each individual event, whose probabilities tend to zero. A countable union over $N$ and integer $K$ proves the claim. Therefore, for *each fixed* deterministic $t$,
+
+$$
+\boxed{\mathbb P(B\text{ has a finite derivative at }t)=0.}
+$$
+
+ ∎
+
+This alone does not prove the almost-sure *nowhere*-differentiability theorem, because $t$ ranges over an uncountable set. Countable unions let us rule out derivatives at all rational times simultaneously. More generally, Tonelli (under the standard measurability conditions for pathwise differentiability) shows that almost every Brownian path is nondifferentiable at Lebesgue-almost every time.
+
+::: {.semantic-box .qf-result #thm-ch15-nowhere}
+
+**Theorem 15.5.2 — Nowhere differentiability.**
+
+Almost surely, Brownian paths have no finite right derivative at any time $t\geq0$; in particular, they are nowhere differentiable.
+
+:::
+
+**Proof.** 
+The difficulty is to exclude differentiability simultaneously at uncountably many times. We reduce this to countably many events on dyadic grids.
+Fix positive integers $M,K$ and let $h=2^{-n}$. If a path has a finite right derivative at some $t\in[0,M]$, then for some integer $K$ and all sufficiently small $r\geq0$,
+
+$$
+|B_{t+r}-B_t|\leq Kr.
+$$
+
+Let $k=\lfloor t/h\rfloor+1$. The four grid points $kh,(k+1)h,(k+2)h,(k+3)h$ lie to the right of $t$, at distance at most $4h$. For all sufficiently large $n$, each of the three consecutive increments between them has magnitude at most $8Kh$, by the triangle inequality through $B_t$.
+
+Figure [15.4](#fig-ch15-nowhere-grid) illustrates the three adjacent increments constrained by the local linear bound.
+
+<span id="fig-ch15-nowhere-grid"></span>
+
+![](figures/figure_15.4_nowhere_grid.png){fig-alt="Figure 15.4 — nowhere grid"}
+
+**Figure 15.4.** Schematic consequence of a finite right derivative at $t$: all four nearby dyadic values lie inside a linear envelope. The three increments between consecutive grid points must then each have magnitude at most $8Kh$.
+
+Let $A_n(M,K)$ be the event that at least one such triple of consecutive increments, starting at one of the grid indices $1\leq k\leq M2^n+1$, has all three magnitudes at most $8Kh$. The increments within each triple are independent $N(0,h)$ variables. For a standard normal $Z$ and $v\geq0$, bounding its density by $(2\pi)^{-1/2}$ gives $\mathbb P(|Z|\leq v)\leq\sqrt{2/\pi}\,v$. Hence, by the union bound,
+
+$$
+\begin{aligned}
+ \mathbb P(A_n(M,K))
+ &\leq (M2^n+1)\left[\mathbb P(|Z|\leq8K\sqrt h)\right]^3\\
+ &\leq (M/h+1)(8K\sqrt{2/\pi})^3 h^{3/2}.
+\end{aligned}
+$$
+
+For $h=2^{-n}$, this upper bound is summable in $n$. The first Borel–Cantelli lemma (Lemma [12.5.3](chapter-12.qmd#res-ch12-borel-cantelli)) implies that $A_n(M,K)$ occurs only finitely often almost surely. No independence between different triples or between grid levels is needed.
+
+Intersect these probability-one events over positive integers $M,K$. On the resulting event, a finite right derivative at any $t$ would force $A_n(M,K)$ to occur for all sufficiently large $n$ for some such $M,K$, a contradiction.
+ ∎
+
+The use of three adjacent increments is important: the probability of one such small increment is of order $\sqrt h$, whereas three independent small increments have probability of order $h^{3/2}$. This overcomes the order $h^{-1}$ number of candidate grid locations.
+
+### 15.5.3 H\"older regularity
+
+::: {.semantic-box .qf-definition #def-ch15-holder}
+
+**Definition 15.5.3 — H\"older continuity.**
+
+A function is H\"older continuous of exponent $\alpha>0$ on $[0,T]$ if $|f(t)-f(s)|\le C|t-s|^\alpha$ for some finite $C$ and all $s,t$.
+
+:::
+
+::: {.semantic-box .qf-result #thm-ch15-holder}
+
+**Theorem 15.5.4 — Brownian path regularity.**
+
+Brownian paths are almost surely H\"older of every exponent $0<\alpha<1/2$ on each compact time interval, but not H\"older of exponent $1/2$ on any nontrivial interval.
+
+:::
+
+**Proof.** 
+**Exponents below $1/2$.** Fix an integer $M\geq1$ and $0<\alpha<1/2$. Write $h_n=2^{-n}$, and choose an even integer $p$ so large that $p(1/2-\alpha)>1$. Since $B_{(k+1)h_n}-B_{kh_n}\sim N(0,h_n)$, its absolute $p$th moment is $c_p h_n^{p/2}$, where $c_p=\mathbb{E}|Z|^p<\infty$ for a standard normal $Z$. Markov's inequality and the union bound over the $M2^n$ dyadic increments in $[0,M]$ give
+
+$$
+\mathbb P\left(\max_{0\leq k<M2^n}|B_{(k+1)h_n}-B_{kh_n}|>h_n^\alpha\right)
+ \leq M c_p h_n^{p(1/2-\alpha)-1}.
+$$
+
+The right side is summable in $n$. The first Borel–Cantelli lemma (Lemma [12.5.3](chapter-12.qmd#res-ch12-borel-cantelli)) implies that, almost surely, all adjacent increments obey the bound for sufficiently fine grids. Absorbing the finitely many coarse grids into a finite path-dependent constant $C_0$, we obtain $|B_{(k+1)h_n}-B_{kh_n}|\leq C_0 h_n^\alpha$ for every $n,k$.
+
+To pass from grid increments to arbitrary times, put $t_n=h_n\lfloor t/h_n\rfloor$. The two approximations $t_m,t_{m+1}$ are either equal or adjacent points of the finer grid. By continuity and telescoping,
+
+$$
+|B_t-B_{t_n}|
+ \leq C_0\sum_{m=n+1}^{\infty}2^{-m\alpha}
+ =C_0\frac{2^{-(n+1)\alpha}}{1-2^{-\alpha}}.
+$$
+
+For $0<t-s\leq1$ choose $n$ with $h_n/2<t-s\leq h_n$. The rounded positions $s_n,t_n$ differ by at most one grid step. Thus
+
+$$
+\begin{aligned}
+ |B_t-B_s|&\leq |B_t-B_{t_n}|+|B_{t_n}-B_{s_n}|+|B_{s_n}-B_s|\\
+ &\leq C_0\left(1+\frac{2\cdot2^{-\alpha}}{1-2^{-\alpha}}\right)h_n^\alpha\\
+ &\leq C_1|t-s|^\alpha
+\end{aligned}
+$$
+
+for a finite path-dependent $C_1$. For $t-s>1$, boundedness of continuous paths on $[0,M]$ gives the same conclusion after enlarging $C_1$. Intersecting over integers $M$ and rational exponents in $(0,1/2)$ gives a common probability-one event. On a compact interval a bound for a larger exponent implies one for any smaller positive exponent, so this proves the claim for all $\alpha<1/2$.
+
+**The critical exponent $1/2$.** Fix a rational interval $[r,s]$ with $0\leq r<s$ and a positive integer $K$. If the path satisfied $|B_v-B_u|\leq K\sqrt{v-u}$ throughout this interval, then for each $n$, every one of the $2^n$ equal increments of length $h=(s-r)2^{-n}$ would satisfy $|\Delta B|\leq K\sqrt h$. Independence within that partition gives probability $q_K^{2^n}$ for this necessary event, where $q_K=\mathbb P(|Z|\leq K)<1$. The probability of satisfying the H\"older bound throughout $[r,s]$ is therefore at most $q_K^{2^n}$ for every $n$, hence zero. A countable union over $K$ and rational intervals rules out the critical bound on any nontrivial interval.
+ ∎
+
+The exponent $1/2$ describes the standard deviation of a single increment, not a uniform pathwise bound. The proof shows why every slightly smaller exponent is valid on compacts, although the critical exponent itself is not.
+
+## 15.6 Quadratic variation {#sec-brownian-qv}
+
+The failure of ordinary differentiability motivates a different measure of path variation: sums of squared increments.
+
+### 15.6.1 Smooth functions have zero quadratic variation
+
+For a deterministic partition $\pi:0=t_0<t_1<\cdots<t_m=T$, write $|\pi|=\max_k(t_k-t_{k-1})$. If $f\in C^1([0,T])$, the mean value theorem and boundedness of $f'$ imply
+
+$$
+\sum_{k=1}^m(f(t_k)-f(t_{k-1}))^2
+ \le\|f'\|_\infty^2\sum_k(t_k-t_{k-1})^2
+ \le\|f'\|_\infty^2T|\pi|\to0.
+$$
+
+For a continuous path of finite variation, the sum is at most $\max_k|\Delta f_k|\,\operatorname{TV}_{[0,T]}(f)$, where $\Delta f_k=f(t_k)-f(t_{k-1})$ and $\operatorname{TV}_{[0,T]}(f)$ is total variation. Uniform continuity makes the first factor tend to zero. Brownian motion behaves differently: its squared increments survive the mesh limit.
+
+### 15.6.2 Brownian quadratic variation in $L^2$
+
+::: {.semantic-box .qf-definition #def-ch15-qv}
+
+**Definition 15.6.1 — Quadratic-variation sum.**
+
+For a deterministic partition as above, define
+
+<span id="eq-brownian-qv-sums"></span>
+
+$$
+Q_\pi(B)=\sum_{k=1}^m(B_{t_k}-B_{t_{k-1}})^2.\tag{15.8}
+$$
+
+:::
+
+::: {.semantic-box .qf-result #res-ch15-qv-l2}
+
+**Proposition 15.6.2 — Quadratic variation in $L^2$.**
+
+For every deterministic partition of $[0,T]$, $\mathbb{E}[(Q_\pi(B)-T)^2]\leq2T|\pi|$. Hence $Q_\pi(B)\to T$ in $L^2$ as $|\pi|\to0$.
+
+:::
+
+**Proof.** 
+Let $\Delta t_k=t_k-t_{k-1}$ and $\Delta B_k=B_{t_k}-B_{t_{k-1}}$. Since $\Delta B_k\sim N(0,\Delta t_k)$ independently,
+
+$$
+\mathbb{E} Q_\pi(B)=\sum_k\mathbb{E}(\Delta B_k)^2=\sum_k\Delta t_k=T.
+$$
+
+For $Z\sim N(0,\sigma^2)$, the Gaussian fourth moment is $\mathbb{E} Z^4=3\sigma^4$ (integration by parts with the standard normal density gives $\mathbb{E} W^4=3\mathbb{E} W^2=3$ for $W\sim N(0,1)$), hence $\operatorname{Var}(Z^2)=2\sigma^4$. Independence of the squared increments gives
+
+$$
+\operatorname{Var}(Q_\pi(B))=2\sum_k(\Delta t_k)^2\le2T|\pi|.
+$$
+
+Consequently,
+
+<span id="eq-brownian-qv-L2"></span>
+
+$$
+\boxed{\mathbb{E}[(Q_\pi(B)-T)^2]\le2T|\pi|\to0.}\tag{15.9}
+$$
+
+ ∎
+
+Thus $Q_\pi(B)\to T$ in $L^2$ as the deterministic mesh vanishes, and therefore in probability. The latter implication is Markov's inequality (Proposition [14.6.1](chapter-14.qmd#res-ch14-markov-inequality)) applied to $|Q_\pi(B)-T|^2$:
+
+$$
+\mathbb P(|Q_\pi(B)-T|>\varepsilon)
+ \le\frac{\mathbb{E}[(Q_\pi(B)-T)^2]}{\varepsilon^2}\to0.
+$$
+
+We choose $L^2$ because the mean and variance of $Q_\pi$ are immediately calculable. This is a stronger mode of convergence than convergence in probability, but does not by itself imply almost-sure convergence of an arbitrary sequence.
+
+### 15.6.3 Almost-sure convergence along dyadic partitions
+
+::: {.semantic-box .qf-result #res-ch15-qv-as}
+
+**Proposition 15.6.3 — Almost-sure quadratic variation on dyadic partitions.**
+
+For each fixed $T>0$, the quadratic-variation sums on dyadic partitions of $[0,T]$ converge almost surely to $T$.
+
+:::
+
+**Proof.** 
+For $t_k=kT/2^n$ ($0\le k\le2^n$),
+$\operatorname{Var}(Q_n(B))=2T^2/2^n$. Chebyshev (Corollary [14.6.2](chapter-14.qmd#res-ch14-chebyshev)) yields
+
+$$
+\mathbb P(|Q_n(B)-T|>\varepsilon)\le\frac{2T^2}{\varepsilon^2 2^n}.
+$$
+
+For each fixed $\varepsilon>0$, define the deviation event $A_n(\varepsilon)=\{|Q_n(B)-T|>\varepsilon\}$. The geometric bound gives
+
+$$
+\sum_{n=1}^{\infty}\mathbb P(A_n(\varepsilon))
+ \leq\frac{2T^2}{\varepsilon^2}\sum_{n=1}^{\infty}2^{-n}
+ =\frac{2T^2}{\varepsilon^2}<\infty.
+$$
+
+By the first Borel–Cantelli lemma (Lemma [12.5.3](chapter-12.qmd#res-ch12-borel-cantelli)), $\mathbb P(\limsup_n A_n(\varepsilon))=0$. Thus almost surely there exists a finite, path-dependent index $N_\varepsilon$ after which $|Q_n(B)-T|\leq\varepsilon$ always holds. Independence of the quadratic-variation sums across grid levels is neither assumed nor needed.
+
+Take $\varepsilon=1/m$ for each positive integer $m$ and intersect the resulting countably many probability-one events. On that common event, given any tolerance $\delta>0$, choose $m$ with $1/m<\delta$. For every $n\geq N_{1/m}$, $|Q_n(B)-T|\leq1/m<\delta$. This proves $Q_n(B)\to T$ almost surely along dyadic partitions. We write
+
+<span id="eq-brownian-qv"></span>
+
+$$
+\boxed{[B]_T=T,}\tag{15.10}
+$$
+
+with quadratic variation understood through these standard refining partitions. For general deterministic refining partitions our direct proof gives $L^2$ (and probability) convergence; no unjustified assertion of a.s. convergence for every sequence of partitions is needed.
+ ∎
+
+### 15.6.4 Drift, volatility and the eventual Itô correction
+
+::: {.semantic-box .qf-result #res-ch15-qv-drift}
+
+**Proposition 15.6.4 — Quadratic variation with drift and volatility.**
+
+For $X_t=x_0+\mu t+\sigma B_t$, the quadratic variation on $[0,T]$ is $\sigma^2T$ in probability as the deterministic mesh vanishes and almost surely on dyadic partitions.
+
+:::
+
+**Proof.** 
+If $X_t=x_0+\mu t+\sigma B_t$, then for increments over a partition
+
+$$
+(\Delta X_k)^2=\mu^2(\Delta t_k)^2+2\mu\sigma\Delta t_k\Delta B_k+\sigma^2(\Delta B_k)^2.
+$$
+
+The drift squares vanish because $\sum_k(\Delta t_k)^2\to0$. The cross sum vanishes in probability by Cauchy–Schwarz:
+
+$$
+\left|\sum_k\Delta t_k\Delta B_k\right|
+ \le\left(\sum_k(\Delta t_k)^2\right)^{1/2}
+ \left(\sum_k(\Delta B_k)^2\right)^{1/2}\xrightarrow{\mathbb P}0.
+$$
+
+The last term converges to $\sigma^2T$. Along dyadic partitions the same Cauchy–Schwarz bound and almost-sure convergence of the Brownian sums give almost-sure convergence. Hence
+
+<span id="eq-brownian-vol-qv"></span>
+
+$$
+\boxed{[x_0+\mu t+\sigma B_t]_T=\sigma^2T.}\tag{15.11}
+$$
+
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch15-vol-qv}
+
+**Example 15.6.1 — Volatility and quadratic variation.**
+
+For $X_t=3t+2B_t$, the volatility is $2$ and its square is $4$. Therefore $[X]_T=4T$, not $T$. In particular the quadratic variation on $[0,2]$ equals $8$; the drift $3t$ contributes nothing to this limit.
+
+:::
+
+This explains why the square of a Brownian increment survives the Taylor expansion limit, eventually producing the $\tfrac12f''(B_t)\,dt$ term in Itô's formula. The full stochastic integration proof belongs to Unit V.
+
+## 15.7 Reflection principle and first-passage times {#sec-brownian-hitting}
+
+The one-time Gaussian law cannot answer questions about an entire trajectory. We now use stopping and reflection to calculate barrier-crossing probabilities.
+
+### 15.7.1 Running maximum and first passage
+
+::: {.semantic-box .qf-definition #def-ch15-hit}
+
+**Definition 15.7.1 — First-passage time and running maximum.**
+
+For $a>0$ define $T_a=\inf\{t\ge0:B_t=a\}$ and $B_T^*=\sup_{0\le u\le T}B_u$.
+
+:::
+
+Sample-path continuity implies
+
+$$
+\{T_a\le T\}=\{B_T^*\ge a\}.
+$$
+
+Because the supremum up to $T$ equals the supremum over a countable dense subset including $T$, $\{T_a\leq T\}$ is $\mathcal F_T^B$-measurable. Thus $T_a$ is a stopping time (Definition [14.4.1](chapter-14.qmd#def-ch14-stopping)). The distribution of $B_T$ alone cannot directly answer this path-dependent question, since a path may hit $a$ and subsequently end below $a$.
+
+### 15.7.2 The reflection principle
+
+::: {.semantic-box .qf-result #thm-ch15-reflection}
+
+**Theorem 15.7.2 — Reflection principle.**
+
+ For $a>0$ and $T>0$,
+
+<span id="eq-brownian-reflection"></span>
+
+$$
+\mathbb P(T_a\le T)=\mathbb P(B_T^*\ge a)
+ =2\mathbb P(B_T\ge a)
+ =2\left[1-\Phi\left(\frac{a}{\sqrt T}\right)\right].\tag{15.12}
+$$
+
+:::
+
+**Proof.** 
+Split $\{T_a\le T\}$ into paths ending at or above $a$ and paths ending below $a$. Every path with $B_T\ge a$ must have hit $a$ by continuity. For a path with $T_a\le T$ and $B_T<a$, reflect its *post-$T_a$* section about the horizontal barrier $y=a$:
+
+$$
+\widetilde B_u=\begin{cases}B_u,&u\le T_a,\\2a-B_u,&u>T_a.\end{cases}
+$$
+
+The reflected path ends at $2a-B_T>a$. Conversely, every path ending above $a$ crosses $a$ and can be reflected back. Reflection is its own inverse. Apply Theorem [15.4.2](#thm-ch15-strong-markov) to the bounded stopping time $T_a\wedge T$; on $\{T_a\leq T\}$ the post-hit increments form a fresh Brownian motion independent of the stopped information; symmetry of centred Gaussian increments says changing their signs preserves the path law. Consequently
+
+$$
+\mathbb P(T_a\le T,B_T<a)=\mathbb P(B_T>a).
+$$
+
+Because $B_T$ has a continuous law, $\mathbb P(B_T=a)=0$; summing the two disjoint crossing events gives the factor of two. This equality is a probabilistic use of *strong Markov plus symmetry*, not merely a geometric reflection with unjustified probabilities.
+ ∎
+
+<span id="fig-brownian-reflection"></span>
+
+![](figures/figure_15.5_brownian_reflection.png){fig-alt="Figure 15.5 — brownian reflection"}
+
+**Figure 15.5.** Schematic reflection principle: the solid blue path starts at zero and first hits $a$ at $T_a$. The dash-dotted amber continuation reflects it across $a$, pairing endpoints below and above the barrier.
+
+### 15.7.3 First-passage distribution and density
+
+By [(15.12)](#eq-brownian-reflection), for $t>0$,
+
+$$
+F_{T_a}(t)=\mathbb P(T_a\le t)=2\left[1-\Phi\left(\frac a{\sqrt t}\right)\right].
+$$
+
+Differentiating using $\Phi'(x)=\phi(x)$ and $\frac d{dt}(at^{-1/2})=-a/(2t^{3/2})$ gives
+
+<span id="eq-brownian-first-passage-density"></span>
+
+$$
+\boxed{f_{T_a}(t)=\frac{a}{\sqrt{2\pi}\,t^{3/2}}
+ \exp\left(-\frac{a^2}{2t}\right),\qquad t>0.}\tag{15.13}
+$$
+
+The law has a long right tail. Note that $\lim_{t\to\infty}F_{T_a}(t)=1$, hence $T_a<\infty$ a.s.
+
+### 15.7.4 Why a.s. finite hitting time can have infinite expectation {#sec-ch15-bounded-stopping-preparation}
+
+The reflection principle supplies the CDF. We next take its *complement*, not another reflection:
+
+$$
+\mathbb P(T_a>t)=1-F_{T_a}(t)=2\Phi(a/\sqrt t)-1.
+$$
+
+For a nonnegative random time, $T_a=\int_0^\infty\mathbf1_{\{T_a>t\}}\,dt$ pathwise. Tonelli gives the tail-integral formula $\mathbb{E} T_a=\int_0^\infty\mathbb P(T_a>t)\,dt$. Using $\Phi(z)=1/2+z/\sqrt{2\pi}+o(z)$ as $z\to0$,
+
+$$
+\mathbb P(T_a>t)\sim a\sqrt{\frac2\pi}\,t^{-1/2}\qquad(t\to\infty).
+$$
+
+Since $\int_1^\infty t^{-1/2}dt=\infty$,
+
+<span id="eq-brownian-hit-infty"></span>
+
+$$
+\boxed{\mathbb P(T_a<\infty)=1,\qquad\mathbb{E} T_a=\infty.}\tag{15.14}
+$$
+
+Although $B_{T_a}=a$ almost surely, the bounded-time identity $\mathbb{E} B_{T_a\wedge t}=0$ (established below) cannot simply be passed to the limit: the stopped family is not uniformly integrable. This is the continuous-time analogue of the one-sided stopped fair walk in Section [14.6](chapter-14.qmd#sec-mart-ui). We first establish the bounded-time identity rigorously.
+
+### 15.7.5 Bounded optional stopping in continuous time {#sec-ch15-continuous-ost}
+
+The discrete-time bounded optional-stopping theorem (Theorem [14.5.1](chapter-14.qmd#res-ch14-bounded-ost)) applies to a sampled martingale, but not directly to a continuously valued stopping time. The following extension uses the grid approximation already encountered in Corollary [14.9.3](chapter-14.qmd#res-ch14-stopped-dynkin); an integrable running maximum allows us to pass to the continuous-time limit.
+
+::: {.semantic-box .qf-result #thm-ch15-continuous-ost}
+
+**Theorem 15.7.3 — Bounded continuous-time optional stopping.**
+
+Let $(M_t)_{0\leq t\leq u}$ be a real-valued continuous-path martingale relative to $(\mathcal F_t)_{0\leq t\leq u}$, where $u>0$ is deterministic. Suppose
+
+$$
+\mathbb{E}\left[\sup_{0\leq t\leq u}|M_t|\right]<\infty.
+$$
+
+If $\tau$ is a stopping time with $0\leq\tau\leq u$ almost surely, then $M_\tau$ is integrable and
+
+$$
+\mathbb{E} M_\tau=\mathbb{E} M_0.
+$$
+
+In particular, the running-maximum condition holds if $M_u\in L^2$.
+
+:::
+
+**Proof.** 
+Write $t_{m,k}=ku/2^m$ for the dyadic grid, and define
+
+$$
+\tau_m=\frac{u}{2^m}\left\lceil\frac{2^m\tau}{u}\right\rceil.
+$$
+
+This rounds $\tau$ upwards to the first grid point at or after $\tau$. The nested grids ensure $\tau\leq\tau_{m+1}\leq\tau_m\leq u$ and $0\leq\tau_m-\tau\leq u2^{-m}$ almost surely. Figure [15.6](#fig-ch15-stopping-grid) illustrates the construction.
+
+<span id="fig-ch15-stopping-grid"></span>
+
+![](figures/figure_15.6_stopping_grid.png){fig-alt="Figure 15.6 — stopping grid"}
+
+**Figure 15.6.** Upward dyadic approximation of a bounded stopping time, illustrated at $\tau=0.59u$. Each teal point is the first grid point at or after $\tau$; refinement gives $\tau_m\downarrow\tau$.
+
+Since
+
+$$
+\{\tau_m\leq t_{m,k}\}=\{\tau\leq t_{m,k}\}\in\mathcal F_{t_{m,k}},
+$$
+
+the integer $2^m\tau_m/u$ is a bounded stopping time for the sampled filtration. The sampled process $(M_{t_{m,k}})_k$ is a discrete-time martingale. By Theorem [14.5.1](chapter-14.qmd#res-ch14-bounded-ost), $\mathbb{E} M_{\tau_m}=\mathbb{E} M_0$.
+
+Continuity gives $M_{\tau_m}\to M_\tau$ almost surely. Both $|M_{\tau_m}|$ and $|M_\tau|$ are bounded by the integrable running maximum, so dominated convergence gives $\mathbb{E} M_\tau=\mathbb{E} M_0$.
+
+For the stated sufficient condition, $M_u\in L^2$ implies square-integrability of every sampled value by conditional Jensen. Doob's $L^2$ inequality (Theorem [14.8.2](chapter-14.qmd#res-ch14-doob-lp)) gives
+
+$$
+\mathbb{E}\max_{0\leq k\leq2^m}|M_{t_{m,k}}|^2\leq4\mathbb{E}|M_u|^2.
+$$
+
+The grids are nested and their union is dense. Continuity and monotone convergence therefore give $\mathbb{E}\sup_{0\leq t\leq u}|M_t|^2\leq4\mathbb{E}|M_u|^2$. Cauchy–Schwarz gives the required integrable running maximum.
+ ∎
+
+**Application to Brownian motion.** Proposition [15.4.3](#res-ch15-marts) establishes that $B_t$ and $B_t^2-t$ are martingales. Their terminal values are square-integrable, since $\mathbb{E} B_u^2=u$ and $\mathbb{E}[(B_u^2-u)^2]=2u^2$ by the Gaussian fourth-moment identity. Thus Theorem [15.7.3](#thm-ch15-continuous-ost) applies to both, giving
+
+$$
+\mathbb{E} B_\tau=0,\qquad \mathbb{E}[B_\tau^2-\tau]=0
+ \qquad(0\leq\tau\leq u).
+$$
+
+These identities will be used at the truncated two-sided exit time below.
+
+### 15.7.6 Two-sided barriers: hitting probability and mean exit time
+
+The bounded-interval analogue of symmetric gambler's ruin (Section [14.5](chapter-14.qmd#sec-mart-ost)) uses the same two compensated martingales.
+
+::: {.semantic-box .qf-result #res-ch15-exit}
+
+**Proposition 15.7.4 — Two-sided Brownian exit.**
+
+Starting at zero, the first exit time $T$ from $(-a,b)$, $a,b>0$, is almost surely finite; the probability of exiting at $b$ is $a/(a+b)$ and the mean exit time is $ab$.
+
+:::
+
+**Proof.** 
+Let $a,b>0$ and $T=\inf\{t\ge0:B_t\notin(-a,b)\}$. This is a stopping time by the same countable-dense-set argument used for first passage (apply it to the running maximum and minimum). On $\{T<\infty\}$, continuity gives $B_T\in\{-a,b\}$. For each $u>0$, $T\wedge u$ is a bounded stopping time, even before we know whether $T$ is finite. Apply the bounded continuous-time optional-stopping theorem (Theorem [15.7.3](#thm-ch15-continuous-ost)) to the square-integrable martingale $B_t^2-t$, obtaining
+
+$$
+\mathbb{E}[T\wedge u]=\mathbb{E}[B_{T\wedge u}^2]\leq\max(a^2,b^2).
+$$
+
+The inequality holds because the path remains within the closed interval $[-a,b]$ up to and including its first exit. Along integer $u\to\infty$, $T\wedge u\uparrow T$; the monotone convergence theorem gives $\mathbb{E} T\leq\max(a^2,b^2)<\infty$ and therefore $T<\infty$ almost surely.
+
+Now apply Theorem [15.7.3](#thm-ch15-continuous-ost) to $B_t$, giving $\mathbb{E} B_{T\wedge u}=0$. Since $T$ is finite a.s., $B_{T\wedge u}\to B_T$ a.s., and $|B_{T\wedge u}|\leq\max(a,b)$. Dominated convergence yields $\mathbb{E} B_T=0$. With $p=\mathbb P(B_T=b)$, continuity gives $bp-a(1-p)=0$, so $p=a/(a+b)$.
+
+Finally, $B_{T\wedge u}^2\to B_T^2$ almost surely, and the squares are bounded by $\max(a^2,b^2)$. Dominated convergence on the square and monotone convergence on the time in the first identity give
+
+$$
+\mathbb{E} T=\mathbb{E} B_T^2=b^2p+a^2(1-p)=ab.
+$$
+
+Thus
+
+<span id="eq-brownian-two-sided"></span>
+
+$$
+\boxed{\mathbb P(B_T=b)=\frac{a}{a+b},\qquad\mathbb{E} T=ab.}\tag{15.15}
+$$
+
+ ∎
+
+::: {.semantic-box .qf-example #ex-ch15-exit}
+
+**Example 15.7.1 — Exit from an asymmetric interval.**
+
+Starting from zero, let $T$ be the first exit from $(-1,2)$. The probability of hitting $2$ before $-1$ is $1/(1+2)=1/3$; the complementary probability is $2/3$. The mean exit time is $1\cdot2=2$. These satisfy $2(1/3)-1(2/3)=0$ and $4(1/3)+1(2/3)=2$, as required by the two martingale identities.
+
+:::
+
+Two-sided containment makes the expected exit time finite, unlike first hitting a one-sided positive level.
+
+## 15.8 Brownian bridges, exponential martingales and applications {#sec-brownian-bridge}
+
+Conditioning on a terminal position produces a pinned Gaussian process. Exponential compensation and discrete sampling then connect Brownian motion to later financial models.
+
+### 15.8.1 A Brownian bridge and its covariance
+
+::: {.semantic-box .qf-definition #def-ch15-bridge}
+
+**Definition 15.8.1 — Standard Brownian bridge.**
+
+Fix a time horizon $T>0$. Define the standard Brownian bridge
+
+<span id="eq-brownian-bridge"></span>
+
+$$
+\beta_t=B_t-\frac tT B_T,\qquad0\le t\le T.\tag{15.16}
+$$
+
+:::
+
+It has $\beta_0=\beta_T=0$ and $\mathbb{E}\beta_t=0$. Using $\operatorname{Cov}(B_s,B_t)=\min(s,t)$ and $\operatorname{Cov}(B_s,B_T)=s$, $\operatorname{Cov}(B_t,B_T)=t$,
+
+$$
+\begin{aligned}
+ \operatorname{Cov}(\beta_s,\beta_t)
+ &=\operatorname{Cov}\left(B_s-\frac sT B_T,\,B_t-\frac tT B_T\right)\\
+ &=\min(s,t)-\frac{st}{T}-\frac{st}{T}+\frac{st}{T}\\
+ &=\boxed{\min(s,t)-\frac{st}{T}}.
+\end{aligned}
+$$
+
+In particular $\operatorname{Var}(\beta_t)=t(1-t/T)$, which vanishes at the endpoints and peaks at $T/2$.
+
+Furthermore, $\operatorname{Cov}(\beta_t,B_T)=t-(t/T)T=0$. Joint Gaussianity implies that each finite vector of bridge positions is independent of $B_T$; a monotone-class argument on cylinder events extends independence to the entire bridge process. Since $B_t=\beta_t+(t/T)B_T$, conditioning on $B_T=b$ yields a process with the same law as
+
+<span id="eq-brownian-bridge-conditional"></span>
+
+$$
+\boxed{\left(\beta_t+\frac tT b\right)_{0\le t\le T}.}\tag{15.17}
+$$
+
+This is a straight-line conditional mean $tb/T$ plus a zero-mean random fluctuation pinned at both endpoints; an individual path is not a straight line.
+
+### 15.8.2 The Gaussian moment-generating function
+
+::: {.semantic-box .qf-result #res-ch15-mgf}
+
+**Proposition 15.8.2 — Gaussian moment-generating function.**
+
+If $Z\sim N(0,\sigma^2)$, then $\mathbb{E}[e^{\theta Z}]=e^{\theta^2\sigma^2/2}$ for real $\theta$.
+
+:::
+
+**Proof.** 
+For $\sigma=0$ the result is immediate. For $\sigma>0$, completing the square yields
+
+$$
+\begin{aligned}
+ \mathbb{E} e^{\theta Z}
+ &=\frac1{\sqrt{2\pi\sigma^2}}\int_{\mathbb{R}}
+ \exp\left(\theta z-\frac{z^2}{2\sigma^2}\right)dz\\
+ &=e^{\theta^2\sigma^2/2}\frac1{\sqrt{2\pi\sigma^2}}
+ \int_{\mathbb{R}}\exp\left(-\frac{(z-\theta\sigma^2)^2}{2\sigma^2}\right)dz\\
+ &=\boxed{e^{\theta^2\sigma^2/2}}.
+\end{aligned}
+$$
+
+The final integral is one after recognising a shifted Gaussian density.
+ ∎
+
+### 15.8.3 An exponential Brownian martingale
+
+::: {.semantic-box .qf-result #res-ch15-exponential}
+
+**Proposition 15.8.3 — Exponential Brownian martingale.**
+
+For each real $\theta$, $Z_t=\exp(\theta B_t-\theta^2t/2)$ is a positive martingale of mean one.
+
+:::
+
+**Proof.** 
+For fixed $\theta\in\mathbb{R}$, define
+
+<span id="eq-brownian-exponential"></span>
+
+$$
+\boxed{Z_t=\exp\left(\theta B_t-\frac{\theta^2t}{2}\right).}\tag{15.18}
+$$
+
+It is adapted and the Gaussian MGF gives $\mathbb{E} Z_t=1$, so it is integrable. For $0\le s<t$, independent increments and the Gaussian MGF give
+
+$$
+\begin{aligned}
+ \mathbb{E}[Z_t\mid\mathcal F_s^B]
+ &=e^{\theta B_s-\theta^2s/2}
+ \mathbb{E}\left[\exp\left(\theta(B_t-B_s)-\frac{\theta^2(t-s)}2\right)\middle|\mathcal F_s^B\right]\\
+ &=Z_s e^{-\theta^2(t-s)/2}e^{\theta^2(t-s)/2}=Z_s.
+\end{aligned}
+$$
+
+Thus $Z_t$ is a positive martingale. The $-\theta^2t/2$ compensation removes the otherwise growing expectation of $e^{\theta B_t}$. Exponential martingales will be useful in stochastic calculus and changes of probability measure.
+ ∎
+
+### 15.8.4 Brownian motion with drift and volatility; time-series bridge
+
+For fixed $x_0,\mu\in\mathbb{R}$ and $\sigma>0$, let
+
+$$
+\boxed{X_t=x_0+\mu t+\sigma B_t.}
+$$
+
+Then $X_t\sim N(x_0+\mu t,\sigma^2t)$ and $X_t-X_s\sim N(\mu(t-s),\sigma^2(t-s))$. Its compensated process $X_t-\mu t=x_0+\sigma B_t$ is a martingale. One need not divide by $\sigma$ for the martingale property: multiplying a martingale by a constant preserves it; dividing would merely standardise the fluctuations.
+
+If sampled at $t_n=n\Delta$, the process $Y_n=X_{n\Delta}$ obeys
+
+<span id="eq-brownian-unit-root"></span>
+
+$$
+\boxed{Y_n=Y_{n-1}+\mu\Delta+\varepsilon_n,\qquad
+ \varepsilon_n\overset{\mathrm{iid}}{\sim}N(0,\sigma^2\Delta).}\tag{15.19}
+$$
+
+This Gaussian random walk with drift has autoregressive coefficient one: a *unit-root* process. It motivates differencing and ARIMA modelling in Unit IV. Its quadratic variation $[X]_t=\sigma^2t$ will be used in Unit V.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis — From Gaussian increments to stochastic calculus.**
+
+Independent Gaussian increments and continuous paths give covariance $\min(s,t)$, Gaussian transition laws and Brownian bridges. Diffusive scaling connects Brownian motion to the fair walk.
+
+$$
+B_t,\quad B_t^2-t,\quad e^{\theta B_t-\theta^2t/2}
+ \quad\text{are martingales}.
+$$
+
+Quadratic variation $[B]_T=T$ underpins stochastic calculus. Reflection and stopping distinguish infinite mean one-sided hitting times from two-sided exit times with mean $ab$.
+
+**Bridge to Unit IV.** Discrete sampling produces a Gaussian unit-root model, motivating the study of time-series dependence and forecasting in Unit IV.
+
+:::
