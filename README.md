@@ -18,7 +18,7 @@ The online edition includes mathematical typesetting, interactive navigation, fi
 | --- | --- | --- | --- |
 | I | [Linear Regression and Statistical Inference](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-01/overview.html) | 1–3 | Available |
 | II | [Statistical Learning](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-02/overview.html) | 4–10 | Available |
-| III | Markov Chains and Stochastic Processes | 11–15 | Forthcoming |
+| III | [Markov Chains and Stochastic Processes](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/overview.html) | 11–15 | Available |
 | IV | Time-Series Analysis | 16–19 | Forthcoming |
 | V | Stochastic Calculus and Mathematical Finance | 20–24 | Forthcoming |
 | VI | Numerical Methods and Algorithms | 25 onward | Planned |
@@ -38,6 +38,14 @@ The online edition includes mathematical typesetting, interactive navigation, fi
 - [Chapter 8 — Dimensionality Reduction and Principal Component Regression](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-02/chapter-08.html)
 - [Chapter 9 — Decision Trees, Random Forests and Boosting](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-02/chapter-09.html)
 - [Chapter 10 — Supplementary Topics in Statistical Learning](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-02/chapter-10.html)
+
+## Unit III — Start reading
+
+- [Chapter 11 — Discrete-Time Markov Chains](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/chapter-11.html)
+- [Chapter 12 — Long-Run Behaviour of Markov Chains](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/chapter-12.html)
+- [Chapter 13 — Continuous-Time Markov Chains and Poisson Processes](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/chapter-13.html)
+- [Chapter 14 — Martingales, Filtrations and Optional Stopping](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/chapter-14.html)
+- [Chapter 15 — Brownian Motion](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/chapter-15.html)
 
 ## Appendices
 

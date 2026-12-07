@@ -1,0 +1,1735 @@
+---
+title: "Chapter 13 — Continuous-Time Markov Chains and Poisson Processes"
+number-sections: false
+---
+
+<span id="chap-continuous-time-markov"></span>
+
+**Motivation.** Chapters 11 and 12 developed discrete-time transition laws and long-run behaviour. In continuous time, transitions occur at random real-valued times. We therefore need to distinguish the rate of leaving a state, the destination of a jump and the probability of observing a state after a specified duration.
+
+**Scope.** We derive exponential holding times, infinitesimal generators, nonexplosion, transition semigroups and Poisson counts. Birth–death processes, stationary distributions, ergodic time averages and queueing models illustrate how the same mathematics describes both event-driven and physical-time observations.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 13.1 | Continuous-time Markov property, sample paths and semigroups. |
+| 13.2 | Exponential holding times and memorylessness. |
+| 13.3 | Generators, embedded jump chains, explosion and uniformisation. |
+| 13.4 | Kolmogorov equations, matrix exponentials and two-state dynamics. |
+| 13.5 | Poisson processes, arrival times and counting laws. |
+| 13.6 | Birth–death processes, exponential races and single-server queues. |
+| 13.7 | Stationarity, convergence and ergodic time averages. |
+| 13.8 | Infinite-server queues, Poisson thinning and Little's law. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Unless stated otherwise, a CTMC is time-homogeneous, with right-continuous piecewise-constant paths on a finite or countable state space $S$. Probability distributions are row vectors. Write $P(t)$ for its transition semigroup, $G=(g_{ij})$ for the generator (not the absorbing-chain submatrix $Q$ of Chapter 12), and $\mathbb P_i,\mathbb{E}_i$ for probability and expectation given $X_0=i$. Finite rates and nonexplosion are assumed when using a conservative semigroup; the countable-state extensions specify the relevant hypotheses. For the jump construction, each visit to a state has a fresh holding time and a destination chosen according to its jump law.
+
+## 13.1 The continuous-time Markov property and sample paths {#sec-iii-ctmc-property}
+
+::: {.semantic-box .qf-definition #def-ch13-ctmc}
+
+**Definition 13.1.1 — Continuous-time Markov property and transition law.**
+
+A stochastic process $X=(X_t)_{t\geq0}$ is indexed by *real-valued time*. Its natural filtration is
+
+$$
+\mathcal F_t^X=\sigma(X_s:0\leq s\leq t).
+$$
+
+This is the $\sigma$-algebra containing all information about the observed state path up to time $t$ (compare Definition [11.1.3](chapter-11.qmd#def-ch11-natural-filtration)). The continuous-time Markov property says that, for bounded functions $f:S\to\mathbb{R}$ and all $s,t\geq0$,
+
+<span id="eq-iii-ctmc-markov"></span>
+
+$$
+\mathbb{E}[f(X_{s+t})\mid\mathcal F_s^X]=\mathbb{E}[f(X_{s+t})\mid X_s].\tag{13.1}
+$$
+
+*Time homogeneity* says the conditional transition law depends only on elapsed time $t$, not the calendar time $s$. Accordingly define
+
+<span id="eq-iii-ctmc-Pt"></span>
+
+$$
+p_{ij}(t)=\mathbb P(X_{s+t}=j\mid X_s=i),\qquad P(t)=(p_{ij}(t))_{i,j\in S}.\tag{13.2}
+$$
+
+:::
+
+The conditional law is understood as the transition kernel from a fresh start at $i$, including states of zero marginal probability at time $s$. Every $P(t)$ is a stochastic matrix: $p_{ij}(t)\geq0$, $P(t)\mathbf1=\mathbf1$. In particular $P(0)=I$. An initial distribution $\mu_0$ evolves by $\mu(t)=\mu_0P(t)$; time homogeneity *does not* mean $\mu(t)$ is stationary.
+
+::: {.semantic-box .qf-definition #def-ch13-jump-times}
+
+**Definition 13.1.2 — Jump times, holding times and nonexplosion.**
+
+A standard finite-rate CTMC remains at one state for a random *holding time*, jumps at a random real time, then holds at its new state. Let $J_0=0$ and, recursively, let $J_{n+1}$ be the first time strictly after $J_n$ at which the state differs from $X_{J_n}$; the visited states are $Y_n=X_{J_n}$ for finite jump times. If no further jump occurs, the next jump time is $\infty$ and the subsequent visited states are not required. A path is *nonexplosive* if it has only finitely many jumps on every bounded time interval. Explosion will be defined and proved against in Section [13.3.2](#sec-iii-ctmc-explosion); nonexplosion is automatic for the finite-state, finite-rate models considered first.
+
+:::
+
+<span id="fig-ch13-sample-path"></span>
+
+![](figures/figure_13.1_sample_path.png){fig-alt="Figure 13.1 — sample path"}
+
+**Figure 13.1.** A right-continuous sample path of a two-state chain. The jump times $J_k$ are random, not prescribed observation dates.
+
+**Interpretation.** The real numbers $J_1,J_2,\ldots$ are jump times, not predetermined measurement dates. Observing $X_1$ and $X_2$ does not tell us how many jumps happened between those times.
+
+::: {.semantic-box .qf-result #res-ch13-ck}
+
+**Proposition 13.1.3 — Chapman–Kolmogorov identity.**
+
+For a time-homogeneous CTMC with a conservative transition law,
+
+$$
+p_{ij}(s+t)=\sum_{k\in S}p_{ik}(s)p_{kj}(t),\qquad P(s+t)=P(s)P(t).
+$$
+
+:::
+
+**Proof.** 
+Condition on $X_s=k$ under $\mathbb P_i$ and apply the Markov property and time homogeneity to the remaining interval. Summing the conditional probabilities gives the entrywise identity; matrix multiplication gives the semigroup form.
+ ∎
+
+For a fixed time-homogeneous semigroup, $P(s)P(t)=P(t)P(s)$ because $s+t=t+s$. This is *not* a claim that two unrelated stochastic matrices commute. In discrete time the corresponding identity was $P^{m+n}=P^mP^n$.
+
+## 13.2 Exponential holding times and memorylessness {#sec-iii-ctmc-holding}
+
+::: {.semantic-box .qf-definition #def-ch13-holding}
+
+**Definition 13.2.1 — Holding time and survival function.**
+
+Starting at $i$, define the holding time
+
+$$
+H_i=\inf\{t>0:X_t\ne i\}.
+$$
+
+Its *survival function* is $S_i(t)=\mathbb P_i(H_i>t)$.
+
+:::
+
+A crucial distinction is
+
+$$
+\mathbb P_i(H_i>t)\leq\mathbb P_i(X_t=i)=p_{ii}(t).
+$$
+
+The left event means *never left* state $i$; the right event allows a path that left $i$ and returned before $t$. They are not generally equal.
+
+<span id="fig-ch13-survival-v-return"></span>
+
+![](figures/figure_13.2_survival_v_return.png){fig-alt="Figure 13.2 — survival v return"}
+
+**Figure 13.2.** Both paths are in state $i$ at $t_*$, but only the first has never departed. The survival probability is therefore not generally the diagonal transition probability.
+
+::: {.semantic-box .qf-result #lem-ch13-cauchy}
+
+**Lemma 13.2.2 — Continuous additive functions.**
+
+ If $g:[0,\infty)\to\mathbb{R}$ is additive and continuous at zero, then $g(t)=ct$ for some constant $c$.
+
+:::
+
+**Proof.** 
+Additivity gives $g(0)=0$. Writing $c=g(1)$ and adding $1$ repeatedly, $g(n)=nc$ for integer $n\geq1$. Also $n g(1/n)=g(1)=c$, so $g(m/n)=mc/n$ for all nonnegative rational $m/n$. Additivity and continuity at zero imply continuity everywhere: if $h\downarrow0$, $g(t+h)-g(t)=g(h)\to0$, while for $0<h\leq t$, $g(t)-g(t-h)=g(h)\to0$. For arbitrary real $t\geq0$, choose nonnegative rationals $q_k\to t$ and pass to the limit: $g(t)=\lim_k cq_k=ct$.
+ ∎
+
+::: {.semantic-box .qf-result #res-ch13-exponential}
+
+**Proposition 13.2.3 — Exponential holding-time law.**
+
+For a time-homogeneous CTMC with right-continuous paths, the holding time in state $i$ has survival function
+
+$$
+S_i(t)=\mathbb P_i(H_i>t)=e^{-\lambda_i t},\qquad\lambda_i\geq0.
+$$
+
+If $\lambda_i=0$, $H_i=\infty$ almost surely and $i$ is absorbing. If $\lambda_i>0$, $H_i\sim\operatorname{Exp}(\lambda_i)$.
+
+:::
+
+**Proof.** 
+For $s,t\geq0$, let $A_s=\{H_i>s\}\in\mathcal F_s^X$ and let $B_{s,t}$ be the event that the chain remains in state $i$ throughout $[s,s+t]$. Then $\{H_i>s+t\}=A_s\cap B_{s,t}$. On $A_s$ the current state is $i$, so the Markov property and time homogeneity imply
+
+$$
+\mathbf1_{A_s}\mathbb{E}_i[\mathbf1_{B_{s,t}}\mid\mathcal F_s^X]
+ =\mathbf1_{A_s}S_i(t).
+$$
+
+Here the Markov property extends to this future-path event by applying it successively at finitely many observation times, then taking a countable dense set of times (including the endpoint), using right-continuity. Taking expectations gives $S_i(s+t)=S_i(s)S_i(t)$ without dividing by $S_i(s)$. Thus
+
+<span id="eq-iii-survival-multiplicative"></span>
+
+$$
+\boxed{S_i(s+t)=S_i(s)S_i(t).}\tag{13.3}
+$$
+
+Right-continuity on the discrete state space ensures $H_i>0$ almost surely, hence $S_i(h)\to1$ as $h\downarrow0$. Since $S_i(t)=[S_i(t/n)]^n>0$ for sufficiently large $n$, the logarithm is well defined for all finite $t$. Define $g(t)=-\log S_i(t)$. The multiplicative identity gives $g(s+t)=g(s)+g(t)$, and $g(h)\to0$ as $h\downarrow0$. Lemma [13.2.2](#lem-ch13-cauchy) therefore yields $g(t)=\lambda_i t$. Since $S_i(t)\leq1$, $g(t)\geq0$, so $\lambda_i\geq0$. Exponentiating gives
+
+<span id="eq-iii-holding-survival"></span>
+
+$$
+S_i(t)=e^{-\lambda_i t}.\tag{13.4}
+$$
+
+If $\lambda_i>0$, this is the survival function of $\operatorname{Exp}(\lambda_i)$. If $\lambda_i=0$, $S_i(t)=1$ at every finite time, and continuity of probability along the decreasing events $\{H_i>n\}$ gives $\mathbb P_i(H_i=\infty)=1$. Thus $i$ is absorbing in the latter case.
+ ∎
+
+*Survival* is the probability the wait is still ongoing. The *CDF* is the probability the wait has *ended* by $t$. For $t\geq0$,
+
+$$
+\boxed{\begin{aligned}
+ S_i(t)&=e^{-\lambda_i t},\\
+ F_{H_i}(t)&=\mathbb P_i(H_i\leq t)=1-e^{-\lambda_i t},\\
+ f_{H_i}(t)&=F_{H_i}'(t)=\lambda_i e^{-\lambda_i t}.
+ \end{aligned}}
+$$
+
+These density and CDF statements concern $\lambda_i>0$; for $\lambda_i=0$ the holding time is infinite almost surely. For $t<0$, $F_{H_i}(t)=0$ and $f_{H_i}(t)=0$. The derivative follows by the chain rule; the minus sign in the exponent is essential because survival must decrease, whereas the CDF must increase from zero to one. Using the tail-integral formula,
+
+$$
+\mathbb{E}_i[H_i]=\int_0^\infty\mathbb P_i(H_i>t)\,dt
+ =\int_0^\infty e^{-\lambda_i t}\,dt=\frac1{\lambda_i},\quad\lambda_i>0.
+$$
+
+*Interpretation:* $\lambda_i$ is an *exit rate* with units of inverse time, not a probability. For $\lambda_i=2$ per hour, the mean residence time in $i$ is $0.5$ hour, and the probability of leaving in the next $h$ hours is $1-e^{-2h}$.
+
+The Taylor expansion $e^{-\lambda_i h}=1-\lambda_i h+O(h^2)$ gives
+
+<span id="eq-iii-ctmc-small-exit"></span>
+
+$$
+\boxed{\mathbb P_i(H_i\leq h)=1-e^{-\lambda_i h}=\lambda_i h+O(h^2).}\tag{13.5}
+$$
+
+The (constant) instantaneous hazard satisfies
+
+$$
+\lim_{h\downarrow0}\frac{\mathbb P(H_i\leq t+h\mid H_i>t)}h=\lambda_i.
+$$
+
+The probability of a short-interval departure is approximately a rate times an interval length; it is *not* the rate itself.
+
+## 13.3 Generators, embedded jump chains and explosion {#sec-iii-ctmc-generator}
+
+### 13.3.1 Jump destinations and the generator
+
+When the chain leaves a nonabsorbing state $i$, let $r_{ij}$ be the probability that the next state is $j\ne i$. Thus $\sum_{j\ne i}r_{ij}=1$. The sequence of visited states $Y_0,Y_1,\ldots$ forms the *embedded jump chain*; it records transition destinations but not the real-time holding durations. Define the off-diagonal *rates*
+
+$$
+\boxed{g_{ij}=\lambda_i r_{ij},\quad j\ne i.}
+$$
+
+The holding time and next destination are independent conditional on the current state: for a nonabsorbing $i$, the Markov property on $\{H_i>t\}$ gives $\mathbb P_i(H_i>t,Y_1=j)=S_i(t)r_{ij}$. For a finite-state finite-rate jump construction, put $\Lambda=\max_k\lambda_k$. After the first jump, a fresh holding time has rate at most $\Lambda$. Thus the chance of two or more jumps by $h$ is at most $(1-e^{-\Lambda h})^2=O(h^2)$, independently of the later Poisson representation. Consequently,
+
+$$
+p_{ij}(h)=g_{ij}h+O(h^2)\quad(i\ne j),\qquad
+ p_{ii}(h)=1-\lambda_i h+O(h^2).
+$$
+
+::: {.semantic-box .qf-definition #def-ch13-generator}
+
+**Definition 13.3.1 — Infinitesimal generator.**
+
+Define $g_{ii}=-\lambda_i$ and set $G=(g_{ij})$. Equivalently, $G$ is the *derivative of the semigroup at time zero*:
+
+<span id="eq-iii-ctmc-G-def"></span>
+
+$$
+G=\lim_{h\downarrow0}\frac{P(h)-I}{h},\qquad P(h)=I+hG+o(h).\tag{13.6}
+$$
+
+:::
+
+We also write $q_i=\lambda_i=-g_{ii}$ for the total exit rate when discussing queueing models. The entries $g_{ij}$ have units of inverse time, whereas the entries $p_{ij}(h)$ are dimensionless probabilities.
+
+::: {.semantic-box .qf-result #res-ch13-generator-rows}
+
+**Proposition 13.3.2 — Conservation of probability.**
+
+For a finite-state generator, $g_{ij}\geq0$ for $j\ne i$, and $G\mathbf1=0$.
+
+:::
+
+**Proof.** 
+For $i\ne j$, the Kronecker delta $\delta_{ij}=0$, so the generator definition gives
+
+$$
+g_{ij}=\lim_{h\downarrow0}\frac{p_{ij}(h)}h\geq0,
+$$
+
+since each quotient is nonnegative. Equivalently, $g_{ij}=\lambda_i r_{ij}\geq0$ by the jump construction. Since $P(h)\mathbf1=\mathbf1$ for all $h$,
+
+$$
+G\mathbf1=\lim_{h\downarrow0}\frac{(P(h)-I)\mathbf1}{h}=0.
+$$
+
+Equivalently, using the finite sum and the Kronecker delta $\delta_{ij}$,
+
+$$
+\begin{aligned}
+ \sum_jg_{ij}
+ &=\lim_{h\downarrow0}\frac{\sum_jp_{ij}(h)-\sum_j\delta_{ij}}h
+ =\lim_{h\downarrow0}\frac{1-1}{h}=0.
+ \end{aligned}
+$$
+
+Thus the diagonal is *forced* by conservation of probability:
+
+<span id="eq-iii-ctmc-generator-rows"></span>
+
+$$
+\boxed{g_{ij}\geq0\ (i\ne j),\qquad
+ g_{ii}=-\sum_{j\ne i}g_{ij}=-\lambda_i,\qquad G\mathbf1=0.}\tag{13.7}
+$$
+
+ ∎
+
+**Interpretation:** $g_{ij}$, for $i\ne j$, is the instantaneous rate of flow *toward* $j$ from $i$. Its diagonal $g_{ii}$ is negative because it accounts for all probability flowing *out of* $i$. A generator is *not* a stochastic matrix.
+
+::: {.semantic-box .qf-example #ex-ch13-machine}
+
+**Example 13.3.1 — Failure and repair rates.**
+
+For states $W$ (working) and $B$ (broken), with failure rate $\lambda>0$ and repair rate $\mu>0$,
+
+<span id="eq-iii-ctmc-two-state-G"></span>
+
+$$
+G=\begin{pmatrix}-\lambda&\lambda\\\mu&-\mu\end{pmatrix}.\tag{13.8}
+$$
+
+The first row represents departures from $W$ at rate $\lambda$ and all such jumps arrive at $B$; the second row analogously uses rate $\mu$. The holding times are $\operatorname{Exp}(\lambda)$ while working and $\operatorname{Exp}(\mu)$ while broken. Unless $\lambda=\mu$, the *number of actual jumps* is not a homogeneous Poisson count (Section [13.5](#sec-iii-ctmc-poisson)).
+
+:::
+
+### 13.3.2 What explosion means and why it matters {#sec-iii-ctmc-explosion}
+
+The assumption of finitely many jumps in bounded time is substantive on an *infinite* state space. With successive holding times $H_1,H_2,\ldots$, put
+
+$$
+J_n=\sum_{k=1}^nH_k,\qquad J_\infty=\lim_{n\to\infty}J_n\in[0,\infty].
+$$
+
+A path *explodes* if $J_\infty<\infty$: infinitely many jumps occur by a finite time. A chain is *nonexplosive* if $\mathbb P(J_\infty=\infty)=1$. If a chain enters an absorbing state, regard all later holding times as infinite; then explosion is impossible on that path.
+
+::: {.semantic-box .qf-result #res-ch13-inverse-transform}
+
+**Proposition 13.3.3 — Exponential inverse transform sampling.**
+
+If $U\sim\operatorname{Uniform}(0,1)$ and $a>0$, then $-\log U/a\sim\operatorname{Exp}(a)$. Applying this transform separately to i.i.d. uniforms yields i.i.d. exponentials of rate $a$.
+
+:::
+
+**Proof.** 
+For $z\geq0$,
+
+$$
+\begin{aligned}
+ \mathbb P(-\log U/a\leq z)
+ &=\mathbb P(U\geq e^{-az})\\
+ &=1-e^{-az}.
+\end{aligned}
+$$
+
+The probability is zero for $z<0$, so this is the exponential CDF. Applying the same measurable function to each independent uniform preserves independence and gives identical marginal laws.
+ ∎
+
+The general inverse-CDF method uses $F^{-1}(U)=-\log(1-U)/a$ in this case. Since $1-U$ is also uniform, the inverse-survival version used here has the same law.
+
+::: {.semantic-box .qf-result #thm-ch13-nonexplosion}
+
+**Theorem 13.3.4 — Bounded-exit-rate nonexplosion.**
+
+ Let $S$ be finite or countable and consider a CTMC constructed by sampling an exponential holding time of rate $\lambda_i$ at state $i$ and then a destination from $r_{ij}$. If
+
+$$
+\sup_{i\in S}\lambda_i\leq\Lambda<\infty,
+$$
+
+then the chain is nonexplosive. This is a *sufficient*, not necessary, condition.
+
+:::
+
+**Proof.**  For $\Lambda>0$, take i.i.d. $U_k\sim\operatorname{Uniform}(0,1)$, independent of the embedded chain. Conditional on successive visited states $Y_{k-1}$, construct the holding times using the inverse-survival transform
+
+$$
+H_k=\frac{-\log U_k}{\lambda_{Y_{k-1}}},\qquad
+ Z_k=\frac{-\log U_k}{\Lambda}.
+$$
+
+Proposition [13.3.3](#res-ch13-inverse-transform) gives the correct conditional holding-time law, because the uniforms are independent of the embedded chain. The comparison variables $Z_k$ are i.i.d. $\operatorname{Exp}(\Lambda)$, with mean $1/\Lambda$; unlike $H_k$, their rates do not depend on the visited states. Constructing variables with prescribed marginal laws on the same probability space is called a *coupling*. Using the same $U_k$ is what makes the comparison pathwise. If $\lambda_{Y_{k-1}}=0$ the process is absorbed and cannot explode. Otherwise $-\log U_k>0$ and $\lambda_{Y_{k-1}}\leq\Lambda$ imply $H_k\geq Z_k$ almost surely. The strong law (Theorem [C.3.4](../appendices/appendix-c.qmd#stmt-app-c-strong-law-with-finite-first-moment) in Appendix [C](../appendices/appendix-c.qmd#app-asymptotics)) gives
+
+$$
+\frac1n\sum_{k=1}^nZ_k\xrightarrow{\mathrm{a.s.}}\frac1\Lambda>0,
+ \qquad\sum_{k=1}^nZ_k\longrightarrow\infty\quad\mathrm{a.s.}
+$$
+
+Therefore $J_n=\sum_{k=1}^nH_k\geq\sum_{k=1}^nZ_k\to\infty$ almost surely, proving nonexplosion. If $\Lambda=0$, every state is absorbing, and the conclusion is immediate.
+ ∎
+
+A common upper bound on exit rates prevents the process from speeding up indefinitely. Figure [13.3](#fig-ch13-holding-coupling) illustrates the shared randomness. The comparison waits are independent across $k$, not independent of their coupled actual waits.
+
+<span id="fig-ch13-holding-coupling"></span>
+
+![](figures/figure_13.3_holding_coupling.png){fig-alt="Figure 13.3 — holding coupling"}
+
+**Figure 13.3.** Coupling an actual and a comparison holding time using the same uniform draw. For the illustrated rates $\lambda_i=2$ and $\Lambda=5$, the lengths have ratio $H_k/Z_k=5/2$.
+
+::: {.semantic-box .qf-example #ex-ch13-explosion}
+
+**Example 13.3.2 — Explosive pure-birth chain.**
+
+Take $S=\{1,2,3,\ldots\}$ and permit only $n\to n+1$, at rate $\lambda_n=n^2$. Starting at $1$, the successive holding times are independent $H_n\sim\operatorname{Exp}(n^2)$. Although $H_n>0$ almost surely for each $n$, the *total* elapsed time satisfies, by Tonelli,
+
+$$
+\mathbb{E}[J_\infty]=\mathbb{E}\left[\sum_{n=1}^\infty H_n\right]
+ =\sum_{n=1}^\infty\mathbb{E}[H_n]
+ =\sum_{n=1}^\infty\frac1{n^2}=\frac{\pi^2}{6}<\infty.
+$$
+
+A nonnegative random variable having finite expectation must itself be finite almost surely. Therefore
+
+<span id="eq-iii-ctmc-explosive-example"></span>
+
+$$
+\mathbb P(J_\infty<\infty)=1.\tag{13.9}
+$$
+
+*Interpretation:* the process races through higher states so rapidly that infinitely many jumps fit into a finite amount of time. One cannot silently use the conservative stochastic-semigroup formulas after that explosion time without specifying how the process is extended. Unbounded rates alone do not *force* explosion; they merely require more care.
+
+:::
+
+### 13.3.3 Uniformisation: a bounded-rate representation of the process
+
+A bounded-rate chain admits a representation by an auxiliary clock with a constant rate, even when actual holding rates vary with state. The Poisson law used here is derived independently from exponential interarrival times in Section [13.5](#sec-iii-ctmc-poisson).
+
+::: {.semantic-box .qf-definition #def-ch13-uniformisation}
+
+**Definition 13.3.5 — Uniformisation and candidate clock.**
+
+Choose $\Lambda>0$ with $\sup_i\lambda_i\leq\Lambda$. Define $R_\Lambda=I+G/\Lambda$, and let $K(t)$ count the ticks of a homogeneous Poisson clock of rate $\Lambda$ on $[0,t]$. Thus $K(t)\sim\operatorname{Poisson}(\Lambda t)$. Let $(\widetilde Y_n)_{n\geq0}$ be a discrete-time chain with transition matrix $R_\Lambda$, independent of the clock. The uniformised process is $\widetilde X_t=\widetilde Y_{K(t)}$. The discrete chain includes self-transitions, unlike the actual embedded jump chain (at nonabsorbing states).
+
+:::
+
+For $i\ne j$, $(R_\Lambda)_{ij}=g_{ij}/\Lambda\geq0$. On the diagonal, $(R_\Lambda)_{ii}=1-\lambda_i/\Lambda\geq0$. Since $G\mathbf1=0$, $R_\Lambda\mathbf1=\mathbf1$. Hence $R_\Lambda$ is a stochastic matrix, so the construction is well defined. Some candidate updates are self-transitions (null updates), not actual state changes.
+
+::: {.semantic-box .qf-result #res-ch13-uniformisation}
+
+**Proposition 13.3.6 — Uniformised transition law.**
+
+The uniformised process has the holding-time and jump-destination laws of the original bounded-rate CTMC. Its transition semigroup is the Poisson-weighted series of powers of $R_\Lambda$.
+
+:::
+
+**Proof.** 
+Start in state $i$. Given $K(t)=k$, all $k$ candidate updates are null with probability $(1-\lambda_i/\Lambda)^k$. The probability of no actual departure by time $t$ is therefore
+
+$$
+\sum_{k=0}^\infty e^{-\Lambda t}\frac{(\Lambda t)^k}{k!}
+ (1-\lambda_i/\Lambda)^k=e^{-\lambda_i t}.
+$$
+
+If $\lambda_i>0$, the destination of the first non-null update has conditional probability $(g_{ij}/\Lambda)/(\lambda_i/\Lambda)=r_{ij}$ for $j\ne i$. The mark selecting this destination is independent of the elapsed time to the first accepted tick: conditional on any fixed number of preceding null updates, its distribution is the same $r_{ij}$. Fresh clock intervals and transition draws after that tick restart the construction at the new state. If $\lambda_i=0$, all updates are null. Thus the holding and destination laws agree with the original jump construction. Since the clock has finitely many ticks on bounded intervals, actual jumps cannot explode.
+
+Given $K(t)=n$, independence of the clock and the discrete chain implies $\mathbb P_i(\widetilde X_t=j\mid K(t)=n)=(R_\Lambda^n)_{ij}$. The law of total probability gives
+
+$$
+p_{ij}(t)=\sum_{n=0}^\infty (R_\Lambda^n)_{ij}\mathbb P(K(t)=n).
+$$
+
+Consequently,
+
+<span id="eq-iii-ctmc-uniformization"></span>
+
+$$
+P(t)=e^{-\Lambda t}\sum_{n=0}^\infty\frac{(\Lambda t)^n}{n!}R_\Lambda^n.\tag{13.10}
+$$
+
+ ∎
+
+<span id="fig-ch13-uniformisation"></span>
+
+![](figures/figure_13.4_uniformisation.png){fig-alt="Figure 13.4 — uniformisation"}
+
+**Figure 13.4.** Uniformisation: six candidate clock ticks, $K(t)=6$, but only two actual state changes in the illustrated interval. Open markers denote self-transitions; filled markers denote actual jumps.
+
+::: {.semantic-box .qf-example #ex-ch13-uniformisation}
+
+**Example 13.3.3 — Candidate transitions and actual exit rates.**
+
+For $G=\begin{pmatrix}-1&1\\4&-4\end{pmatrix}$ and $\Lambda=5$,
+
+$$
+R_\Lambda=\begin{pmatrix}0.8&0.2\\0.8&0.2\end{pmatrix}.
+$$
+
+The clock rings at rate $5$. In the working state, the probability of an actual departure at a tick is $0.2$, so its effective exit rate is $5(0.2)=1$. In the broken state, it is $0.8$, giving rate $5(0.8)=4$. The remaining ticks leave the state unchanged.
+
+:::
+
+::: {.semantic-box .qf-reminder}
+
+$G$ contains instantaneous rates; $(r_{ij})$ records destinations of actual jumps; $R_\Lambda$ records all candidate updates including self-transitions; and $P(t)$ describes transition probabilities over elapsed physical time $t$.
+
+:::
+
+The series consists of nonnegative stochastic matrices with Poisson weights that sum to one. Thus $P(t)$ is stochastic. In finite dimensions, since $G=\Lambda(R_\Lambda-I)$ and the matrices $R_\Lambda$ and $I$ commute,
+
+$$
+P(t)=e^{-\Lambda t}e^{\Lambda t R_\Lambda}=e^{tG}.
+$$
+
+In a countable-state model with bounded rates, the same Poisson series defines the conservative semigroup and justifies the forward/backward equations entrywise (bounded operator or dominated-series arguments). This is the precise reason our infinite-state Poisson counting example below remains well behaved.
+
+## 13.4 Transition semigroups, Kolmogorov equations and matrix exponentials {#sec-iii-ctmc-semigroup}
+
+### 13.4.1 From the semigroup to the Kolmogorov equations
+
+::: {.semantic-box .qf-result #res-ch13-kolmogorov}
+
+**Proposition 13.4.1 — Kolmogorov equations.**
+
+For a finite-state homogeneous CTMC, $P$ is differentiable for $t>0$ (right differentiable at zero) and $P'(t)=P(t)G=GP(t)$ with $P(0)=I$.
+
+:::
+
+**Proof.** 
+For a finite-state CTMC, combine $P(t+h)=P(t)P(h)$ with $G=\lim_{h\downarrow0}(P(h)-I)/h$:
+
+$$
+\begin{aligned}
+ \frac{P(t+h)-P(t)}h
+ &=P(t)\frac{P(h)-I}h\longrightarrow P(t)G.
+ \end{aligned}
+$$
+
+Similarly, using $P(t+h)=P(h)P(t)$ gives the other product order. For $t>0$ the left derivative has the same limit, since $P(t)-P(t-h)=P(t-h)(P(h)-I)$ and $P$ is continuous (by the semigroup identity and $P(h)\to I$). Thus
+
+<span id="eq-iii-ctmc-Kolmogorov-matrix"></span>
+
+$$
+\boxed{P'(t)=P(t)G=GP(t),\qquad P(0)=I.}\tag{13.11}
+$$
+
+ ∎
+
+The two versions are called the *forward* and *backward* Kolmogorov equations. Figure [13.5](#fig-ch13-kolmogorov-order) shows why the multiplication orders differ; their componentwise interpretations follow below.
+
+<span id="fig-ch13-kolmogorov-order"></span>
+
+![](figures/figure_13.5_kolmogorov_order.png){fig-alt="Figure 13.5 — kolmogorov order"}
+
+**Figure 13.5.** The forward equation differentiates the final short interval, giving $P(t)G$; the backward equation differentiates the initial short interval, giving $GP(t)$. In both cases the intermediate state $k$ is summed over.
+
+### 13.4.2 Why the solution is a matrix exponential
+
+::: {.semantic-box .qf-definition #def-ch13-matrix-exp}
+
+**Definition 13.4.2 — Matrix exponential.**
+
+For a finite square matrix $G$, define
+
+$$
+e^{tG}=\sum_{n=0}^\infty\frac{t^nG^n}{n!}
+ =I+tG+\frac{t^2G^2}{2!}+\cdots.
+$$
+
+:::
+
+::: {.semantic-box .qf-result #res-ch13-semigroup-exp}
+
+**Proposition 13.4.3 — Matrix-exponential transition law.**
+
+For a finite-state homogeneous CTMC, $P(t)=e^{tG}$.
+
+:::
+
+**Proof.** 
+The series converges absolutely in every matrix norm on bounded time intervals, permitting termwise differentiation:
+
+$$
+\frac{d}{dt}e^{tG}=Ge^{tG}=e^{tG}G,\qquad e^{0G}=I.
+$$
+
+Existence and uniqueness for the finite-dimensional linear ODE $Y'=GY$, $Y(0)=I$ gives
+
+<span id="eq-iii-ctmc-matrix-exponential"></span>
+
+$$
+\boxed{P(t)=e^{tG}.}\tag{13.12}
+$$
+
+ ∎
+
+This is *matrix* exponentiation, not entrywise exponentiation. If $G=V D V^{-1}$ is diagonalisable, then $e^{tG}=Ve^{tD}V^{-1}$, where $e^{tD}$ exponentiates the diagonal eigenvalues. If $G$ is not diagonalisable, the defining power series still works.
+
+First, $G\mathbf1=0$ gives $G^n\mathbf1=0$ for $n\geq1$, hence
+
+$$
+P(t)\mathbf1=e^{tG}\mathbf1
+ =\left(I+\sum_{n=1}^\infty\frac{t^nG^n}{n!}\right)\mathbf1
+ =\mathbf1.
+$$
+
+This is *probability conservation*. Second, scalar multiples $sG$ and $tG$ commute, so
+
+$$
+e^{(s+t)G}=e^{sG}e^{tG},
+$$
+
+which recovers the *semigroup property*. The facts $e^0=1$ and $e^{x+y}=e^xe^y$ are helpful analogies, but the generator's zero row sums arise from conservation of probability, *not* from scalar exponential identities alone.
+
+### 13.4.3 Forward and backward equations in components {#sec-iii-ctmc-forward-backward}
+
+The formulas were derived *in matrix notation* in the preceding derivation; here we expand entries and interpret them. Since $(AB)_{ij}=\sum_kA_{ik}B_{kj}$, the *forward equation* $P'(t)=P(t)G$ reads
+
+<span id="eq-iii-ctmc-forward-component"></span>
+
+$$
+\boxed{p'_{ij}(t)=\sum_kp_{ik}(t)g_{kj}
+ =\sum_{k\ne j}p_{ik}(t)g_{kj}-\lambda_jp_{ij}(t).}\tag{13.13}
+$$
+
+Fix the destination $j$: the positive terms are probability *flowing into* $j$ from other states $k$, while the negative term is probability *flowing out of* $j$ at rate $\lambda_j$. By contrast the *backward equation* $P'(t)=GP(t)$ reads
+
+<span id="eq-iii-ctmc-backward-component"></span>
+
+$$
+\boxed{p'_{ij}(t)=\sum_kg_{ik}p_{kj}(t)
+ =\sum_{k\ne i}g_{ik}\,[p_{kj}(t)-p_{ij}(t)].}\tag{13.14}
+$$
+
+Fix the starting state $i$: an infinitesimal *first jump* toward $k$ changes the probability of ultimately being in $j$ from $p_{ij}(t)$ to $p_{kj}(t)$. In a finite homogeneous chain both equations hold simultaneously; they are two views of the same derivative, not two different models.
+
+::: {.semantic-box .qf-definition #def-ch13-invariant}
+
+**Definition 13.4.4 — Invariant distribution.**
+
+A probability row vector $\pi$ is *invariant* (or stationary) for a time-homogeneous transition semigroup if $\pi P(t)=\pi$ for every $t\geq0$. This is the continuous-time counterpart of Definition [11.3.3](chapter-11.qmd#def-ch11-stationary-law) in Chapter 11, where $\pi P=\pi$.
+
+:::
+
+Starting the chain with $\mu_0=\pi$ gives $\mu(t)=\mu_0P(t)=\pi$ for all $t$. This is a property of the distribution relative to the transition mechanism, not a claim that sample paths remain fixed.
+
+::: {.semantic-box .qf-result #res-ch13-stationary-criterion}
+
+**Proposition 13.4.5 — Finite-state stationarity criterion.**
+
+A row probability vector $\pi$ is invariant if and only if $\pi G=0$.
+
+:::
+
+**Proof.** 
+If $\mu(t)=\mu_0P(t)$ is a row-vector law, then
+
+$$
+\mu'(t)=\mu_0P(t)G=\mu(t)G.
+$$
+
+A distribution $\pi$ is stationary if $\pi P(t)=\pi$ for all $t\geq0$. Differentiating at zero shows $\pi G=0$. Conversely, if $\pi G=0$ and $\pi\mathbf1=1$, then the constant function $\mu(t)=\pi$ solves the forward ODE; uniqueness implies $\pi P(t)=\pi$. Thus
+
+<span id="eq-iii-ctmc-stationary"></span>
+
+$$
+\boxed{\pi G=0,\quad\pi\mathbf1=1,\quad\pi_i\geq0.}\tag{13.15}
+$$
+
+ ∎
+
+This is the continuous-time analogue of $\pi P=\pi$ in discrete time.
+
+::: {.semantic-box .qf-example #ex-ch13-machine-pt}
+
+**Example 13.4.1 — Two-state transition probabilities.**
+
+For $G=\begin{pmatrix}-\lambda&\lambda\\\mu&-\mu\end{pmatrix}$, put $x(t)=p_{WW}(t)$. Since $p_{WB}(t)=1-x(t)$, the forward equation gives
+
+$$
+x'(t)=-\lambda x(t)+\mu(1-x(t))=\mu-(\lambda+\mu)x(t),\qquad x(0)=1.
+$$
+
+Multiply by the integrating factor $e^{(\lambda+\mu)t}$ and integrate:
+
+$$
+\begin{aligned}
+ \frac d{dt}\bigl(e^{(\lambda+\mu)t}x(t)\bigr)&=\mu e^{(\lambda+\mu)t},\\
+ e^{(\lambda+\mu)t}x(t)-1&=\frac\mu{\lambda+\mu}(e^{(\lambda+\mu)t}-1),\\
+ x(t)&=\frac\mu{\lambda+\mu}+\frac\lambda{\lambda+\mu}e^{-(\lambda+\mu)t}.
+ \end{aligned}
+$$
+
+Repeating from a broken start, and writing $c=\lambda+\mu$,
+
+<span id="eq-iii-ctmc-two-state-pt"></span>
+
+$$
+P(t)=\begin{pmatrix}
+ \frac\mu c+\frac\lambda c e^{-ct}&\frac\lambda c(1-e^{-ct})\\[3pt]
+ \frac\mu c(1-e^{-ct})&\frac\lambda c+\frac\mu c e^{-ct}
+ \end{pmatrix}.\tag{13.16}
+$$
+
+As $t\to\infty$, the exponential term vanishes and both rows converge to
+
+$$
+\pi=\left(\frac\mu{\lambda+\mu},\frac\lambda{\lambda+\mu}\right),
+$$
+
+which solves $\pi G=0$. The equilibrium chance of working is *repair rate divided by the sum of rates*; it is not simply the inverse of the failure rate.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**A holding-time/event-probability distinction.** With failure rate $\lambda=2$ per hour and repair rate $\mu=1$ per hour, the chance of *never breaking* during the first hour is $e^{-2}\approx0.1353$, while the chance of *being working at the end of the hour* is
+
+$$
+p_{WW}(1)=\frac13+\frac23e^{-3}\approx0.3665.
+$$
+
+The second probability is larger because the machine may fail and then be repaired within the hour. The survival function $\mathbb P_W(H_W>t)$ and the transition probability $p_{WW}(t)$ must not be confused.
+
+:::
+
+## 13.5 Poisson processes: event counts, convolution and pure-birth chains {#sec-iii-ctmc-poisson}
+
+### 13.5.1 Arrivals versus waiting times; nonexplosion
+
+::: {.semantic-box .qf-definition #def-ch13-poisson}
+
+**Definition 13.5.1 — Arrival times and Poisson counting process.**
+
+Let $E_1,E_2,\ldots\overset{\mathrm{iid}}{\sim}\operatorname{Exp}(\lambda)$ with $\lambda>0$. Define successive arrival times and the count up to time $t$ by
+
+<span id="eq-iii-poisson-arrival-def"></span>
+
+$$
+S_0=0,\qquad S_n=\sum_{k=1}^nE_k,\qquad
+ N(t)=\max\{n\geq0:S_n\leq t\}.\tag{13.17}
+$$
+
+$E_k$ is the time between arrivals $k-1$ and $k$; $S_n$ is the time of arrival $n$; $N(t)$ is the total number of arrivals by $t$. In particular, $\{N(t)\geq n\}=\{S_n\leq t\}$ for $n\geq1$.
+
+:::
+
+<span id="fig-ch13-poisson-path"></span>
+
+![](figures/figure_13.6_poisson_path.png){fig-alt="Figure 13.6 — poisson path"}
+
+**Figure 13.6.** Arrival times $S_n$, interarrival durations $E_n$ and the right-continuous count $N(t)$. These three quantities describe the same event sequence from different perspectives.
+
+The process is nonexplosive: by the strong law, $S_n/n\to\mathbb{E}[E_1]=1/\lambda>0$ almost surely, so $S_n\to\infty$. Equivalently, the embedded pure-birth process has constant uniformly bounded exit rate $\lambda$ and is covered by the theorem in Section [13.3.2](#sec-iii-ctmc-explosion).
+
+::: {.semantic-box .qf-result #thm-ch13-convolution}
+
+**Theorem 13.5.2 — Convolution of independent densities.**
+
+ If $X,Y$ are independent real-valued random variables with densities $f_X,f_Y$, then $Z=X+Y$ has density
+
+<span id="eq-iii-ctmc-convolution"></span>
+
+$$
+f_{X+Y}(z)=\int_{-\infty}^\infty f_X(u)f_Y(z-u)\,du=(f_X*f_Y)(z).\tag{13.18}
+$$
+
+:::
+
+**Proof.** 
+Independence means the joint density of $(X,Y)$ is $f_X(x)f_Y(y)$. The event $X+Y\leq z$ is the half-plane $\{(x,y):y\leq z-x\}$. By Tonelli (nonnegative joint density),
+
+$$
+\begin{aligned}
+ F_Z(z)&=\mathbb P(X+Y\leq z)\\
+ &=\int_{-\infty}^\infty f_X(u)
+ \left[\int_{-\infty}^{z-u}f_Y(v)\,dv\right]\,du
+ =\int_{-\infty}^\infty f_X(u)F_Y(z-u)\,du.
+ \end{aligned}
+$$
+
+For a Borel set $A$, Tonelli and the substitution $z=u+v$ give
+
+$$
+\mathbb P(X+Y\in A)=\int_A\left[\int_{\mathbb{R}} f_X(u)f_Y(z-u)\,du\right]dz.
+$$
+
+This identifies the density almost everywhere, without needing to differentiate under the integral sign. ∎
+
+ *Interpretation:* to attain total waiting time $z$, the first wait can be $u$ and the second must then be $z-u$; integrate the density contributions over all such splits. Because exponentials are supported on $[0,\infty)$, the integral reduces to $\int_0^z$ for $z>0$.
+
+### 13.5.2 Erlang/Gamma density for the $n$th arrival
+
+::: {.semantic-box .qf-result #res-ch13-erlang}
+
+**Proposition 13.5.3 — Erlang arrival-time distribution.**
+
+For independent exponential waits of rate $\lambda>0$, the $n$th arrival time has density $\lambda^n s^{n-1}e^{-\lambda s}/(n-1)!$ on $s>0$.
+
+:::
+
+**Proof.** 
+For $S_1=E_1$,
+
+$$
+f_{S_1}(s)=\lambda e^{-\lambda s},\quad s>0.
+$$
+
+For $S_2=E_1+E_2$, use the convolution just proved:
+
+$$
+\begin{aligned}
+ f_{S_2}(s)&=\int_0^s\lambda e^{-\lambda u}\lambda e^{-\lambda(s-u)}\,du\\
+ &=\lambda^2e^{-\lambda s}\int_0^s\,du=\lambda^2s e^{-\lambda s}.
+ \end{aligned}
+$$
+
+Suppose inductively that $f_{S_n}(s)=\lambda^ns^{n-1}e^{-\lambda s}/(n-1)!$. Because $S_n$ and the next exponential wait $E_{n+1}$ are independent,
+
+$$
+\begin{aligned}
+ f_{S_{n+1}}(s)
+ &=\int_0^s\frac{\lambda^nu^{n-1}e^{-\lambda u}}{(n-1)!}
+ \lambda e^{-\lambda(s-u)}\,du\\
+ &=\frac{\lambda^{n+1}e^{-\lambda s}}{(n-1)!}
+ \int_0^su^{n-1}\,du
+ =\frac{\lambda^{n+1}s^ne^{-\lambda s}}{n!}.
+ \end{aligned}
+$$
+
+Thus induction proves, for $n\geq1$,
+
+<span id="eq-iii-poisson-erlang"></span>
+
+$$
+\boxed{f_{S_n}(s)=\frac{\lambda^n s^{n-1}e^{-\lambda s}}{(n-1)!},\quad s>0.}\tag{13.19}
+$$
+
+ ∎
+
+This is $S_n\sim\operatorname{Gamma}(\text{shape }n,\text{rate }\lambda)$, also called $\operatorname{Erlang}(n,\lambda)$. The formula was *derived*, not guessed: it is a repeated convolution of $n$ exponential densities. From the independent-sum representation,
+
+$$
+\mathbb{E}[S_n]=\frac n\lambda,\qquad\operatorname{Var}(S_n)=\frac n{\lambda^2}.
+$$
+
+A large $n$ means the $n$th arrival takes longer on average; $S_n$ measures *time*, unlike $N(t)$, which measures *count*.
+
+::: {.semantic-box .qf-result #res-ch13-poisson-law}
+
+**Proposition 13.5.4 — Poisson count law.**
+
+The count of arrivals up to $t\geq0$ has the $\operatorname{Poisson}(\lambda t)$ law.
+
+:::
+
+**Proof.** 
+For $n=0$, $\mathbb P(N(t)=0)=\mathbb P(E_1>t)=e^{-\lambda t}$. For $n\geq1$, the event $\{N(t)=n\}$ is $\{S_n\leq t<S_n+E_{n+1}\}$. Conditional on $S_n=s$, the next wait is independent and has survival $e^{-\lambda(t-s)}$. Therefore,
+
+$$
+\begin{aligned}
+ \mathbb P(N(t)=n)
+ &=\int_0^tf_{S_n}(s)\mathbb P(E_{n+1}>t-s)\,ds\\
+ &=\int_0^t\frac{\lambda^ns^{n-1}e^{-\lambda s}}{(n-1)!}e^{-\lambda(t-s)}\,ds\\
+ &=\frac{\lambda^ne^{-\lambda t}}{(n-1)!}\int_0^ts^{n-1}\,ds
+ =e^{-\lambda t}\frac{(\lambda t)^n}{n!}.
+ \end{aligned}
+$$
+
+The same expression holds at $n=0$. Hence
+
+<span id="eq-iii-poisson-count"></span>
+
+$$
+\boxed{N(t)\sim\operatorname{Poisson}(\lambda t),\qquad
+ \mathbb P(N(t)=n)=e^{-\lambda t}\frac{(\lambda t)^n}{n!}.}\tag{13.20}
+$$
+
+ ∎
+
+This is the basic correspondence between *i.i.d. exponential interarrival times* and *Poisson event counts*.
+
+::: {.semantic-box .qf-result #res-ch13-poisson-moments}
+
+**Proposition 13.5.5 — Poisson count moments.**
+
+The mean and variance of $N(t)$ both equal $\lambda t$.
+
+:::
+
+**Proof.** 
+Writing $m=\lambda t$, evaluate the first moment by shifting the sum index:
+
+$$
+\begin{aligned}
+ \mathbb{E}[N(t)]&=e^{-m}\sum_{n=1}^\infty\frac{nm^n}{n!}
+ =me^{-m}\sum_{k=0}^\infty\frac{m^k}{k!}=m.
+ \end{aligned}
+$$
+
+Similarly,
+
+$$
+\mathbb{E}[N(t)(N(t)-1)]
+ =e^{-m}\sum_{n=2}^\infty\frac{n(n-1)m^n}{n!}=m^2.
+$$
+
+Since $N^2=N(N-1)+N$, we have $\mathbb{E}[N(t)^2]=m^2+m$, and
+
+<span id="eq-iii-poisson-moments"></span>
+
+$$
+\boxed{\mathbb{E}[N(t)]=\operatorname{Var}(N(t))=\lambda t.}\tag{13.21}
+$$
+
+ ∎
+
+**Interpretation:** a Poisson rate of $3$ orders/minute means *three expected arrivals in one minute*, not three guaranteed arrivals. Over $20$ seconds, $\lambda t=1$, so $\mathbb P(N(t)=0)=e^{-1}$, $\mathbb P(N(t)=2)=e^{-1}/2$, and $\mathbb P(N(t)\geq1)=1-e^{-1}$.
+
+### 13.5.3 Independent stationary increments and the Markov property
+
+::: {.semantic-box .qf-result #thm-ch13-increments}
+
+**Theorem 13.5.6 — Independent stationary increments.**
+
+The counting process defined from i.i.d. exponential interarrival times has independent increments; the increment over an interval of length $s$ has law $\operatorname{Poisson}(\lambda s)$.
+
+:::
+
+**Proof.** 
+The exponential memoryless property gives a second important theorem. At a deterministic observation time $t$, the time already elapsed since the last arrival provides no information about the *residual* wait until the next arrival: conditionally on the arrival history $\mathcal F_t^N=\sigma(N(u):0\leq u\leq t)$, that residual wait is $\operatorname{Exp}(\lambda)$. Subsequent interarrival waits are independent fresh exponentials. One rigorous route is to condition on $N(t)=n$ and the last arrival $S_n=s$: the current exponential wait satisfies $E_{n+1}>t-s$, and memorylessness gives
+
+$$
+\mathbb P(E_{n+1}-(t-s)>v\mid E_{n+1}>t-s)=e^{-\lambda v},
+$$
+
+independent of $s$ and $n$. The subsequent $E_{n+2},E_{n+3},\ldots$ remain independent of the past.
+
+Therefore the process after $t$, when its count is reset to zero, is an independent copy of the original arrival process. In particular,
+
+<span id="eq-iii-poisson-increments"></span>
+
+$$
+\boxed{N(t+s)-N(t)\sim\operatorname{Poisson}(\lambda s),\qquad
+ N(t+s)-N(t)\ \text{is independent of }\mathcal F_t^N.}\tag{13.22}
+$$
+
+ ∎
+
+Counts over disjoint intervals are independent (*independent increments*); their law depends only on interval length (*stationary increments*). These do not mean the *process itself* is stationary: $N(0)=0$, while $\mathbb{E}[N(t)]=\lambda t$ grows with time.
+
+::: {.semantic-box .qf-example #ex-ch13-poisson-drought}
+
+**Example 13.5.1 — An arrival-free interval.**
+
+ If $\lambda=2$ arrivals/minute and no arrivals were seen in minutes $0$–$5$, then the chance of at least one arrival in minutes $5$–$6$ is
+
+$$
+\mathbb P(N(6)-N(5)\geq1\mid N(5)=0)=1-e^{-2}.
+$$
+
+The *increment* $N(6)-N(5)$ has Poisson parameter $2$, not the accumulated count $N(6)$; the past five-minute drought does not change the future one-minute arrival law.
+
+:::
+
+### 13.5.4 Poisson counting as a countably infinite CTMC
+
+The state $n\in\{0,1,2,\ldots\}$ is the total count so far. There is only one possible actual jump from $n$: $n\to n+1$ at rate $\lambda$. Hence
+
+<span id="eq-iii-poisson-generator"></span>
+
+$$
+\boxed{g_{n,n+1}=\lambda,\quad g_{nn}=-\lambda,\quad g_{nj}=0\ \text{otherwise}.}\tag{13.23}
+$$
+
+Although the state space is infinite, $\sup_n\lambda_n=\lambda<\infty$, so Section [13.3.2](#sec-iii-ctmc-explosion) guarantees nonexplosion and the bounded-rate uniformisation formula gives its conservative transition semigroup. By stationary increments,
+
+<span id="eq-iii-poisson-transition"></span>
+
+$$
+\boxed{p_{ij}(t)=\begin{cases}
+ e^{-\lambda t}\dfrac{(\lambda t)^{j-i}}{(j-i)!},&j\geq i,\\
+ 0,&j<i.
+ \end{cases}}\tag{13.24}
+$$
+
+A count can never decrease. The probability of going from $i$ to $j$ is the probability of seeing exactly $j-i$ new arrivals during the interval.
+
+### 13.5.5 A second derivation from the forward equations
+
+Let $p_n(t)=\mathbb P(N(t)=n)$ starting from zero. Flow into state $n$ comes from $n-1$ at rate $\lambda$; flow out of $n$ goes to $n+1$ at rate $\lambda$. Thus the countable-state forward system is
+
+$$
+p_0'(t)=-\lambda p_0(t),\qquad
+ p_n'(t)=\lambda p_{n-1}(t)-\lambda p_n(t)\quad(n\geq1),
+$$
+
+with $p_0(0)=1$ and $p_n(0)=0$ for $n\geq1$. Solve $p_0(t)=e^{-\lambda t}$. Multiply the $n$th equation by the integrating factor $e^{\lambda t}$:
+
+$$
+\frac d{dt}\bigl(e^{\lambda t}p_n(t)\bigr)=\lambda e^{\lambda t}p_{n-1}(t).
+$$
+
+If $p_{n-1}(t)=e^{-\lambda t}(\lambda t)^{n-1}/(n-1)!$, then integration from $0$ to $t$ yields
+
+$$
+e^{\lambda t}p_n(t)
+ =\frac{\lambda^n}{(n-1)!}\int_0^t s^{n-1}\,ds
+ =\frac{(\lambda t)^n}{n!}.
+$$
+
+Hence $p_n(t)=e^{-\lambda t}(\lambda t)^n/n!$, matching the exponential-waiting-time derivation. The agreement provides a useful consistency check between the Markov generator and direct probability calculations.
+
+In a general CTMC, the exit rate $\lambda_i$ depends on the current state. In the two-state working/broken example the rates alternate $\lambda,\mu,\lambda,\mu,\ldots$. If $\lambda\ne\mu$, the successive holding times do *not* have a common exponential rate; its number of actual state changes over a fixed interval is generally *not* Poisson distributed. Constant exit rates give a homogeneous Poisson jump count; the pure-birth chain is the case where the state itself records that count. Market-event arrivals with clustered or time-varying intensity require models beyond a homogeneous Poisson process.
+
+## 13.6 Birth–death processes, exponential races, and queues {#sec-iii-birth-death}
+
+### 13.6.1 Model, state diagram, and why holding times add rates
+
+::: {.semantic-box .qf-definition #def-ch13-birth-death}
+
+**Definition 13.6.1 — Birth–death process.**
+
+The Poisson counting process in Section [13.5](#sec-iii-ctmc-poisson) moves only upward, $n\to n+1$. A *birth–death process* permits nearest-neighbour moves in both directions on $S=\{0,1,2,\ldots\}$ (or a finite interval):
+
+$$
+n\xrightarrow{\lambda_n}n+1,\qquad
+ n\xrightarrow{\mu_n}n-1,\qquad \mu_0=0.
+$$
+
+The rates $\lambda_n,\mu_n\ge0$ may depend on the current state. Births can represent arrivals, infection events, or new work requests; deaths can represent service completions, recoveries, or task departures. A jump changes the count by exactly one, although many jumps may occur over a fixed observation interval.
+
+:::
+
+<span id="fig-ch13-birth-death"></span>
+
+![](figures/figure_13.7_birth_death.png){fig-alt="Figure 13.7 — birth death"}
+
+**Figure 13.7.** Birth–death transition rates on neighbouring states. Birth and death arrows carry rates, not transition probabilities.
+
+At state $n$, the total exit rate is
+
+<span id="eq-iii-bd-total-rate"></span>
+
+$$
+\boxed{q_n=\lambda_n+\mu_n.}\tag{13.25}
+$$
+
+To derive this rather than memorise it, represent a possible birth and death by independent exponential clocks $E_\uparrow\sim\operatorname{Exp}(\lambda_n)$ and $E_\downarrow\sim\operatorname{Exp}(\mu_n)$, when both rates are positive. The next holding time is their minimum $H_n=\min(E_\uparrow,E_\downarrow)$. Independence yields
+
+$$
+\mathbb P(H_n>t)=\mathbb P(E_\uparrow>t)\mathbb P(E_\downarrow>t)
+ =e^{-\lambda_n t}e^{-\mu_n t}=e^{-q_nt}.
+$$
+
+Hence $H_n\sim\operatorname{Exp}(q_n)$, with $\mathbb{E} H_n=1/q_n$ for $q_n>0$. If one rate is zero, the same statement holds with that clock set equal to infinity; if both vanish, state $n$ is absorbing.
+
+### 13.6.2 The exponential race: a conditional-density derivation {#sec-iii-exponential-race}
+
+::: {.semantic-box .qf-result #res-ch13-race}
+
+**Proposition 13.6.2 — Competing exponential clocks.**
+
+For independent $U\sim\operatorname{Exp}(\lambda)$ and $V\sim\operatorname{Exp}(\mu)$, with positive rates, $\min(U,V)\sim\operatorname{Exp}(\lambda+\mu)$ and $\mathbb P(U<V)=\lambda/(\lambda+\mu)$. The minimum law was proved above; the destination probability follows below.
+
+:::
+
+**Proof.** 
+Which clock rings first? For independent nonnegative continuous random variables $U,V$ with densities $f_U,f_V$, Tonelli's theorem and independence give
+
+$$
+\begin{aligned}
+ \mathbb P(U<V)
+ &=\int_0^\infty\int_u^\infty f_U(u)f_V(v)\,dv\,du\\
+ &=\int_0^\infty f_U(u)\underbrace{\mathbb P(V>u)}_{\int_u^\infty f_V(v)\,dv}\,du.
+ \end{aligned}
+$$
+
+**Interpretation.** Fix the first clock's realised ringing time at $u$; the other clock must still be running at $u$. We average that survival probability over all possible values of the first clock. The inner integral is a *survival probability*, not an unrelated density formula.
+
+For $U=E_\uparrow$ and $V=E_\downarrow$,
+
+$$
+\begin{aligned}
+ \mathbb P(E_\uparrow<E_\downarrow)
+ &=\int_0^\infty \lambda_n e^{-\lambda_n u}e^{-\mu_n u}\,du\\
+ &=\lambda_n\int_0^\infty e^{-(\lambda_n+\mu_n)u}\,du
+ =\boxed{\frac{\lambda_n}{\lambda_n+\mu_n}}.
+ \end{aligned}
+$$
+
+Likewise the next jump is downward with probability $\mu_n/q_n$. Ties have probability zero. Thus the *embedded jump chain* has probabilities
+
+<span id="eq-iii-bd-next-jump"></span>
+
+$$
+\boxed{r_{n,n+1}=\frac{\lambda_n}{q_n},\qquad
+ r_{n,n-1}=\frac{\mu_n}{q_n}\quad(q_n>0).}\tag{13.26}
+$$
+
+ ∎
+
+These are probabilities and sum to one; the $\lambda_n$ and $\mu_n$ are rates, with units of inverse time, and are not constrained to be at most one.
+
+### 13.6.3 Generator and Kolmogorov forward equations
+
+The infinitesimal generator is tridiagonal:
+
+<span id="eq-iii-bd-generator"></span>
+
+$$
+\boxed{g_{n,n+1}=\lambda_n,\qquad
+ g_{n,n-1}=\mu_n\ (n\ge1),\qquad
+ g_{nn}=-(\lambda_n+\mu_n),}\tag{13.27}
+$$
+
+with all other entries zero. The negative diagonal is forced by $G\mathbf1=0$: the diagonal rate is minus the sum of the outgoing off-diagonal rates. Its leading block is
+
+$$
+G=\begin{pmatrix}
+ -\lambda_0&\lambda_0&0&0&\cdots\\
+ \mu_1&-(\lambda_1+\mu_1)&\lambda_1&0&\cdots\\
+ 0&\mu_2&-(\lambda_2+\mu_2)&\lambda_2&\cdots\\
+ 0&0&\mu_3&-(\lambda_3+\mu_3)&\ddots\\
+ \vdots&\vdots&\vdots&\ddots&\ddots
+ \end{pmatrix}.
+$$
+
+For $p_n(t)=\mathbb P(X_t=n)$, the forward equations, where justified by the regular CTMC construction, are
+
+<span id="eq-iii-bd-forward0"></span>
+
+$$
+p_0'(t)=\mu_1p_1(t)-\lambda_0p_0(t),\tag{13.28}
+$$
+
+<span id="eq-iii-bd-forward"></span>
+
+$$
+p_n'(t)=\lambda_{n-1}p_{n-1}(t)+\mu_{n+1}p_{n+1}(t)
+   -(\lambda_n+\mu_n)p_n(t),\quad n\ge1.\tag{13.29}
+$$
+
+Each is a *probability flow equation*: incoming flow from the two neighbours minus outgoing flow to the two neighbours. The rates vary by state; it is not in general correct to replace them with a single Poisson jump rate.
+
+### 13.6.4 Stationary currents and the meaning of local detailed balance
+
+A stationary probability distribution $\pi=(\pi_n)$ obeys $\pi G=0$ together with $\pi_n\ge0$ and $\sum_n\pi_n=1$ (under the usual conservative-process hypotheses). The balance equation at zero is
+
+$$
+0=\pi_1\mu_1-\pi_0\lambda_0.
+$$
+
+For $n\ge1$, the formal stationary equations are
+
+$$
+0=\pi_{n-1}\lambda_{n-1}+\pi_{n+1}\mu_{n+1}
+   -\pi_n(\lambda_n+\mu_n).
+$$
+
+Define the *net stationary probability current* across the edge $(n,n+1)$ by
+
+$$
+J_n=\pi_n\lambda_n-\pi_{n+1}\mu_{n+1}.
+$$
+
+Then the interior equations say $J_{n-1}=J_n$. All edge currents are equal. The zero-state boundary equation gives $J_0=0$, hence $J_n=0$ on every edge:
+
+<span id="eq-iii-bd-local-balance"></span>
+
+$$
+\boxed{\pi_n\lambda_n=\pi_{n+1}\mu_{n+1}\qquad(n\ge0).}\tag{13.30}
+$$
+
+The word *local* means *edge by edge*: we compare the flow in each direction *between the same neighbouring pair*. This is stronger than merely balancing the sum of incoming and outgoing flows at each state. In a birth–death chain the restriction to nearest-neighbour moves, together with the boundary at zero, forces the constant current to vanish. On a directed cycle, by contrast, a stationary distribution may support nonzero circulating currents; stationarity alone then does not force detailed balance.
+
+Equation [(13.30)](#eq-iii-bd-local-balance) is not an approximation. Every nonadjacent off-diagonal rate is zero, so this edge condition establishes all continuous-time detailed-balance identities $\pi_i g_{ij}=\pi_jg_{ji}$. For a stationary nonexplosive chain, detailed balance implies reversibility: the path law is unchanged under time reversal. As in Proposition [12.6.4](chapter-12.qmd#res-ch12-reversibility-and-detailed-balance), reversibility describes a stationary *process*, not an arbitrary initialisation.
+
+### 13.6.5 Deriving and normalising the invariant weights
+
+Assume $\lambda_n>0$ for all $n\ge0$ and $\mu_n>0$ for $n\ge1$ (the irreducible birth–death case). By local balance,
+
+$$
+\pi_{n+1}=\pi_n\frac{\lambda_n}{\mu_{n+1}},\qquad
+ \pi_n=\pi_0\prod_{k=0}^{n-1}\frac{\lambda_k}{\mu_{k+1}}\quad(n\ge1).
+$$
+
+Define $w_0=1$ and $w_n=\prod_{k=0}^{n-1}(\lambda_k/\mu_{k+1})$. The normalising constant is
+
+<span id="eq-iii-bd-normalizer"></span>
+
+$$
+\boxed{Z=\sum_{n=0}^\infty w_n
+ =1+\sum_{n=1}^\infty\prod_{k=0}^{n-1}\frac{\lambda_k}{\mu_{k+1}}.}\tag{13.31}
+$$
+
+If $Z<\infty$, define $\pi_n=w_n/Z$. These nonnegative weights sum to one and satisfy detailed balance. For the standard nonexplosive birth–death CTMC, they define an invariant distribution. Indeed, for any finite jump path over $[0,t]$, its density in the ordered jump times equals the product of the successive off-diagonal rates and the exponential survival factors on all holding intervals (including the final interval). Multiplication by $\pi$ at the starting state and use of $\pi_i g_{ij}=\pi_jg_{ji}$ converts the product to the reversed path density multiplied by $\pi$ at the final state. The holding factors are unchanged under reversal. Summing and integrating over all finite paths gives $\pi_i p_{ij}(t)=\pi_j p_{ji}(t)$; nonexplosion ensures these paths exhaust the probability. Summing over $i$ proves invariance. The queue models below also admit direct probabilistic verifications.
+
+If $Z=\infty$, the unique invariant *weight sequence up to scaling* cannot be normalized to a probability distribution; an irreducible birth–death chain then has no stationary probability law. A formal solution of $\pi G=0$ should never be called a stationary *distribution* unless its entries are nonnegative and sum to one.
+
+::: {.semantic-box .qf-warning}
+
+**Three distinct notions.** (i) $g_{n,n+1}=\lambda_n$ is an instantaneous *rate*; (ii) $r_{n,n+1}=\lambda_n/(\lambda_n+\mu_n)$ is a *next-jump probability*; (iii) $\pi_n$ is a long-run *occupation probability* when an appropriate stationary regime exists. Their numerical values need not agree.
+
+:::
+
+### 13.6.6 The $M/M/1$ queue: a geometric equilibrium {#sec-iii-mm1}
+
+In Kendall's notation, the first $M$ means Markovian (independent exponential *interarrival* times, equivalently Poisson arrivals), the second $M$ means independent exponential *service* times, and $1$ means a single server. The extended notation $M/M/c$ has $c$ parallel servers, while $M/G/1$ allows a general service-time law. We assume an unlimited waiting room, a work-conserving server, and first-come-first-served service for discussing individual waiting times.
+
+Let $X_t$ count customers *in the system*, including anyone in service. Arrivals occur at rate $\lambda>0$, and one busy server completes service at rate $\mu>0$. Thus
+
+$$
+\lambda_n=\lambda\quad(n\ge0),\qquad
+ \mu_n=\mu\quad(n\ge1),\quad\mu_0=0.
+$$
+
+Even with ten customers, the departure rate is still $\mu$, not $10\mu$: only one service clock is active. The exit rates are bounded by $\lambda+\mu$, so the chain is nonexplosive.
+
+Put $\rho=\lambda/\mu$. Detailed balance gives
+
+$$
+\pi_{n+1}=\rho\pi_n,\qquad \pi_n=\pi_0\rho^n.
+$$
+
+Since $\sum_{n\ge0}\rho^n$ is finite precisely when $\rho<1$, the equilibrium distribution exists if and only if $\lambda<\mu$:
+
+<span id="eq-iii-mm1-stationary"></span>
+
+$$
+\boxed{\pi_n=(1-\rho)\rho^n,\qquad n\ge0,\quad0<\rho<1.}\tag{13.32}
+$$
+
+The probability that the server is idle is $\pi_0=1-\rho$; its busy fraction is $1-\pi_0=\rho$. The probability of *at least* $k$ customers is $\mathbb P_\pi(X_t\ge k)=\rho^k$, in contrast to the *exactly* $k$ probability $\pi_k=(1-\rho)\rho^k$. Summing the geometric-series derivative,
+
+<span id="eq-iii-mm1-mean"></span>
+
+$$
+\boxed{L=\mathbb{E}_\pi[X_t]=(1-\rho)\sum_{n\ge1}n\rho^n
+ =\frac{\rho}{1-\rho}=\frac{\lambda}{\mu-\lambda}.}\tag{13.33}
+$$
+
+For $\lambda=3$ and $\mu=5$ per minute, $\rho=0.6$, so the server is idle $40\%$ of the time and the mean number in the system is $1.5$ (an average, not a fractional customer on any individual trajectory).
+
+**Why the stationary distribution matters.** The queue might start empty, $\mathbb P(X_0=0)=1$, rather than with law $\pi$. In the stable regime its distribution tends toward $\pi$, so $\pi_n$ predicts long-run congestion, capacity usage, and probability of large backlogs; ergodicity (Section [13.7](#sec-iii-ctmc-ergodicity)) turns these probabilities into almost-sure time fractions. We do *not* assume that all queues start in equilibrium.
+
+**What if $\lambda\ge\mu$?** The invariant geometric weights cannot be normalized. When $\lambda=\mu$ the irreducible chain is null recurrent; when $\lambda>\mu$ it is transient. To see the recurrence distinction, consider the embedded jump chain above zero: it moves right with $p=\lambda/(\lambda+\mu)$ and left with $q=\mu/(\lambda+\mu)$. Solving the gambler's-ruin recurrence on $\{0,\ldots,M\}$ gives, for $p\ne q$,
+
+$$
+\mathbb P_k(\tau_0<\tau_M)=\frac{(q/p)^k-(q/p)^M}{1-(q/p)^M},
+$$
+
+while for $p=q$ it is $(M-k)/M$. Letting $M\to\infty$, the probability of ever hitting zero from state $k$ is $1$ when $p\le q$, and $(q/p)^k<1$ when $p>q$. This establishes recurrence for $\lambda\le\mu$ and transience for $\lambda>\mu$. The absence of a normalisable stationary distribution at $\lambda=\mu$, together with irreducible recurrence, identifies the critical case as null recurrent. None of these cases explodes: lack of stationarity is not the same as infinitely many jumps in finite time.
+
+## 13.7 Stationarity, convergence and ergodic time averages {#sec-iii-ctmc-ergodicity}
+
+### 13.7.1 Stationary distribution versus stationary process {#sec-iii-ctmc-stationarity-distinction}
+
+Recall Definition [13.4.4](#def-ch13-invariant): invariance is the condition
+
+<span id="eq-iii-invariant-law"></span>
+
+$$
+\pi P(t)=\pi\quad\text{for every }t\geq0.\tag{13.34}
+$$
+
+For finite chains Proposition [13.4.5](#res-ch13-stationary-criterion) characterises it by $\pi G=0$. We now distinguish invariance of the marginal law from stationarity of the entire process.
+
+::: {.semantic-box .qf-definition #def-ch13-strict-stationarity}
+
+**Definition 13.7.1 — Strict stationarity.**
+
+A *strictly stationary stochastic process* is a process whose entire finite-dimensional distributions are invariant under simultaneous time shifts: for all $0\le t_1<\cdots<t_m$ and $h\ge0$,
+
+<span id="eq-iii-ctmc-strictstationary"></span>
+
+$$
+(X_{t_1},\ldots,X_{t_m})\overset d=(X_{t_1+h},\ldots,X_{t_m+h}).\tag{13.35}
+$$
+
+:::
+
+Stationarity of one-time marginals alone would be weaker for a general process; strict stationarity concerns joint laws as well. For a *time-homogeneous Markov* chain, however, initialising with an invariant law makes the whole process strictly stationary. For $i_1,\ldots,i_m\in S$,
+
+$$
+\begin{aligned}
+ &\mathbb P_\pi(X_{t_1}=i_1,\ldots,X_{t_m}=i_m)\\
+ &\quad=\pi_{i_1}\prod_{k=1}^{m-1}
+ p_{i_k i_{k+1}}(t_{k+1}-t_k).
+ \end{aligned}
+$$
+
+This depends only on time *differences*, so a common shift leaves it unchanged. Conversely, a strictly stationary Markov process's time-zero law must satisfy $\pi P(t)=\pi$. Thus, for a fixed time-homogeneous semigroup, choosing an invariant initial distribution is exactly how we obtain a stationary process.
+
+::: {.semantic-box .qf-warning}
+
+**Stationary dynamics versus an equilibrium initialisation.** A time-homogeneous generator $G$ does not by itself make the observed process stationary: if $X_0$ is not distributed according to an invariant $\pi$, its marginal law generally evolves. The process may *converge toward* equilibrium while not having started there. Nor does stationarity mean that individual sample paths are constant: probability can continue to flow between states with unchanged overall distribution. Figure [13.8](#fig-ch13-invariance-convergence) compares these initialisations.
+
+:::
+
+<span id="fig-ch13-invariance-convergence"></span>
+
+![](figures/figure_13.8_invariance_convergence.png){fig-alt="Figure 13.8 — invariance convergence"}
+
+**Figure 13.8.** For failure and repair rates $\lambda=1$, $\mu=4$, the working probability is $p_W(t)=0.8+(p_W(0)-0.8)e^{-5t}$. Starting at the invariant law gives a constant marginal; other initial laws converge towards it.
+
+::: {.semantic-box .qf-example #ex-ch13-nonergodic}
+
+**Example 13.7.1 — Stationary but nonergodic process.**
+
+Consider the two-state CTMC $S=\{0,1\}$ in which *both* states are absorbing. Its transition matrix and generator are
+
+$$
+P(t)=I=\begin{pmatrix}1&0\\0&1\end{pmatrix},\qquad
+ G=\begin{pmatrix}0&0\\0&0\end{pmatrix}.
+$$
+
+For *every* $a\in[0,1]$, the distribution $\pi=(a,1-a)$ is stationary, since $\pi P(t)=\pi I=\pi$ and $\pi G=0$. The value $a=0.5$ is an illustrative choice, not a special solution. Each realisation is a constant path: $X_t=X_0$ for all $t$.
+
+Take $a=0.5$ and $f(i)=i$. The stationary *ensemble* mean is
+
+$$
+\mathbb{E}_\pi[f(X_t)]=0(0.5)+1(0.5)=0.5.
+$$
+
+But for every $T>0$, along a single sample path,
+
+$$
+\frac1T\int_0^T f(X_t)\,dt=X_0\in\{0,1\}.
+$$
+
+The time average is therefore $0$ on half the paths and $1$ on the others. It does *not* converge almost surely to the constant $0.5$. This is a *stationary but nonergodic process*. Under the alternative initial law $\delta_0$, the deterministic constant-zero process *is* stationary and ergodic. Thus ergodicity concerns the stochastic process *under its specified invariant law*; it cannot be read from $G$ alone when there are several invariant measures.
+
+:::
+
+### 13.7.2 The meaning of ergodicity: time versus ensemble {#sec-iii-ctmc-ergodic-meaning}
+
+::: {.semantic-box .qf-definition #def-ch13-ergodicity}
+
+**Definition 13.7.2 — Ergodicity.**
+
+A stationary process is *ergodic* in the measure-theoretic sense if every event invariant under all time shifts has probability $0$ or $1$. This prevents a stationary law from decomposing into distinct nontrivial shift-invariant regimes, as happens in the two-absorbing-state mixture.
+
+:::
+
+The principal consequence is the following time-average theorem. 
+
+::: {.semantic-box .qf-result #thm-ch13-ergodic}
+
+**Theorem 13.7.3 — Continuous-time ergodic theorem.**
+
+For an irreducible, positive recurrent, nonexplosive countable-state CTMC, with stationary distribution $\pi$, and any observable $f$ such that $\sum_j\pi_j|f(j)|<\infty$,
+
+<span id="eq-iii-ctmc-ergodic-theorem"></span>
+
+$$
+\frac1T\int_0^T f(X_t)\,dt
+ \xrightarrow[T\to\infty]{\mathrm{a.s.}}
+ \sum_j\pi_j f(j).\tag{13.36}
+$$
+
+:::
+
+**Proof.** 
+Fix a reference state $i$ (the singleton absorbing chain is trivial). Positive recurrence means that the return time $T_i^+$, defined as the first return after a genuine departure, has finite positive mean. Irreducibility and recurrence ensure that $i$ is reached almost surely from every starting state. The first visit and later returns occur at jump indices determined by the successive states. At each such index, the fresh independent holding-time and destination draws restart from $i$ (the same stopping-index reasoning as the discrete strong Markov property). Consequently successive return cycles after this first visit are i.i.d. Write $L_r$ for their lengths and $R_r=\int_{\text{cycle }r} f(X_t)\,dt$ for their rewards. Initially take $f=\mathbf1_{\{j\}}$ for any state $j$. The strong law gives
+
+$$
+\frac{\sum_{r=1}^m R_r}{\sum_{r=1}^m L_r}\xrightarrow{\mathrm{a.s.}}\frac{a_j}{\mathbb{E}_i L_1},
+ \qquad a_j=\mathbb{E}_i\int_0^{T_i^+}\mathbf1_{\{X_t=j\}}\,dt.
+$$
+
+As in the proof of Theorem [12.5.4](chapter-12.qmd#res-ch12-finite-state-ergodic-theorem), the last incomplete cycle contributes at most its length. Writing $\tau_m=\sum_{r=1}^m L_r$, the strong law gives $\tau_m/m\to\mathbb{E}_i L_1$. Since $L_m=\tau_m-\tau_{m-1}$, we have $L_m/m\to0$ almost surely. The initial delay before reaching $i$ is also almost surely finite. Thus the same limit holds at every physical time $T$.
+
+To identify the ratio, start instead from the invariant law $\pi$. For each $T>0$, the expectation of the time fraction in state $j$ equals $\pi_j$, by stationarity and Tonelli. The time fraction is bounded by one; bounded convergence therefore gives $a_j/\mathbb{E}_i L_1=\pi_j$. Since the cycle law is independent of the initial state, this identifies the limit for all initial states.
+
+For general $f$ with $\sum_j\pi_j|f(j)|<\infty$, Tonelli now gives
+
+$$
+\mathbb{E}_i\int_0^{T_i^+}|f(X_t)|\,dt=\sum_j a_j|f(j)|=\mathbb{E}_i L_1\sum_j\pi_j|f(j)|<\infty.
+$$
+
+The strong law applies to the signed rewards, and their mean is $\mathbb{E}_i L_1\sum_j\pi_j f(j)$. The absolute reward of the incomplete cycle is bounded by the full absolute cycle reward $C_r$; the same strong-law difference argument gives $C_r/r\to0$ almost surely. Dividing by physical time proves the asserted limit. The finite initial path segment has finite absolute reward by nonexplosion.
+ ∎
+
+For a finite irreducible chain, every function is integrable and positive recurrence is automatic. The left side is a *time average* of one long trajectory; the right side is an *ensemble mean* under equilibrium. This is why equilibrium probabilities have directly observable long-run interpretations.
+
+Choose $f(j)=\mathbf1_{\{j=k\}}$. Then
+
+<span id="eq-iii-ctmc-timefraction"></span>
+
+$$
+\boxed{\frac1T\int_0^T\mathbf1_{\{X_t=k\}}\,dt
+ \longrightarrow\pi_k\quad\mathrm{a.s.}}\tag{13.37}
+$$
+
+The integral is the *total time* spent in state $k$ by time $T$, and dividing by $T$ gives its observed fraction. For the stable $M/M/1$ queue with $\rho=0.6$, this says the long-run fraction of time the server is idle is $\pi_0=0.4$, even if the queue initially started empty.
+
+For a finite generator $G$, pick $\Lambda>\max_i(-g_{ii})$ and define
+
+<span id="eq-iii-uniform-stationarity"></span>
+
+$$
+\boxed{R=I+G/\Lambda.}\tag{13.38}
+$$
+
+As proved in Section [13.3](#sec-iii-ctmc-generator), $R$ is *row-stochastic*: its entries are nonnegative (including $R_{ii}=1-\lambda_i/\Lambda>0$) and $R\mathbf1=\mathbf1$. Moreover
+
+$$
+\pi R=\pi\iff\pi G=0.
+$$
+
+Theorems [12.4.2](chapter-12.qmd#res-ch12-existence-of-a-stationary-distribution) and [12.4.3](chapter-12.qmd#res-ch12-positivity-and-uniqueness) establish existence for finite stochastic matrices and uniqueness for irreducible ones. Hence every finite-state CTMC has an invariant probability law; if its rate graph is irreducible, that law is unique and positive on every state. This result does *not* extend automatically to countably infinite chains, as the $M/M/1$ queue at or above critical load shows.
+
+### 13.7.3 Convergence to equilibrium {#sec-iii-ctmc-convergence}
+
+::: {.semantic-box .qf-result #res-ch13-finite-convergence}
+
+**Proposition 13.7.4 — Finite irreducible convergence.**
+
+For a finite irreducible CTMC, $P(t)\to\mathbf1\pi$ as $t\to\infty$. No aperiodicity condition beyond irreducibility is needed.
+
+:::
+
+**Proof.** 
+A process *initialised in stationarity* satisfies $\mu(t)=\pi$ for all $t$. A stronger dynamical assertion is that $\mu_0P(t)\to\pi$ for *arbitrary* initial distribution $\mu_0$. For a finite irreducible CTMC,
+
+<span id="eq-iii-ctmc-convergence"></span>
+
+$$
+\boxed{P(t)\longrightarrow\mathbf1\pi\quad(t\to\infty),\qquad
+ \mu_0P(t)\longrightarrow\pi.}\tag{13.39}
+$$
+
+Unlike discrete-time convergence, no separate aperiodicity assumption is needed in the finite-state continuous-time setting. To prove this, uniformise with $R=I+G/\Lambda$ and $\Lambda>\max_i\lambda_i$. The matrix $R$ is irreducible and has positive diagonal, hence is aperiodic. Theorem [12.5.2](chapter-12.qmd#res-ch12-finite-state-convergence) gives $R^n\to\mathbf1\pi$.
+
+Since $G=\Lambda(R-I)$, the commuting exponentials yield
+
+<span id="eq-iii-poisson-uniformization"></span>
+
+$$
+P(t)=e^{tG}=e^{-\Lambda t}\sum_{n=0}^\infty
+ \frac{(\Lambda t)^n}{n!}R^n
+ =\mathbb{E}[R^{K_t}],\quad K_t\sim\operatorname{Poisson}(\Lambda t).\tag{13.40}
+$$
+
+For fixed $M$, $\mathbb P(K_t<M)\to0$ as $t\to\infty$. Choose $M$ so that $|(R^n)_{ij}-\pi_j|<\varepsilon$ for $n\ge M$; then
+
+$$
+|P_{ij}(t)-\pi_j|\le \mathbb P(K_t<M)+\varepsilon.
+$$
+
+Letting $t\to\infty$ and then $\varepsilon\downarrow0$ proves the claim. The probabilistic meaning of uniformisation is that an auxiliary Poisson clock rings at rate $\Lambda$, and at each ring the chain makes an $R$-transition, possibly a *virtual self-transition* (no actual state change).
+
+ ∎
+
+::: {.semantic-box .qf-reminder}
+
+**Distributional limits and time averages.** Distributional convergence concerns $\mathbb P_i(X_t=j)\to\pi_j$ at one increasingly late time. Ergodic convergence concerns $T^{-1}\int_0^T\mathbf1_{\{X_t=j\}}\,dt\to\pi_j$ along an increasingly long *single* trajectory. Neither should be confused with the assertion $X_t\to j$ pointwise almost surely; an ergodic chain typically keeps jumping forever.
+
+:::
+
+For a countable-state irreducible, nonexplosive CTMC, positive recurrence (finite mean return-cycle time) is the relevant criterion for the existence of a stationary probability law; in that case the stationary law is unique. Table [13.1](#tab-ch13-mm1-regimes) summarises the $M/M/1$ regimes for positive arrival and service rates.
+
+<span id="tab-ch13-mm1-regimes"></span>
+
+**Table 13.1.** Recurrence classification of the $M/M/1$ queue.
+
+| **Condition** | **Classification** | **Operational meaning** |
+| --- | --- | --- |
+| $\lambda<\mu$ | Positive recurrent | The queue has a normalisable equilibrium; long-run backlog statistics exist. |
+| $\lambda=\mu$ | Null recurrent | Returns occur almost surely, but the mean return-cycle time is infinite; no equilibrium probability law. |
+| $\lambda>\mu$ | Transient | Upward drift; no equilibrium probability law. |
+
+Every one of these queues is nonexplosive because its exit rate is bounded by $\lambda+\mu$. *Nonexplosion* concerns whether infinitely many jumps can accumulate in *finite physical time*; *recurrence* concerns whether states are revisited over an *unbounded horizon*; *stationarity* concerns equilibrium laws. These are genuinely different questions.
+
+### 13.7.4 Embedded jump-chain frequencies versus physical-time frequencies {#sec-iii-ctmc-embedded-occupancy}
+
+Let $\alpha_i$ denote the stationary fraction of *jump-chain visits* to state $i$, and $\pi_i$ the stationary fraction of *physical time* in state $i$, for an irreducible positive recurrent finite-state CTMC without absorbing states. Write $q_i=-g_{ii}>0$. Each jump-chain visit to $i$ lasts on average $1/q_i$, so renewal-reward reasoning gives
+
+<span id="eq-iii-ctmc-jump-time-rel"></span>
+
+$$
+\boxed{\pi_i=\frac{\alpha_i/q_i}{\sum_j\alpha_j/q_j}.}\tag{13.41}
+$$
+
+This is also checked algebraically: the embedded chain's transition matrix is $r_{ij}=g_{ij}/q_i$ for $j\ne i$, so $\alpha R_{\rm jump}=\alpha$ is equivalent to $\sum_{j\ne i}\alpha_jg_{ji}/q_j=\alpha_i$. Thus $\beta_i=\alpha_i/q_i$ satisfies $\beta G=0$, and normalisation gives $\pi$.
+
+For a two-state CTMC with rates $A\xrightarrow{1}B$ and $B\xrightarrow{4}A$, the jump chain alternates deterministically, so $\alpha=(0.5,0.5)$. Yet mean holding times are $1$ in $A$ and $1/4$ in $B$, yielding
+
+$$
+\boxed{\pi=(0.8,0.2).}
+$$
+
+The chain visits the states equally often at jump epochs but spends four times as much physical time in $A$. This distinction is essential when interpreting empirical visit frequencies from event-driven logs.
+
+## 13.8 Infinite-server queues, Poisson thinning and Little's law {#sec-iii-ctmc-chapter-synthesis}
+
+### 13.8.1 The $M/M/\infty$ queue: everyone is served independently {#sec-iii-mminfty}
+
+The third component of Kendall's notation denotes the number of servers. The $M/M/\infty$ model has Poisson arrivals at rate $\lambda$ and independent $\operatorname{Exp}(\mu)$ service durations, but an unlimited number of independent parallel servers: no customer needs to wait. If $X_t=n$, all $n$ customers are in service simultaneously.
+
+Arrivals do not depend on the state, so $\lambda_n=\lambda$. Every one of the $n$ independent service clocks has rate $\mu$. If $E_1,\ldots,E_n\overset{\mathrm{iid}}{\sim}\operatorname{Exp}(\mu)$ are their residual times (using memorylessness), then
+
+$$
+\mathbb P\bigl(\min_k E_k>t\bigr)
+ =\prod_{k=1}^n e^{-\mu t}=e^{-n\mu t}.
+$$
+
+Thus the next departure happens at rate $n\mu$ and
+
+<span id="eq-iii-mminfty-rates"></span>
+
+$$
+\boxed{\lambda_n=\lambda,\qquad\mu_n=n\mu,\qquad
+ g_{nn}=-(\lambda+n\mu).}\tag{13.42}
+$$
+
+In a state with $n\ge1$ customers, the *next event* is a departure with probability $n\mu/(\lambda+n\mu)$, not with probability $\pi_n$, and the instantaneous *rate* of departure is $n\mu$. For example, with $\lambda=6$ and $\mu=2$ per hour, at state $n=3$ the next event is a departure with probability $6/(6+6)=0.5$. This is not the stationary probability $\mathbb P_\pi(X_t=3)=e^{-3}3^3/3!\approx0.2240$.
+
+For $M/M/\infty$ the balance recurrence is
+
+$$
+\pi_n\lambda=\pi_{n+1}(n+1)\mu,
+ \qquad
+ \pi_{n+1}=\pi_n\frac{a}{n+1},\quad a:=\frac{\lambda}{\mu}.
+$$
+
+Hence $\pi_n=\pi_0 a^n/n!$ by induction. The exponential power series gives
+
+$$
+1=\sum_{n=0}^\infty\pi_n
+ =\pi_0\sum_{n=0}^\infty\frac{a^n}{n!}
+ =\pi_0 e^a,
+$$
+
+so $\pi_0=e^{-a}$. We obtain
+
+<span id="eq-iii-mminfty-poisson-stationary"></span>
+
+$$
+\boxed{\pi_n=e^{-a}\frac{a^n}{n!},\qquad
+ a=\frac{\lambda}{\mu},\quad n=0,1,2,\ldots.}\tag{13.43}
+$$
+
+Thus the stationary number in service has law $\operatorname{Poisson}(\lambda/\mu)$, with $\mathbb{E}_\pi X_t=\operatorname{Var}_\pi(X_t)=\lambda/\mu$ and empty-system probability $e^{-\lambda/\mu}$. The rate ratio $a$ is the *offered load*; unlike $\rho$ in $M/M/1$, it need not be below one because service capacity increases with the number of customers. We next prove the claimed stationarity and convergence directly, rather than rely solely on formal infinite-state balance equations.
+
+### 13.8.2 Poisson thinning: constant retention probability {#sec-iii-poisson-thinning}
+
+Let $M\sim\operatorname{Poisson}(m)$ be an event count. Given $M=n$, independently retain each of the $n$ events with probability $p\in[0,1]$. Denote the retained count by $K$. Then
+
+$$
+K\mid(M=n)\sim\operatorname{Binomial}(n,p).
+$$
+
+By conditioning on $M$ and using the binomial theorem,
+
+$$
+\begin{aligned}
+ \mathbb P(K=k)
+ &=\sum_{n=k}^\infty \binom{n}{k}p^k(1-p)^{n-k}e^{-m}\frac{m^n}{n!}\\
+ &=e^{-m}\frac{(mp)^k}{k!}
+ \sum_{r=0}^\infty\frac{[m(1-p)]^r}{r!}\\
+ &=\boxed{e^{-mp}\frac{(mp)^k}{k!}}.
+ \end{aligned}
+$$
+
+Thus $K\sim\operatorname{Poisson}(mp)$. For a Poisson arrival process of rate $\lambda$, retaining each arrival with fixed probability $p$ gives a new Poisson process of rate $\lambda p$: increments from disjoint intervals remain independent because the original increments and independent retention marks are independent.
+
+::: {.semantic-box .qf-result #res-ch13-splitting}
+
+**Proposition 13.8.1 — Independent Poisson splitting.**
+
+The retained count $K$ and discarded count $D=M-K$ are independent Poisson variables, with parameters $mp$ and $m(1-p)$.
+
+:::
+
+**Proof.** 
+If $D=M-K$,
+
+$$
+\begin{aligned}
+ \mathbb{E}[z^K w^D]
+ &=\mathbb{E}[(pz+(1-p)w)^M]\\
+ &=\exp\{m(pz+(1-p)w-1)\}\\
+ &=\exp\{mp(z-1)\}\exp\{m(1-p)(w-1)\}.
+ \end{aligned}
+$$
+
+The joint generating function factors into the separate Poisson generating functions, proving independence.
+ ∎
+
+Conversely, independent Poisson processes of rates $\lambda_1$ and $\lambda_2$ superpose to a Poisson process of rate $\lambda_1+\lambda_2$.
+
+### 13.8.3 Time-dependent thinning: a proof from conditional arrival times
+
+::: {.semantic-box .qf-result #thm-ch13-thinning}
+
+**Theorem 13.8.2 — Time-dependent Poisson thinning.**
+
+For an *inhomogeneous marking rule*, retain an arrival occurring at time $s\in[0,t]$ with independent probability $p(s)$, where $p:[0,t]\to[0,1]$ is measurable and fixed. The retained count $K_t$ has distribution
+
+<span id="eq-iii-inhomogeneous-thinning"></span>
+
+$$
+K_t\sim\operatorname{Poisson}\left(\lambda\int_0^t p(s)\,ds\right).\tag{13.44}
+$$
+
+:::
+
+**Proof.** 
+First note a standard property of a homogeneous Poisson process: conditional on $N(t)=n$, the *unordered* arrival times are i.i.d. uniform on $[0,t]$. To justify this rather than assume it, the joint density of the *ordered* arrival times $0<s_1<\cdots<s_n<t$ together with no further arrival before $t$ is
+
+$$
+\lambda^n e^{-\lambda s_1}e^{-\lambda(s_2-s_1)}\cdots
+ e^{-\lambda(s_n-s_{n-1})}e^{-\lambda(t-s_n)}
+ =\lambda^n e^{-\lambda t}.
+$$
+
+Dividing by $\mathbb P(N(t)=n)=e^{-\lambda t}(\lambda t)^n/n!$ gives the conditional joint density $n!/t^n$ on the ordered simplex, precisely the density of the order statistics of $n$ independent $\operatorname{Uniform}[0,t]$ variables.
+
+For one such uniformly distributed arrival time $U$, the average retention probability is
+
+$$
+\bar p=\mathbb{E}[p(U)]=\frac1t\int_0^t p(s)\,ds.
+$$
+
+The arrival times are conditionally independent before ordering, and the marks are independent given their times; therefore $K_t\mid N(t)=n\sim\operatorname{Binomial}(n,\bar p)$. Constant-probability thinning as just proved gives $K_t\sim\operatorname{Poisson}(\lambda t\bar p)$, which is exactly [(13.44)](#eq-iii-inhomogeneous-thinning). Equivalently, independent marking produces an inhomogeneous Poisson process of retained arrivals with intensity function $\lambda p(s)$.  ∎
+
+This proof assumes independent marks; arbitrary dependence between customers can destroy the Poisson conclusion.
+
+### 13.8.4 The transient $M/M/\infty$ law and convergence to equilibrium {#sec-iii-mminfty-transient}
+
+Suppose $X_0=x_0<\infty$ is deterministic. At time $t$, the customers present come from two independent sources.
+
+**Initial customers.** Each initial customer remains after $t$ with probability $e^{-\mu t}$, independently. The surviving initial count is
+
+$$
+Y_t\sim\operatorname{Binomial}(x_0,e^{-\mu t}).
+$$
+
+**New arrivals.** An arrival at time $s\in[0,t]$ remains at time $t$ precisely if its independent service duration exceeds $t-s$. Its retention probability is $p_t(s)=e^{-\mu(t-s)}$. By the just-proved time-dependent thinning theorem, the number of *new arrivals still present at $t$* satisfies
+
+$$
+Z_t\sim\operatorname{Poisson}\left(
+ \lambda\int_0^t e^{-\mu(t-s)}\,ds\right)
+ =\operatorname{Poisson}\left(\frac{\lambda}{\mu}(1-e^{-\mu t})\right).
+$$
+
+By independence of initial service times and subsequent arrivals/services, $Y_t$ and $Z_t$ are independent. Consequently,
+
+<span id="eq-iii-mminfty-transient-law"></span>
+
+$$
+\boxed{X_t\overset d=\operatorname{Binomial}(x_0,e^{-\mu t})
+ +\operatorname{Poisson}\left(\frac{\lambda}{\mu}(1-e^{-\mu t})\right),}\tag{13.45}
+$$
+
+where the terms on the right are independent. Their mean is
+
+<span id="eq-iii-mminfty-mean-evolve"></span>
+
+$$
+\boxed{\mathbb{E}[X_t]=\frac{\lambda}{\mu}
+ +\left(x_0-\frac{\lambda}{\mu}\right)e^{-\mu t}.}\tag{13.46}
+$$
+
+As $t\to\infty$, the initial binomial part converges in probability to zero, and the new-arrival Poisson mean tends to $\lambda/\mu$. Thus
+
+$$
+X_t\xrightarrow{d}\operatorname{Poisson}(\lambda/\mu).
+$$
+
+This proves convergence to equilibrium without assuming a stationary start.
+
+**Direct invariance verification.** If instead $X_0\sim\operatorname{Poisson}(a)$, independent of future arrivals, then independent thinning implies the surviving initial count is $\operatorname{Poisson}(ae^{-\mu t})$. The independent new-arrival survivor count is $\operatorname{Poisson}(a(1-e^{-\mu t}))$. Their sum is $\operatorname{Poisson}(a)$ for all $t$ by Poisson superposition. Hence the Poisson law [(13.43)](#eq-iii-mminfty-poisson-stationary) truly is invariant, not merely a formal solution of balance equations.
+
+In $M/M/\infty$ the total exit rate $q_n=\lambda+n\mu$ tends to infinity, so the bounded-rate nonexplosion criterion of Section [13.3.2](#sec-iii-ctmc-explosion) cannot be applied. But this does *not* imply explosion. Starting with $x_0<\infty$ customers, let $A(t)$ count arrivals, $D(t)$ departures, and $J(t)$ all actual jumps by $t$. Every departure corresponds to a customer present initially or arriving by $t$, so
+
+$$
+D(t)\le x_0+A(t),\qquad
+ J(t)=A(t)+D(t)\le x_0+2A(t).
+$$
+
+Since $A(t)\sim\operatorname{Poisson}(\lambda t)$ is finite almost surely for finite $t$, so is $J(t)$. Therefore the process is nonexplosive. Compare the pure-birth process with rates $n^2$ in Section [13.3.2](#sec-iii-ctmc-explosion), which does explode because the mean waiting times have a summable series. The criterion $\sup_n q_n<\infty$ is sufficient but not necessary.
+
+### 13.8.5 Little's law: average number equals throughput times average duration {#sec-iii-littles-law}
+
+Figure [13.9](#fig-ch13-little-law) illustrates the customer-time accounting behind the following result.
+
+<span id="fig-ch13-little-law"></span>
+
+![](figures/figure_13.9_little_law.png){fig-alt="Figure 13.9 — little law"}
+
+**Figure 13.9.** Customer-time accounting for Little's law. Each horizontal interval represents one customer's stay; the highlighted portion lies inside the observation window. Summing these durations equals the area under the occupancy path.
+
+::: {.semantic-box .qf-result #thm-ch13-little}
+
+**Theorem 13.8.3 — Little's law.**
+
+For a stable system with long-run throughput $\lambda_{\rm eff}$, let $L$ denote the long-run average number of customers *in the system*, and $W$ their mean *total sojourn time* (queue waiting plus service). Under standard stationarity/ergodicity and integrability conditions, with negligible horizon-boundary contributions, Little's law is
+
+<span id="eq-iii-littles-law"></span>
+
+$$
+L=\lambda_{\rm eff}W.\tag{13.47}
+$$
+
+:::
+
+**Proof.** 
+ On a fixed observation window $[0,T]$, let customer $k$ occupy $[A_k,D_k)$, where $A_k$ and $D_k$ are arrival and departure times. Pointwise,
+
+$$
+X_t=\sum_k\mathbf1_{\{A_k\le t<D_k\}}.
+$$
+
+Tonelli for nonnegative sums and integrals gives the exact pathwise area identity
+
+$$
+\int_0^T X_t\,dt
+ =\sum_k\int_0^T\mathbf1_{\{A_k\le t<D_k\}}\,dt
+ =\sum_k\bigl|[A_k,D_k)\cap[0,T]\bigr|.
+$$
+
+Thus the area under the queue-length trajectory equals the total amount of customer-time spent inside the system during the window. If $A(T)/T\to\lambda_{\rm eff}$, the empirical mean complete sojourn time converges to $W$, and the contributions from customers overlapping the boundary divided by $T$ vanish, divide the identity by $T$ and take limits to obtain [(13.47)](#eq-iii-littles-law). The boundary and limit assumptions matter: the identity does not assert a finite $W$ for an unstable queue.
+
+ ∎
+
+For a stable $M/M/1$ queue, $\lambda_{\rm eff}=\lambda$ and $L=\lambda/(\mu-\lambda)$, so
+
+$$
+\boxed{W_{M/M/1}=\frac1{\mu-\lambda}.}
+$$
+
+With $\lambda=3$, $\mu=5$ per minute, the mean sojourn time is $0.5$ minutes, compared with a mean service time of $1/5=0.2$ minutes: the mean *waiting before service* is $0.3$ minutes. For $M/M/\infty$, $L=\lambda/\mu$ and nobody waits, giving $W_{M/M/\infty}=1/\mu$. These calculations explain the motivation for studying stationary distributions: they translate equilibrium occupancy into queue lengths, utilisation, and customer delays.
+
+::: {.semantic-box .qf-reminder}
+
+<span id="sec-iii-ctmc-final-synthesis"></span>
+
+**Chapter synthesis — From transition rates to long-run behaviour.**
+
+| **Mathematical quantity** | **Interpretation; what it does and does not mean** |
+| --- | --- |
+| $\mathbb P_i(H_i>t)=e^{-q_it}$ | Probability of no exit by $t$; $p_{ii}(t)$ also allows returns. |
+| $F_{H_i}(t)=1-e^{-q_it}$ | CDF of the holding time; its derivative $q_i e^{-q_it}$ is a density, not point mass. |
+| $g_{ij}\ge0$ ($i\ne j$) | Instantaneous transition rate (inverse-time units), not probability. |
+| $g_{ii}=-q_i$ | Negative exit rate; $G\mathbf1=0$ conserves probability. |
+| $r_{ij}=g_{ij}/q_i$ | Next actual jump destination probability ($q_i>0$). |
+| $P(t)=e^{tG}$ (finite states) | Transition law over duration $t$, allowing multiple jumps and returns. |
+| $S_n=\sum_{k=1}^nE_k$ | Erlang/Gamma arrival time; $N(t)$ counts arrivals. |
+| $N(t)\sim\operatorname{Poisson}(\lambda t)$ | Poisson arrival count; mean and variance $\lambda t$. Actual CTMC jump counts need not be Poisson. |
+| $\pi G=0$, $\sum_i\pi_i=1$ | Invariant law in finite states (with $\pi_i\geq0$); not necessarily the initial law. |
+| $\pi_n\lambda_n=\pi_{n+1}\mu_{n+1}$ | Local detailed balance on neighbouring birth–death edges. |
+| $\mu_0P(t)\to\pi$ | Distributional convergence from an arbitrary initial law under the stated conditions. |
+| $T^{-1}\int_0^Tf(X_t)\,dt\to\pi f$ | Ergodic time average: one path recovers the ensemble mean under the stated assumptions. |
+| $J(t)<\infty$ for finite $t$ | Nonexplosion, distinct from stability and recurrence. |
+| $\alpha_i$ versus $\pi_i$ | Jump-chain visit fraction versus physical-time fraction; holding rates affect the latter. |
+
+**Two queue models, two equilibria.** For $M/M/1$ with $0<\lambda<\mu$ the invariant law is geometric, whereas for $M/M/\infty$ with $\lambda\geq0$, $\mu>0$, it is Poisson:
+
+$$
+\pi_n=(1-\rho)\rho^n,\quad \rho=\lambda/\mu;
+ \qquad \pi_n=e^{-a}a^n/n!,\quad a=\lambda/\mu.
+$$
+
+The death rates ($\mu$ versus $n\mu$) explain the different equilibria; under ergodicity they determine long-run time fractions. Chapter 14 develops martingales and optional stopping through conditional expectations relative to filtrations.
+
+:::

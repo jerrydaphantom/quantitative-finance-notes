@@ -1,0 +1,28 @@
+---
+title: "Unit III — Markov Chains and Stochastic Processes"
+number-sections: false
+---
+
+**Motivation and scope.** Units I and II developed statistical inference and prediction, including the need to account for temporal dependence and information availability. Unit III studies the probability laws of evolving systems. Starting with discrete-state transitions, we investigate long-run behaviour, continuous-time jump processes, martingales and Brownian motion. These foundations support sequential forecasting in Unit IV and stochastic calculus and mathematical finance in Unit V.
+
+**Prerequisites.** Conditional probability, expectation, variance and matrix algebra from Units I and II; elementary limits and integration. Appendix [C](../appendices/appendix-c.qmd#app-asymptotics) provides supporting probability convergence results. Measure-theoretic information and conditional expectation are developed further in Chapter 14.
+
+| **Chapter** | **Topic** | **Guiding question** |
+| --- | --- | --- |
+| 11 | [Discrete-time Markov chains](chapter-11.qmd) | How do state descriptions and transition probabilities determine the law of a process? |
+| 12 | [Long-run behaviour of Markov chains](chapter-12.qmd) | When do chains return, converge, admit stationary laws or hit specified states? |
+| 13 | [Continuous-time Markov chains and Poisson processes](chapter-13.qmd) | How do holding times, jump rates and generators determine continuous-time dynamics? |
+| 14 | [Martingales, filtrations and optional stopping](chapter-14.qmd) | How does available information constrain conditional expectations and stopping rules? |
+| 15 | [Brownian motion](chapter-15.qmd) | How do Gaussian increments and continuous paths yield a model of random fluctuations? |
+
+**Learning objectives.** By the end of this unit, the reader should be able to:
+
+-   Construct and interpret finite-state transition kernels; derive multi-step laws, distribution evolution and conditional rewards.
+
+-   Classify communicating states, recurrence and periodicity; distinguish equilibrium laws, convergence and ergodic time averages; solve hitting-time problems.
+
+-   Derive continuous-time transition laws using generators and exponential holding times; analyse Poisson and birth–death processes.
+
+-   Use filtrations, conditional expectations, martingale properties and stopping-time results with their hypotheses.
+
+-   Derive Brownian covariance, conditioning and scaling identities, and explain quadratic variation and first-passage behaviour.
