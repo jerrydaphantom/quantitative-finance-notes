@@ -19,7 +19,7 @@ The online edition includes mathematical typesetting, interactive navigation, fi
 | I | [Linear Regression and Statistical Inference](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-01/overview.html) | 1–3 | Available |
 | II | [Statistical Learning](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-02/overview.html) | 4–10 | Available |
 | III | [Markov Chains and Stochastic Processes](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/overview.html) | 11–15 | Available |
-| IV | Time-Series Analysis | 16–19 | Forthcoming |
+| IV | [Time-Series Analysis](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-04/overview.html) | 16–19 | Available |
 | V | Stochastic Calculus and Mathematical Finance | 20–24 | Forthcoming |
 | VI | Numerical Methods and Algorithms | 25 onward | Planned |
 
@@ -47,8 +47,20 @@ The online edition includes mathematical typesetting, interactive navigation, fi
 - [Chapter 14 — Martingales, Filtrations and Optional Stopping](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/chapter-14.html)
 - [Chapter 15 — Brownian Motion](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-03/chapter-15.html)
 
+## Unit IV — Start reading
+
+[Unit overview](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-04/overview.html)
+
+- [Chapter 16 — Foundations of Time-Series Analysis](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-04/chapter-16.html)
+- [Chapter 17 — Linear Time-Series Models: AR, MA, ARMA and ARIMA](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-04/chapter-17.html)
+- [Chapter 18 — Chronological Forecast Validation](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-04/chapter-18.html)
+- [Chapter 19 — Financial Volatility and State-Space Models](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-04/chapter-19.html)
+
+Chapter 17 historical case studies: [Download Python scripts, historical data and results (ZIP)](https://jerrydaphantom.github.io/quantitative-finance-notes/unit-04/case-studies/chapter-17-reproducibility.zip).
+
 ## Appendices
 
 - [Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem](https://jerrydaphantom.github.io/quantitative-finance-notes/appendices/appendix-a.html)
 - [Appendix B — Numerical Linear Algebra: QR and SVD](https://jerrydaphantom.github.io/quantitative-finance-notes/appendices/appendix-b.html)
 - [Appendix C — Probability Convergence and Asymptotic Distribution Theory](https://jerrydaphantom.github.io/quantitative-finance-notes/appendices/appendix-c.html)
+- [Appendix D — Historical Data for Chapter 17](https://jerrydaphantom.github.io/quantitative-finance-notes/appendices/appendix-d.html)

@@ -1,0 +1,2047 @@
+---
+title: "Chapter 19 — Financial Volatility and State-Space Models"
+number-sections: false
+---
+
+<span id="chap-financial-volatility-state-space"></span>
+
+**Motivation.** Chapters 16–18 developed linear dependence, conditional-mean forecasting, predictive distributions and honest chronological evaluation. We now ask whether the size of the next shock can be predictable even when its sign is not. ARCH and GARCH model conditional risk; state-space methods model evolving quantities that cannot be observed directly.
+
+**Scope.** We derive volatility models, moment and stationarity conditions, likelihoods and risk forecasts. We then develop linear-Gaussian state-space models, matrix covariance identities, Gaussian conditioning, Kalman filtering, retrospective smoothing and parameter estimation.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 19.1 | Conditional scale, nonlinear dependence and volatility clustering. |
+| 19.2 | ARCH, squared innovations and moment conditions. |
+| 19.3 | GARCH, stationarity, persistence and variance forecasts. |
+| 19.4 | Conditional likelihood, estimation and diagnostic checks. |
+| 19.5 | Asymmetric shocks, heavy tails, VaR and expected shortfall. |
+| 19.6 | State-space models and multivariate Gaussian conditioning. |
+| 19.7 | Kalman prediction, updating and covariance propagation. |
+| 19.8 | Retrospective reconstruction and RTS smoothing. |
+| 19.9 | State-space likelihood, identification and adaptive research. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** We write $\mathcal F_t$ for information available at the end of period $t$, $R_t$ for returns, $\varepsilon_t$ for conditional-mean innovations, $h_t$ for their conditional *variance*, and $\sigma_t=\sqrt{h_t}$ for conditional *standard deviation* or volatility. Thus $h_t$ and $\sigma_t$ have different units. Numerical return examples use percentage points unless explicitly stated otherwise: a return recorded as $2$ represents $2\%$, and the corresponding variance is measured in squared percentage points. Unless stated otherwise, innovation sequences have the necessary moments, and model parameters are fixed population parameters rather than fitted estimates.
+
+## 19.1 Financial returns, nonlinear dependence and volatility clustering {#sec-19-clustering}
+
+### 19.1.1 Returns, information sets and conditional scale
+
+For a positive price $P_t$, the log return is
+
+$$
+R_t=\log P_t-\log P_{t-1},\qquad
+ \sum_{j=1}^H R_{t+j}=\log P_{t+H}-\log P_t.
+$$
+
+The forecast target may be the conditional mean $m_t$, variance $h_t$, or CDF $F_t(r)=P(R_t\le r\mid\mathcal F_{t-1})$. Neither variance prediction nor directional prediction alone determines tail quantiles.
+
+::: {.semantic-box .qf-definition #def-19-mean-scale}
+
+**Definition 19.1.1 — Conditional mean–scale model.**
+
+<span id="eq-19-mean-variance"></span>
+
+$$
+R_t=m_t+\varepsilon_t,\qquad
+ \varepsilon_t=\sqrt{h_t}\,Z_t,\tag{19.1}
+$$
+
+where $m_t,h_t$ are $\mathcal F_{t-1}$-measurable, $h_t>0$, and $Z_t$ is independent of $\mathcal F_{t-1}$ with $\mathbb{E}[Z_t]=0$, $\mathbb{E}[Z_t^2]=1$.
+
+:::
+
+ It follows that
+
+$$
+\mathbb{E}[R_t\mid\mathcal F_{t-1}]=m_t,
+ \qquad \operatorname{Var}(R_t\mid\mathcal F_{t-1})=h_t.
+$$
+
+::: {.semantic-box .qf-definition #def-19-heteroskedasticity}
+
+**Definition 19.1.2 — Conditional heteroskedasticity and volatility clustering.**
+
+A constant $h_t=\sigma^2$ is conditional homoskedasticity; a nonconstant $h_t$ is conditional heteroskedasticity. Volatility clustering is the empirical tendency for large fluctuations to follow large fluctuations, irrespective of sign.
+
+:::
+
+The conditional mean can be difficult to predict even when past shocks predict $h_t$.
+
+<span id="fig-19-cluster"></span>
+
+![](figures/figure_19.1_garch_simulated_clustering.png){fig-alt="Figure 19.1 — garch simulated clustering"}
+
+**Figure 19.1.** Synthetic GARCH(1,1) simulation ($\omega=0.06$, $\alpha=0.13$, $\beta=0.83$, seed 1905). The signed innovation alternates around zero while the conditional standard deviation changes over time. This is illustrative simulated data, not historical asset returns.
+
+At a fixed Gaussian mean, higher variance increases both tail probabilities.
+
+<span id="fig-19-scales"></span>
+
+![](figures/figure_19.2_conditional_gaussian_scales.png){fig-alt="Figure 19.2 — conditional gaussian scales"}
+
+**Figure 19.2.** Two normal conditional innovation densities centred at zero, with standard deviations $0.6$ and $1.4$ percentage points. Knowing the conditional variance changes the predicted magnitudes even when the conditional mean is zero.
+
+### 19.1.2 Why uncorrelated returns need not be independent
+
+Recall the orthogonality result in Chapter 14 (Proposition [14.3.3](../unit-03/chapter-14.qmd#res-ch14-orthogonality)): square-integrable martingale differences are uncorrelated. Here, for $k\ge1$, $\varepsilon_{t-k}$ is measurable with respect to $\mathcal F_{t-1}$. With finite second moments and $\mathbb{E}[\varepsilon_t\mid\mathcal F_{t-1}]=0$,
+
+$$
+\begin{aligned}\mathbb{E}[\varepsilon_t\varepsilon_{t-k}]
+ &=\mathbb{E}\{\mathbb{E}[\varepsilon_t\varepsilon_{t-k}\mid\mathcal F_{t-1}]\}\\
+ &=\mathbb{E}\{\varepsilon_{t-k}\mathbb{E}[\varepsilon_t\mid\mathcal F_{t-1}]\}=0.\end{aligned}
+$$
+
+Thus all positive-lag covariances vanish, but
+
+$$
+\mathbb{E}[\varepsilon_t^2\mid\mathcal F_{t-1}]=h_t
+$$
+
+may still depend on past squared innovations. Zero autocorrelation does not imply independence.
+
+For volatility diagnostics, examine the ACF of squared or absolute innovations. Population squared-innovation correlations require finite fourth moments; a computable sample ACF does not guarantee valid conventional inference.
+
+<span id="fig-19-acf"></span>
+
+![](figures/figure_19.3_garch_acf_returns_squared.png){fig-alt="Figure 19.3 — garch acf returns squared"}
+
+**Figure 19.3.** Sample autocorrelation functions from the same simulated GARCH series. Squared shocks can exhibit serial correlation even when the signed shocks have little linear autocorrelation. These are simulated sample values; significance is not claimed from this illustration.
+
+### 19.1.3 Conditional and unconditional variance
+
+The law of total variance states
+
+$$
+\operatorname{Var}(\varepsilon_t)=\mathbb{E}[\operatorname{Var}(\varepsilon_t\mid\mathcal F_{t-1})]
+ +\operatorname{Var}(\mathbb{E}[\varepsilon_t\mid\mathcal F_{t-1}]).
+$$
+
+If conditional-mean innovations satisfy $\mathbb{E}[\varepsilon_t\mid\mathcal F_{t-1}]=0$, then
+
+<span id="eq-19-uncond-variance-identity"></span>
+
+$$
+\boxed{\operatorname{Var}(\varepsilon_t)=\mathbb{E}[h_t].}\tag{19.2}
+$$
+
+Equivalently, $\mathbb{E}[\varepsilon_t^2]=\mathbb{E}[h_tZ_t^2]=\mathbb{E}[h_t]$, since $h_t$ is measurable in the past and $\mathbb{E}[Z_t^2]=1$. A constant unconditional variance can coexist with fluctuating conditional variance. Write $\overline h=\mathbb{E}[h_t]$ when finite and time-invariant.
+
+## 19.2 ARCH: autoregressive conditional heteroskedasticity {#sec-19-arch}
+
+### 19.2.1 Definition, positivity and conditional prediction
+
+ARCH stands for autoregressive conditional heteroskedasticity.
+
+::: {.semantic-box .qf-definition #def-19-arch-one}
+
+**Definition 19.2.1 — ARCH(1) model.**
+
+<span id="eq-19-arch-one"></span>
+
+$$
+\varepsilon_t=\sqrt{h_t}Z_t,\qquad
+ h_t=\omega+\alpha\varepsilon_{t-1}^2,\quad
+ \omega>0,\ \alpha\ge0.\tag{19.3}
+$$
+
+:::
+
+Under the innovation assumptions above,
+
+<span id="eq-19-arch-squared-conditional"></span>
+
+$$
+\boxed{\mathbb{E}[\varepsilon_t^2\mid\mathcal F_{t-1}]
+ =h_t=\omega+\alpha\varepsilon_{t-1}^2.}\tag{19.4}
+$$
+
+A large *positive or negative* previous innovation raises next period's predicted squared innovation by the same amount. For example, in percentage-point return units, $\omega=0.36$, $\alpha=0.4$ produce $h_t=0.36$ after a zero shock and $h_t=1.96$ after a shock of magnitude $2$. Corresponding conditional standard deviations are $0.6\%$ and $1.4\%$, respectively.
+
+<span id="fig-19-arch-shock"></span>
+
+![](figures/figure_19.4_arch_shock_response.png){fig-alt="Figure 19.4 — arch shock response"}
+
+**Figure 19.4.** ARCH(1) conditional variance as a function of the previous shock magnitude: $h_t=0.36+0.4\varepsilon_{t-1}^2$. Both shock signs produce the same response.
+
+### 19.2.2 The finite unconditional variance condition
+
+::: {.semantic-box .qf-result #res-19-arch-variance}
+
+**Proposition 19.2.2 — Unconditional variance of ARCH(1).**
+
+Under the ARCH(1) assumptions, a stationary solution with finite second moment requires $0\le\alpha<1$ and satisfies
+
+$$
+v=\operatorname{Var}(\varepsilon_t)=\frac{\omega}{1-\alpha}.
+$$
+
+:::
+
+**Proof.** 
+By [(19.2)](#eq-19-uncond-variance-identity), $v=\mathbb{E}[\varepsilon_t^2]=\mathbb{E}[h_t]$. Taking expectations in [(19.3)](#eq-19-arch-one) gives $v=\omega+\alpha v$. Since $\omega>0$ and $v$ is positive and finite, $1-\alpha>0$; rearrange to obtain the result.
+
+∎
+
+ For $\omega=0.36,\alpha=0.4$, the unconditional innovation variance is $0.6$ and its unconditional standard deviation is $\sqrt{0.6}\approx0.775\%$. This is neither the smallest nor largest conditional standard deviation, but an unconditional average in variance units.
+
+### 19.2.3 The squared-innovation representation and its new error term
+
+::: {.semantic-box .qf-definition #def-19-squared-error}
+
+**Definition 19.2.3 — Squared-innovation error.**
+
+The unanticipated component of the squared innovation is
+
+<span id="eq-19-u-definition"></span>
+
+$$
+u_t:=\varepsilon_t^2-h_t=h_t(Z_t^2-1).\tag{19.5}
+$$
+
+:::
+
+The realised square generally differs from its conditional expectation, but
+
+$$
+\mathbb{E}[u_t\mid\mathcal F_{t-1}]
+ =\mathbb{E}[\varepsilon_t^2\mid\mathcal F_{t-1}]-h_t=0,
+$$
+
+so $u_t$ is a martingale-difference sequence whenever integrable. Substitution gives the *single* AR-like identity
+
+<span id="eq-19-arch-ar-squares"></span>
+
+$$
+\boxed{\varepsilon_t^2=\omega+\alpha\varepsilon_{t-1}^2+u_t.}\tag{19.6}
+$$
+
+The identity resembles an AR(1) for squared innovations, but $u_t$ is generally not IID and can itself be conditionally heteroskedastic. Under covariance stationarity of $\varepsilon_t^2$, its lag-$k$ autocorrelation is $\rho_{\varepsilon^2}(k)=\alpha^k$, $k\ge1$: for instance, covariance of [(19.6)](#eq-19-arch-ar-squares) with the lagged squared innovation gives $\gamma_{\varepsilon^2}(1)=\alpha\gamma_{\varepsilon^2}(0)$, since $\operatorname{Cov}(u_t,\varepsilon_{t-1}^2)=0$. Repeating gives the higher lags. *This autocorrelation formula requires a finite fourth moment of $\varepsilon_t$.*
+
+### 19.2.4 Gaussian fourth moments, kurtosis and heavy tails
+
+::: {.semantic-box .qf-definition #def-19-kurtosis}
+
+**Definition 19.2.4 — Kurtosis and excess kurtosis.**
+
+For a nondegenerate random variable $X$ with finite fourth moment, 
+
+$$
+\operatorname{Kurt}(X):=\frac{\mathbb{E}[(X-\mathbb{E} X)^4]}{\operatorname{Var}(X)^2},
+ \qquad\operatorname{ExcessKurt}(X)=\operatorname{Kurt}(X)-3.
+$$
+
+:::
+
+Fourth powers emphasise large deviations: doubling a deviation multiplies its fourth power by $16$. Kurtosis is neither density peak height nor a complete characterisation of tail behaviour.
+
+For $Z\sim N(0,1)$, let $\varphi(z)=e^{-z^2/2}/\sqrt{2\pi}$. Since $\varphi'(z)=-z\varphi(z)$, integration by parts gives
+
+$$
+\begin{aligned}\mathbb{E}[Z^4]&=\int_{-\infty}^{\infty}z^4\varphi(z)\,dz
+ =-\int_{-\infty}^{\infty}z^3\varphi'(z)\,dz\\
+ &=\underbrace{[-z^3\varphi(z)]_{-\infty}^{\infty}}_{=0}
+ +3\int_{-\infty}^{\infty}z^2\varphi(z)\,dz=3.\end{aligned}
+$$
+
+More generally, $\mathbb{E}[Z^{2m}]=(2m-1)!!$, and the odd moments vanish by symmetry. Thus a Gaussian has kurtosis $3$ and excess kurtosis $0$.
+
+::: {.semantic-box .qf-result #res-19-arch-kurtosis}
+
+**Proposition 19.2.5 — Fourth moment and kurtosis of Gaussian ARCH(1).**
+
+For a causal stationary Gaussian ARCH(1) with $\omega>0$ and $\alpha\ge0$, a finite fourth moment exists if and only if $3\alpha^2<1$. In that case, writing $m_4=\mathbb{E}[\varepsilon_t^4]$,
+
+<span id="eq-19-arch-m4"></span>
+
+$$
+m_4=\frac{3\omega^2(1+\alpha)}{(1-\alpha)(1-3\alpha^2)},
+ \qquad 3\alpha^2<1.\tag{19.7}
+$$
+
+<span id="eq-19-arch-kurtosis"></span>
+
+$$
+\operatorname{Kurt}(\varepsilon_t)=\frac{3(1-\alpha^2)}{1-3\alpha^2}.\tag{19.8}
+$$
+
+:::
+
+**Proof.** 
+If the fourth moment is finite, let $m_2=\mathbb{E}[\varepsilon_t^2]$ and $m_4=\mathbb{E}[\varepsilon_t^4]$. We know $m_2=\omega/(1-\alpha)$. Since $Z_t$ is independent of $h_t$,
+
+$$
+\begin{aligned}m_4&=\mathbb{E}[h_t^2]\mathbb{E}[Z_t^4]=3\mathbb{E}[(\omega+\alpha\varepsilon_{t-1}^2)^2]\\
+ &=3(\omega^2+2\omega\alpha m_2+\alpha^2m_4).\end{aligned}
+$$
+
+The finite fourth moment requires $3\alpha^2<1$, since the other terms in the moment equation are positive. For sufficiency, use the stationary nonnegative random-series representation of $h_t$ (the GARCH construction in Section [19.3](#sec-19-garch), with $\beta=0$). Its products of $j$ independent factors $\alpha Z^2$ have $L^2$ norm $(3\alpha^2)^{j/2}$; the geometric bound gives convergence in $L^2$. In either direction where the fourth moment exists, solving the moment equation gives [(19.7)](#eq-19-arch-m4); dividing by $m_2^2$ gives [(19.8)](#eq-19-arch-kurtosis).
+
+∎
+
+For $\alpha=0.4$, the kurtosis is about $4.85$, despite every conditional innovation distribution being Gaussian. The unconditional distribution is a mixture over random conditional variances. Conversely, for $\alpha=0.6$, the process has finite unconditional variance (since $0.6<1$) but infinite fourth moment (since $3(0.6)^2=1.08>1$). Therefore the *population* ACF of squared returns is undefined in that case, even though conditional squared-return dependence remains evident from [(19.4)](#eq-19-arch-squared-conditional).
+
+::: {.semantic-box .qf-warning}
+
+**What zero ACF does not establish.** A sequence with zero signed-return autocorrelations need not be IID. In particular, ARCH innovations have zero conditional mean and serially uncorrelated signed returns but history-dependent conditional second moments. A finite-sample squared-return ACF is not a proof that its population counterpart exists: the latter needs finite fourth moments.
+
+:::
+
+### 19.2.5 Multi-step conditional-variance forecasting
+
+::: {.semantic-box .qf-result #res-19-arch-forecast}
+
+**Proposition 19.2.6 — ARCH multi-step variance forecast.**
+
+Under the ARCH(1) assumptions with $0\le\alpha<1$, put $\overline h=\omega/(1-\alpha)$. Then
+
+<span id="eq-19-arch-forecast"></span>
+
+$$
+\mathbb{E}[h_{t+k}\mid\mathcal F_t]
+ =\overline h+\alpha^{k-1}(h_{t+1}-\overline h),\quad k\ge1.\tag{19.9}
+$$
+
+:::
+
+**Proof.** 
+At time $t$, $h_{t+1}=\omega+\alpha\varepsilon_t^2$ is known. But $h_{t+2}=\omega+\alpha\varepsilon_{t+1}^2$ contains an unknown future shock. Because $h_{t+1}$ is $\mathcal F_t$-measurable and $Z_{t+1}$ is independent of $\mathcal F_t$,
+
+$$
+\begin{aligned}\mathbb{E}[\varepsilon_{t+1}^2\mid\mathcal F_t]
+ &=\mathbb{E}[h_{t+1}Z_{t+1}^2\mid\mathcal F_t]\\
+ &=h_{t+1}\mathbb{E}[Z_{t+1}^2\mid\mathcal F_t]=h_{t+1}.\end{aligned}
+$$
+
+Consequently, $\mathbb{E}[h_{t+2}\mid\mathcal F_t]=\omega+\alpha h_{t+1}$. More generally, writing $v_{t,k}=\mathbb{E}[h_{t+k}\mid\mathcal F_t]$, the tower property gives $v_{t,k}=\omega+\alpha v_{t,k-1}$ for $k\ge2$, with $v_{t,1}=h_{t+1}$. Subtracting $\overline h=\omega/(1-\alpha)$ and iterating proves the result.
+
+∎
+
+This is mean reversion of *expected future conditional variance*, not a deterministic evolution of realised future squared returns.
+
+### 19.2.6 ARCH($q$) and the need for GARCH
+
+::: {.semantic-box .qf-definition #def-19-arch-q}
+
+**Definition 19.2.7 — ARCH($q$) model.**
+
+With $\varepsilon_t=\sqrt{h_t}Z_t$ as above,
+
+$$
+h_t=\omega+\sum_{j=1}^q\alpha_j\varepsilon_{t-j}^2,
+ \quad \omega>0,\quad\alpha_j\ge0.
+$$
+
+:::
+
+Under the usual finite-variance stationary solution with $\sum\alpha_j<1$,
+
+$$
+\operatorname{Var}(\varepsilon_t)=\frac{\omega}{1-\sum_{j=1}^q\alpha_j}.
+$$
+
+GARCH captures persistent volatility parsimoniously by adding variance lags.
+
+## 19.3 GARCH: persistence, stationarity and multi-step volatility forecasts {#sec-19-garch}
+
+### 19.3.1 The model and the difference between shocks and persistence
+
+GARCH stands for generalised autoregressive conditional heteroskedasticity.
+
+::: {.semantic-box .qf-definition #def-19-garch-pq}
+
+**Definition 19.3.1 — GARCH($p,q$) model.**
+
+For $\varepsilon_t=\sqrt{h_t}Z_t$, the variance satisfies
+
+<span id="eq-19-garch-pq"></span>
+
+$$
+h_t=\omega+\sum_{i=1}^{q}\alpha_i\varepsilon_{t-i}^2
+ +\sum_{j=1}^{p}\beta_jh_{t-j}.\tag{19.10}
+$$
+
+where $\omega>0$, $\alpha_i,\beta_j\ge0$; $p$ counts variance lags and $q$ counts squared-innovation lags.
+
+:::
+
+The most common special case is:
+
+::: {.semantic-box .qf-definition #def-19-garch-one}
+
+**Definition 19.3.2 — GARCH(1,1) model.**
+
+<span id="eq-19-garch-one"></span>
+
+$$
+R_t=\mu+\varepsilon_t,\quad
+ \varepsilon_t=\sqrt{h_t}Z_t,\quad
+ h_t=\omega+\alpha\varepsilon_{t-1}^2+\beta h_{t-1},\tag{19.11}
+$$
+
+where $\omega>0$, $\alpha,\beta\ge0$.
+
+:::
+
+ The $\alpha$ term responds to the latest squared shock, while $\beta$ retains some of the previous conditional variance. 
+
+::: {.semantic-box .qf-example}
+
+**Example 19.3.1 — Immediate variance response.**
+
+In squared percentage-point units, take $\omega=0.02$, $\alpha=0.10$, $\beta=0.85$, and $h_t=0.40$. If $\varepsilon_t=0$, the next variance is $0.02+0.85(0.40)=0.36$, so the next volatility is $0.60\%$. If $\varepsilon_t=2$, it becomes $0.02+0.10(4)+0.85(0.40)=0.76$, giving volatility $\sqrt{0.76}\approx0.872\%$. The signs $+2$ and $-2$ have the same effect in this symmetric model.
+
+:::
+
+### 19.3.2 Finite unconditional variance and long-run persistence
+
+::: {.semantic-box .qf-result #res-19-garch-variance}
+
+**Proposition 19.3.3 — Unconditional variance of GARCH(1,1).**
+
+For a causal stationary finite-variance solution of GARCH(1,1) with the stated parameter restrictions, $\alpha+\beta<1$ and
+
+<span id="eq-19-garch-longrun"></span>
+
+$$
+\overline h=\operatorname{Var}(\varepsilon_t)=\frac{\omega}{1-\alpha-\beta}.\tag{19.12}
+$$
+
+:::
+
+**Proof.** 
+By [(19.2)](#eq-19-uncond-variance-identity), $\mathbb{E}[\varepsilon_{t-1}^2]=\mathbb{E}[h_{t-1}]=\overline h$. Taking expectations of [(19.11)](#eq-19-garch-one) gives $\overline h=\omega+(\alpha+\beta)\overline h$. Since $\omega>0$ and $\overline h$ is positive and finite, the denominator must be positive. Rearrangement gives the formula.
+
+∎
+
+Conversely, under the stated IID innovation and positive-parameter assumptions, $\alpha+\beta<1$ ensures a causal stationary finite-second-moment solution (the random-series construction below has finite expectation by summing a geometric series).
+For the numerical example, $\alpha+\beta=0.95$ and $\overline h=0.02/0.05=0.40$, corresponding to unconditional standard deviation $\sqrt{0.40}\approx0.632\%$. Within GARCH(1,1), write $p:=\alpha+\beta$ for persistence (not the lag order). It controls mean reversion of *variance forecasts*; it is not itself the weight on the oldest squared shock in the infinite-ARCH expansion.
+
+### 19.3.3 Strict stationarity: why an expected logarithm appears
+
+Rewrite the variance recursion by substituting $\varepsilon_{t-1}^2=h_{t-1}Z_{t-1}^2$:
+
+<span id="eq-19-garch-random-coeff"></span>
+
+$$
+h_t=\omega+A_{t-1}h_{t-1},\qquad A_t:=\alpha Z_t^2+\beta.\tag{19.13}
+$$
+
+Suppose $(Z_t)$ is IID, $A_t>0$ a.s., and $\mathbb{E}|\log A_t|<\infty$. The last condition is a log-integrability assumption, not a consequence of logarithmic contraction. It ensures that the strong law can be applied to the logarithms.
+
+**When is log-integrability automatic?** With $\alpha,\beta\ge0$ and $\mathbb{E} Z_t^2=1$, the positive part $\log^+ x:=\max(\log x,0)$ satisfies $\log^+ A_t\le A_t$. If $\beta>0$, then $A_t\ge\beta$, so the negative part $\log^- x:=\max(-\log x,0)$ satisfies $\log^- A_t\le\max(-\log\beta,0)$. Hence
+
+$$
+\mathbb{E}|\log A_t|\le\alpha+\beta+\max(-\log\beta,0)<\infty.
+$$
+
+If $\beta=0$ and $\alpha>0$, positivity requires $P(Z_t=0)=0$, and integrability requires $\mathbb{E}|\log Z_t^2|<\infty$. Unit variance alone does not control the negative logarithm near zero. For standard Gaussian $Z_t$, the density is bounded near zero and $\int_0^1(-\log z)\,dz=1$; away from zero, $\log^+(Z_t^2)\le Z_t^2$. Thus the Gaussian case satisfies log-integrability even when $\beta=0$.
+
+Iteration gives
+
+<span id="eq-19-garch-iteration"></span>
+
+$$
+h_t=\omega\sum_{j=0}^{m-1}\prod_{i=1}^j A_{t-i}
+ +\left(\prod_{i=1}^m A_{t-i}\right)h_{t-m},\tag{19.14}
+$$
+
+with empty product equal to $1$. The candidate causal stationary solution is the nonnegative random series
+
+<span id="eq-19-garch-perpetuity"></span>
+
+$$
+h_t=\omega\left[1+A_{t-1}+A_{t-1}A_{t-2}+\cdots\right].\tag{19.15}
+$$
+
+::: {.semantic-box .qf-result #res-19-log-contraction}
+
+**Proposition 19.3.4 — Logarithmic contraction criterion.**
+
+For the positive affine recurrence above with $\omega>0$, IID $A_t>0$ a.s. and $\mathbb{E}|\log A_t|<\infty$, the condition
+
+<span id="eq-19-garch-strict"></span>
+
+$$
+\mathbb{E}[\log(\alpha Z_t^2+\beta)]<0\tag{19.16}
+$$
+
+is sufficient for the random series in [(19.15)](#eq-19-garch-perpetuity) to define a causal strictly stationary solution.
+
+:::
+
+**Proof.** 
+Fix $t$ and put $P_m=\prod_{i=1}^m A_{t-i}$, with $P_0=1$. Since $A_s$ is a positive measurable function of the IID $Z_s$, the variables $\log A_{t-i}$ are themselves IID. By the finite-first-moment assumption, the strong law of large numbers (Theorem [C.3.4](../appendices/appendix-c.qmd#stmt-app-c-strong-law-with-finite-first-moment), Section [C.3](../appendices/appendix-c.qmd#appsec-asym-lln)) applies to $X_i=\log A_{t-i}$. Taking logarithms gives
+
+$$
+\frac1m\log P_m=\frac1m\sum_{i=1}^m\log A_{t-i}
+ \xrightarrow{\mathrm{a.s.}}\mathbb{E}[\log A_t].
+$$
+
+By [(19.16)](#eq-19-garch-strict), this limit is strictly negative; write $c:=-\mathbb{E}[\log A_t]>0$. Recall the definition of almost-sure convergence from the convergence-modes subsection of Section [14.6](../unit-03/chapter-14.qmd#sec-mart-ui). On a probability-one event, for each sample path there exists an integer $M$ such that for every $m\ge M$,
+
+$$
+\left|\frac{\log P_m}{m}+c\right|<\frac c2.
+$$
+
+In particular, $\log P_m/m<-c/2$. Multiplying by $m>0$ and using the monotonicity of the exponential yields
+
+$$
+\log P_m<-cm/2\quad\Longrightarrow\quad P_m\le e^{-cm/2}.
+$$
+
+The choice $c/2$ is simply a positive tolerance smaller than $c$. The threshold $M$ may depend on the sample path. Splitting the nonnegative series into its finite initial sum and its tail,
+
+$$
+\sum_{m=0}^{\infty}P_m
+ \le\sum_{m=0}^{M-1}P_m+\frac{e^{-cM/2}}{1-e^{-c/2}}<\infty.
+$$
+
+The inequality follows by comparison with a geometric series of ratio $e^{-c/2}\in(0,1)$. Thus [(19.15)](#eq-19-garch-perpetuity) is finite almost surely. The same conclusion holds simultaneously for every integer $t$ by intersecting countably many probability-one events.
+
+The series is measurable with respect to past innovations and is given by the same function of the shifted IID sequence at every $t$. It is therefore causal and strictly stationary. Separating the first term of the series verifies $h_t=\omega+A_{t-1}h_{t-1}$, as required.
+
+∎
+
+In the usual nondegenerate positive affine GARCH recurrence, this is the sharp logarithmic contraction criterion under appropriate regularity; here we have proved sufficiency. Stationarity requires products of random feedback coefficients to contract along typical sample paths.
+The strong law was also used in the proof of the finite-state ergodic theorem (Theorem [12.5.4](../unit-03/chapter-12.qmd#res-ch12-finite-state-ergodic-theorem)): there it converted IID cycle averages into population means, whereas here it controls products through averages of logarithms.
+
+The distinction from finite variance is important. Jensen's inequality gives
+
+$$
+\mathbb{E}[\log A_t]\le\log\mathbb{E}[A_t]=\log(\alpha+\beta).
+$$
+
+Under the log-integrability assumptions above, $\alpha+\beta<1$ therefore implies the logarithmic contraction condition. The converse can fail. For example, take $\alpha=1$, $\beta=0$, and $Z_t\sim N(0,1)$. Then $A_t=Z_t^2$ is positive a.s. and log-integrable by the preceding argument. Also $\mathbb{E} A_t=1$, but strict Jensen inequality yields $\mathbb{E}\log Z_t^2<\log\mathbb{E} Z_t^2=0$. A strictly stationary ARCH(1) solution exists, although its stationary unconditional variance is infinite. Strict stationarity concerns time invariance of finite-dimensional distributions, not the existence of second or fourth moments.
+
+::: {.semantic-box .qf-warning}
+
+**Three increasingly demanding requirements.** A strict stationary solution can exist when $\mathbb{E}\log A<0$ even if $\alpha+\beta\ge1$. The finite-variance condition $\alpha+\beta<1$ is stronger. Existence of $\mathbb{E}\varepsilon_t^4$ requires a still stronger restriction depending on $\mathbb{E} Z_t^4$. Avoid identifying strict stationarity with covariance stationarity.
+
+:::
+
+### 19.3.4 GARCH as an infinite-order ARCH model
+
+Repeatedly substituting previous conditional variances yields, for every positive integer $m$,
+
+$$
+h_t=\omega\sum_{j=0}^{m-1}\beta^j
+ +\alpha\sum_{j=1}^m\beta^{j-1}\varepsilon_{t-j}^2+\beta^m h_{t-m}.
+$$
+
+If $0\le\beta<1$ and $\beta^m h_{t-m}\to0$ in the required sense (e.g. in $L^1$ under a stationary finite-variance solution), then
+
+<span id="eq-19-infinite-arch"></span>
+
+$$
+\boxed{h_t=\frac{\omega}{1-\beta}
+ +\alpha\sum_{j=1}^{\infty}\beta^{j-1}\varepsilon_{t-j}^2.}\tag{19.17}
+$$
+
+Thus a two-parameter feedback mechanism generates geometrically decaying dependence on an arbitrarily long history of squared innovations. The geometric weights $\alpha\beta^{j-1}$ are different from the expected variance forecast persistence $\alpha+\beta$.
+
+### 19.3.5 Multi-step forecasts and the variance half-life
+
+::: {.semantic-box .qf-result #res-19-garch-forecast}
+
+**Proposition 19.3.5 — GARCH multi-step variance forecast.**
+
+For GARCH(1,1) under the stated innovation assumptions with $p=\alpha+\beta<1$, let $v_{t,k}=\mathbb{E}[h_{t+k}\mid\mathcal F_t]$ and $\overline h=\omega/(1-p)$. Then
+
+<span id="eq-19-garch-forecast"></span>
+
+$$
+v_{t,k}=\overline h+p^{k-1}(h_{t+1}-\overline h),\quad k\ge1.\tag{19.18}
+$$
+
+:::
+
+**Proof.** 
+At time $t$, $h_{t+1}=\omega+\alpha\varepsilon_t^2+\beta h_t$ is measurable with respect to $\mathcal F_t$. For the following period,
+
+$$
+\begin{aligned}\mathbb{E}[h_{t+2}\mid\mathcal F_t]
+ &=\omega+\alpha\mathbb{E}[\varepsilon_{t+1}^2\mid\mathcal F_t]+\beta h_{t+1}\\
+ &=\omega+(\alpha+\beta)h_{t+1},\end{aligned}
+$$
+
+using the tower property and $\mathbb{E}[\varepsilon_{t+1}^2\mid\mathcal F_t]=h_{t+1}$. Let $v_{t,k}:=\mathbb{E}[h_{t+k}\mid\mathcal F_t]$ and $p=\alpha+\beta$. For $k\ge2$, $v_{t,k}=\omega+p v_{t,k-1}$, with $v_{t,1}=h_{t+1}$. Subtracting $\overline h=\omega/(1-p)$ and iterating gives the displayed forecast.
+
+∎
+
+When $0<p<1$ the difference halves after $n_{1/2}=\log(1/2)/\log p$ recursion steps. At $p=0.95$, the half-life is approximately $13.5$ periods. This concerns expected conditional *variance*, not realised squared returns or exactly the standard deviation.
+
+<span id="fig-19-garch-decay"></span>
+
+![](figures/figure_19.5_garch_mean_reversion.png){fig-alt="Figure 19.5 — garch mean reversion"}
+
+**Figure 19.5.** Mean reversion of expected future conditional variance after an unusually large innovation: $\overline h=0.40$, $h_{t+1}=0.76$, $\alpha+\beta=0.95$. Horizontal reference and half-life are derived analytically.
+
+### 19.3.6 ARMA representation of squared GARCH innovations
+
+Recall $u_t=\varepsilon_t^2-h_t$. Substitute $h_{t-1}=\varepsilon_{t-1}^2-u_{t-1}$ into the GARCH recursion:
+
+$$
+\begin{aligned}\varepsilon_t^2&=h_t+u_t\\
+ &=\omega+\alpha\varepsilon_{t-1}^2
+   +\beta(\varepsilon_{t-1}^2-u_{t-1})+u_t\\
+ &=\omega+(\alpha+\beta)\varepsilon_{t-1}^2+u_t-\beta u_{t-1}.\end{aligned}
+$$
+
+With lag operator $L$,
+
+<span id="eq-19-squared-arma"></span>
+
+$$
+\boxed{[1-(\alpha+\beta)L]\varepsilon_t^2=\omega+(1-\beta L)u_t.}\tag{19.19}
+$$
+
+This resembles ARMA(1,1), although $u_t$ need not be IID or Gaussian. It is a martingale-difference sequence; if $Z_t$ is standard Gaussian, then
+
+$$
+\operatorname{Var}(u_t\mid\mathcal F_{t-1})=h_t^2\operatorname{Var}(Z_t^2)=2h_t^2.
+$$
+
+The process of squared innovations can have ordinary autocovariances only if sufficient fourth moments exist. We should therefore not blindly apply conventional Gaussian ARMA standard-error formulas to it.
+
+### 19.3.7 Finite fourth moment of Gaussian GARCH(1,1)
+
+::: {.semantic-box .qf-result #res-19-garch-fourth}
+
+**Proposition 19.3.6 — Gaussian GARCH fourth-moment condition.**
+
+For a causal stationary GARCH(1,1) with $\omega>0$, nonnegative coefficients and IID Gaussian standardised innovations, the fourth moment of $\varepsilon_t$ is finite if and only if
+
+<span id="eq-19-garch-m4-condition"></span>
+
+$$
+3\alpha^2+2\alpha\beta+\beta^2<1.\tag{19.20}
+$$
+
+:::
+
+**Proof.** 
+With $A_{t-1}=\alpha Z_{t-1}^2+\beta$ and $h_t=\omega+A_{t-1}h_{t-1}$, note that $A_{t-1}$ is independent of $h_{t-1}$. In a stationary model,
+
+$$
+\mathbb{E}[h_t^2]=\omega^2+2\omega\mathbb{E}[A_{t-1}]\mathbb{E}[h_{t-1}]
+ +\mathbb{E}[A_{t-1}^2]\mathbb{E}[h_{t-1}^2].
+$$
+
+For Gaussian $Z$,
+
+$$
+\mathbb{E}[A_t^2]=3\alpha^2+2\alpha\beta+\beta^2=:q_4.
+$$
+
+If $q_4<1$, the random series in [(19.15)](#eq-19-garch-perpetuity) converges in $L^2$: the norm of its $j$-factor product is $q_4^{j/2}$. Conversely, a finite second moment of $h_t$ forces $q_4<1$ by the moment equation, since $\omega>0$. As $\mathbb{E}\varepsilon_t^4=\mathbb{E}[h_t^2]\mathbb{E} Z_t^4=3\mathbb{E} h_t^2$, the stated restriction is necessary and sufficient.
+
+∎
+
+The distinction matters empirically: a finite-variance GARCH process may have infinite kurtosis and no population squared-return autocorrelation, even though its conditional variance is well defined.
+
+## 19.4 GARCH estimation, diagnostics and research validation {#sec-19-estimation}
+
+### 19.4.1 Deriving the Gaussian conditional likelihood
+
+Let $R_t=m_t(\eta)+\varepsilon_t$ and use the GARCH recursion $h_t(\theta)$ with a specified initial condition. Under $Z_t\overset{\mathrm{iid}}\sim N(0,1)$,
+
+$$
+R_t\mid\mathcal F_{t-1}\sim N(m_t(\eta),h_t(\theta)).
+$$
+
+The conditional density is
+
+$$
+f(R_t\mid\mathcal F_{t-1})=\frac1{\sqrt{2\pi h_t}}
+ \exp\!\left(-\frac{[R_t-m_t(\eta)]^2}{2h_t}\right).
+$$
+
+With $\varepsilon_t(\eta)=R_t-m_t(\eta)$, the conditional log likelihood is
+
+<span id="eq-19-garch-loglik"></span>
+
+$$
+\boxed{\ell_T(\eta,\theta)=-\frac12\sum_{t=1}^T
+ \left\{\log(2\pi)+\log h_t(\eta,\theta)
+ +\frac{\varepsilon_t(\eta)^2}{h_t(\eta,\theta)}\right\}.}\tag{19.21}
+$$
+
+Dependence on the mean parameters is shown because computing variance recursively uses previous fitted innovations. Conditional MLE maximises this objective over admissible parameters. The $\varepsilon_t^2/h_t$ term penalises unexpectedly large standardised errors; $\log h_t$ prevents the fit from inflating variances without cost. This is the logarithmic-score trade-off discussed in §18.7.
+
+### 19.4.2 The score and recursive parameter derivatives
+
+For one observation, hold $\varepsilon_t$ fixed and differentiate with respect to $h_t$:
+
+$$
+\frac{\partial\ell_t}{\partial h_t}
+ =-\frac12\left(\frac1{h_t}-\frac{\varepsilon_t^2}{h_t^2}\right)
+ =\frac{\varepsilon_t^2-h_t}{2h_t^2}.
+$$
+
+For a variance parameter $\theta_j$, holding the mean parameters fixed, the chain rule gives
+
+<span id="eq-19-garch-score"></span>
+
+$$
+\boxed{\frac{\partial\ell_T}{\partial\theta_j}
+ =\frac12\sum_{t=1}^T\left(\frac{\varepsilon_t^2}{h_t}-1\right)
+ \frac1{h_t}\frac{\partial h_t}{\partial\theta_j}.}\tag{19.22}
+$$
+
+The quantities $\partial h_t/\partial\theta_j$ themselves satisfy recursions (when the initialisation and mean parameters are treated appropriately). For GARCH(1,1):
+
+$$
+\begin{aligned}\frac{\partial h_t}{\partial\omega}&=1+\beta\frac{\partial h_{t-1}}{\partial\omega},\\
+ \frac{\partial h_t}{\partial\alpha}&=\varepsilon_{t-1}^2+\beta\frac{\partial h_{t-1}}{\partial\alpha},\\
+ \frac{\partial h_t}{\partial\beta}&=h_{t-1}+\beta\frac{\partial h_{t-1}}{\partial\beta}.\end{aligned}
+$$
+
+Additional derivative terms arise for mean parameters because $\varepsilon_t(\eta)$ changes with $\eta$. In practice, numerical optimisers maximise the objective, usually with constrained or transformed parameters.
+
+### 19.4.3 Initialisation, likelihood assumptions and quasi-MLE
+
+The recursion needs starting values such as $h_0$ and $\varepsilon_0$. Common choices include a sample-variance or backcast initialisation; in the finite-variance model one may initialise with $\omega/(1-\alpha-\beta)$. The choice can matter in short samples or near persistence boundaries. There is no generally available closed-form GARCH MLE.
+
+The Gaussian objective can also be used as *quasi-maximum likelihood* (QMLE) if $Z_t$ is not Gaussian but still has mean zero and variance one. At the correct conditional variance,
+
+$$
+\mathbb{E}\left[\frac{\varepsilon_t^2}{h_t}-1\,\middle|\,\mathcal F_{t-1}\right]=0.
+$$
+
+Thus the conditional mean of the Gaussian variance-score contribution vanishes at the true parameters even under non-Gaussian standardised shocks. With suitable identification, stationarity, regularity and moment assumptions, QMLE can consistently estimate GARCH variance parameters. This does *not* guarantee that Gaussian prediction quantiles are correctly calibrated.
+
+For inference under misspecified Gaussian conditional density, appropriate robust covariance estimators have a sandwich form. If $H$ denotes expected negative Hessian per observation and $J$ the long-run covariance of the score per observation, one conventional asymptotic representation is
+
+<span id="eq-19-qmle-sandwich"></span>
+
+$$
+\sqrt T(\widehat\theta-\theta_0)\ \overset{d}{\longrightarrow}\
+ N\left(0,H^{-1}JH^{-1}\right),\tag{19.23}
+$$
+
+provided the required limit theory holds. Correspondingly, the estimator covariance is approximated by $T^{-1}\widehat H^{-1}\widehat J\widehat H^{-1}$. Under additional martingale score conditions, $J$ simplifies to a one-period score variance. The conventional inverse-information formula cannot automatically be used when the conditional density is misspecified.
+
+### 19.4.4 Standardised residuals and remaining dependence
+
+::: {.semantic-box .qf-definition #def-19-standardised-residuals}
+
+**Definition 19.4.1 — Standardised residuals.**
+
+After fitting the conditional mean and variance, define
+
+$$
+\widehat Z_t:=\frac{R_t-\widehat m_t}{\sqrt{\widehat h_t}}.
+$$
+
+:::
+
+An adequate IID-innovation model should leave no systematic dependence in $\widehat Z_t$ or $\widehat Z_t^2$ (subject to moment and estimation qualifications). Near-zero signed-residual ACF does not establish independence; significant squared-residual autocorrelation suggests unmodelled volatility dependence.
+
+<span id="fig-19-standardized"></span>
+
+![](figures/figure_19.6_garch_standardization.png){fig-alt="Figure 19.6 — garch standardization"}
+
+**Figure 19.6.** Synthetic return innovations before and after division by the *true* time-varying conditional standard deviation. The lower panel shows the simulation's true IID $Z_t$, illustrating the aim of fitted GARCH standardisation. Actual fitted residuals would also contain estimation error.
+
+### 19.4.5 ARCH-LM diagnostic and its limitations
+
+A classical test of ARCH effects begins with residuals $\widehat\varepsilon_t$ from a conditional mean model. Fit the auxiliary regression
+
+$$
+\widehat\varepsilon_t^2=c+\delta_1\widehat\varepsilon_{t-1}^2
+ +\cdots+\delta_q\widehat\varepsilon_{t-q}^2+v_t
+$$
+
+and test $H_0:\delta_1=\cdots=\delta_q=0$. Under the classical null and suitable regularity conditions, the LM statistic $nR_{\rm aux}^2$ has the limiting $\chi_q^2$ reference distribution (with $n$ usable observations). A large statistic suggests predictable squared residuals. After fitting GARCH, inspect squared *standardised* residuals for remaining ARCH effects; because these depend on fitted conditional variances, inference requires a diagnostic procedure justified for estimated-model residuals, rather than blindly recycling the original reference distribution. Finite fourth moments also matter for many conventional squared-residual diagnostics.
+
+### 19.4.6 Distributional checks and chronological validation
+
+Even if volatility clustering is removed, the standardised residual distribution may still be heavy-tailed or asymmetric. A Gaussian one-step predictive interval,
+
+$$
+\widehat m_{t+1}\pm1.96\sqrt{\widehat h_{t+1}},
+$$
+
+is only nominally 95% under the Gaussian plug-in specification; it ignores parameter uncertainty and can under-cover when the standardised innovations have non-Gaussian tails. Check conditional coverage, PIT diagnostics, proper scores and regime-specific calibration as in §18.7.
+
+Realised squared innovations are noisy variance proxies, since $\mathbb{E}[\varepsilon_{t+1}^2\mid\mathcal F_t]=h_{t+1}$. Compare constant variance, ARCH and GARCH using prespecified losses, chronological evaluation and stable benchmark-relative improvements (Chapter 18); in-sample likelihood is insufficient.
+
+## 19.5 Asymmetric volatility, heavy tails and financial risk forecasts {#sec-19-financial-risk}
+
+### 19.5.1 Sign asymmetry and the GJR-GARCH model
+
+In basic GARCH, an innovation of $+3$ and one of $-3$ have the same squared-shock contribution, $9\alpha$. Some asset returns show an asymmetric volatility response, with negative innovations predicting greater subsequent variance than positive innovations of equal magnitude. GJR refers to Glosten, Jagannathan and Runkle. Their asymmetric GARCH specification is:
+
+::: {.semantic-box .qf-definition #def-19-gjr}
+
+**Definition 19.5.1 — GJR-GARCH(1,1) model.**
+
+<span id="eq-19-gjr"></span>
+
+$$
+h_t=\omega+
+ [\alpha+\gamma\mathbf1_{\{\varepsilon_{t-1}<0\}}]\varepsilon_{t-1}^2
+ +\beta h_{t-1}.\tag{19.24}
+$$
+
+Usual positivity restrictions are $\omega>0$, $\alpha\ge0$, $\alpha+\gamma\ge0$ and $\beta\ge0$.
+
+:::
+
+For $\varepsilon_{t-1}\ge0$ the squared-shock coefficient is $\alpha$; for $\varepsilon_{t-1}<0$ it is $\alpha+\gamma$. If $\gamma>0$, a negative shock of a given size produces the larger volatility response.
+
+<span id="fig-19-asymmetry"></span>
+
+![](figures/figure_19.7_gjr_asymmetric_shock.png){fig-alt="Figure 19.7 — gjr asymmetric shock"}
+
+**Figure 19.7.** Shock contributions for a GJR-GARCH model with $\alpha=0.06$, $\gamma=0.12$: negative shocks contribute $3$ times as much as positive shocks of equal magnitude. Baseline and lagged-variance terms are held fixed.
+
+::: {.semantic-box .qf-result #res-19-gjr-variance}
+
+**Proposition 19.5.2 — Long-run variance of GJR-GARCH.**
+
+Under the GJR-GARCH(1,1) assumptions with symmetric IID standardised innovations, a stationary finite-variance solution must satisfy
+
+<span id="eq-19-gjr-longrun"></span>
+
+$$
+\overline h=\frac{\omega}{1-\alpha-\beta-\gamma/2},
+ \qquad \alpha+\beta+\gamma/2<1.\tag{19.25}
+$$
+
+:::
+
+**Proof.** 
+Under symmetric standardised innovations,
+
+$$
+\mathbb{E}[Z_t^2\mathbf1_{\{Z_t<0\}}]=\tfrac12.
+$$
+
+Because the innovation has the same sign as $Z_{t-1}$,
+
+$$
+\varepsilon_{t-1}^2\mathbf1_{\{\varepsilon_{t-1}<0\}}
+ =h_{t-1}Z_{t-1}^2\mathbf1_{\{Z_{t-1}<0\}}.
+$$
+
+Independence from $h_{t-1}$ gives
+
+$$
+\mathbb{E}[\varepsilon_{t-1}^2\mathbf1_{\{\varepsilon_{t-1}<0\}}]
+ =\tfrac12\mathbb{E}[h_{t-1}].
+$$
+
+Taking expectations of [(19.24)](#eq-19-gjr) gives $\overline h=\omega+(\alpha+\beta+\gamma/2)\overline h$. Positivity of $\omega$ and finiteness of $\overline h$ imply the restriction and rearrangement yields the formula.
+
+∎
+
+The factor $1/2$ relies on symmetry; for asymmetric standardised innovations it must be replaced by $\mathbb{E}[Z^2\mathbf1_{\{Z<0\}}]$.
+
+### 19.5.2 EGARCH and positivity through logarithmic variance
+
+EGARCH stands for exponential GARCH (exponential generalised autoregressive conditional heteroskedasticity).
+
+::: {.semantic-box .qf-definition #def-19-egarch}
+
+**Definition 19.5.3 — EGARCH(1,1) model.**
+
+In a common sign convention,
+
+<span id="eq-19-egarch"></span>
+
+$$
+\log h_t=\omega+\beta\log h_{t-1}
+ +\alpha\bigl(|Z_{t-1}|-\mathbb{E}|Z_{t-1}|\bigr)
+ +\gamma Z_{t-1}.\tag{19.26}
+$$
+
+:::
+
+For standard Gaussian $Z$, $\mathbb{E}|Z|=\sqrt{2/\pi}$. Under this convention, $\gamma<0$ produces a larger response to negative shocks. Unlike additive-variance GJR-GARCH, EGARCH guarantees positivity by exponentiation without requiring every coefficient to be positive. Positivity alone does not imply stationarity.
+
+### 19.5.3 Heavy-tailed conditional innovations and kurtosis
+
+Even if a GARCH model successfully explains time variation in $h_t$, its standardised innovations $Z_t=\varepsilon_t/\sqrt{h_t}$ may have tails heavier than $N(0,1)$. This is distinct from unconditional excess kurtosis caused by mixing Gaussian conditional variances. A common alternative uses a *variance-standardised Student $t$* distribution.
+
+If $T_\nu$ has a Student $t_\nu$ distribution with $\nu>2$, then
+
+$$
+\mathbb{E}[T_\nu]=0,\qquad \operatorname{Var}(T_\nu)=\frac{\nu}{\nu-2}.
+$$
+
+::: {.semantic-box .qf-definition #def-19-student}
+
+**Definition 19.5.4 — Variance-standardised Student innovation.**
+
+For $\nu>2$ and $T_\nu\sim t_\nu$, define
+
+<span id="eq-19-student-standardized"></span>
+
+$$
+Z=c_\nu T_\nu,\qquad c_\nu:=\sqrt{\frac{\nu-2}{\nu}}.\tag{19.27}
+$$
+
+:::
+
+It follows that $\mathbb{E} Z=0$, $\operatorname{Var} Z=1$. For $\nu>4$, the standardised Student innovation has excess kurtosis $6/(\nu-4)$; its fourth moment is infinite for $2<\nu\le4$. As $\nu\to\infty$, it approaches standard Gaussian. Thus Student-$t$ GARCH permits both dynamic conditional scale and additional conditional tail risk.
+
+<span id="fig-19-heavy-tail"></span>
+
+![](figures/figure_19.8_student_t_gaussian_tail.png){fig-alt="Figure 19.8 — student t gaussian tail"}
+
+**Figure 19.8.** Unit-variance Gaussian and standardised Student $t_5$ densities, with their *actual* 99% quantiles. In standardised loss units the 99% quantiles are approximately $2.326$ (Gaussian) and $2.606$ (Student $t_5$). Both distributions have the same variance; the far-right tails differ.
+
+### 19.5.4 Why financial loss is represented by negative return
+
+If a simple fractional return is $r_{t+1}=(P_{t+1}-P_t)/P_t$, a loss convention that makes adverse outcomes positive is $L_{t+1}:=-r_{t+1}$ (per dollar invested). Thus $r=-0.05$ corresponds to $L=0.05$; a gain $r=0.05$ gives a negative *loss* of $-0.05$.
+
+::: {.semantic-box .qf-warning}
+
+**Log-return precision.** Earlier we defined $R_{t+1}=\log(P_{t+1}/P_t)$. In that convention $L_{t+1}:=-R_{t+1}$ is the *negative log return*, not the exact simple monetary loss fraction. The latter is $L_{t+1}^{\mathrm{simple}}=1-e^{R_{t+1}}$. For small returns, $1-e^R\approx-R$. Throughout the following derivations, VaR and ES are on the *negative-return scale*. Convert to simple percentage or currency loss when the application requires it.
+
+:::
+
+### 19.5.5 Value at Risk: a loss quantile, not a worst-case loss
+
+::: {.semantic-box .qf-definition #def-19-var}
+
+**Definition 19.5.5 — Conditional Value at Risk.**
+
+For $0<q<1$, the conditional Value at Risk of next-period loss $L_{t+1}$ is the conditional loss quantile
+
+<span id="eq-19-var-def"></span>
+
+$$
+\operatorname{VaR}_{q,t}:=\inf\{\ell\in\mathbb{R}:
+ P(L_{t+1}\le\ell\mid\mathcal F_t)\ge q\}.\tag{19.28}
+$$
+
+:::
+
+For a continuous conditional CDF, the quantile satisfies
+
+$$
+P(L_{t+1}>\operatorname{VaR}_{q,t}\mid\mathcal F_t)=1-q.
+$$
+
+At $q=0.99$, the $1\%$ exceedance probability is neither a loss magnitude nor a guarantee of exactly one exceedance per hundred periods. With atoms, it can be less than $1-q$. VaR is not the maximum possible loss.
+
+::: {.semantic-box .qf-result #res-19-gaussian-var}
+
+**Proposition 19.5.6 — Gaussian conditional VaR.**
+
+If $R_{t+1}\mid\mathcal F_t\sim N(m_{t+1},h_{t+1})$, with $h_{t+1}>0$, and $L_{t+1}=-R_{t+1}$, then for $z_q=\Phi^{-1}(q)$,
+
+<span id="eq-19-gaussian-var"></span>
+
+$$
+\operatorname{VaR}_{q,t}^{(N)}
+ =-m_{t+1}+\sqrt{h_{t+1}}\,z_q.\tag{19.29}
+$$
+
+:::
+
+**Proof.** 
+For Gaussian conditional returns,
+
+$$
+R_{t+1}\mid\mathcal F_t\sim N(m_{t+1},h_{t+1}),
+$$
+
+we have $L_{t+1}=-R_{t+1}\sim N(-m_{t+1},h_{t+1})$ conditionally. Its $q$-quantile is therefore $-m_{t+1}+\sqrt{h_{t+1}}z_q$.
+
+∎
+
+If $m_{t+1}=0$, $\sqrt{h_{t+1}}=0.02$ in decimal return units, then $z_{0.99}\approx2.32635$ gives $\operatorname{VaR}_{0.99,t}\approx0.04653$, or $4.65\%$ on the negative-return scale.
+
+### 19.5.6 Expected shortfall: average severity beyond VaR
+
+For a continuous loss distribution with finite mean, conditional expected shortfall is
+
+<span id="eq-19-es-cont"></span>
+
+$$
+\operatorname{ES}_{q,t}=\mathbb{E}[L_{t+1}\mid L_{t+1}>\operatorname{VaR}_{q,t},\mathcal F_t].\tag{19.30}
+$$
+
+A more general quantile-averaging definition, suitable also for distributions with atoms, is
+
+::: {.semantic-box .qf-definition #def-19-es}
+
+**Definition 19.5.7 — Conditional expected shortfall.**
+
+For an integrable loss and $0<q<1$,
+
+<span id="eq-19-es-general"></span>
+
+$$
+\operatorname{ES}_{q,t}=\frac{1}{1-q}
+ \int_q^1\operatorname{VaR}_{u,t}\,du.\tag{19.31}
+$$
+
+:::
+
+For a continuous conditional distribution, these agree. ES describes severity *within* the tail, rather than merely the entry threshold.
+
+::: {.semantic-box .qf-result #res-19-gaussian-es}
+
+**Proposition 19.5.8 — Gaussian conditional ES.**
+
+Under the same Gaussian negative-return model, with $0<q<1$ and $z_q=\Phi^{-1}(q)$,
+
+<span id="eq-19-gaussian-es"></span>
+
+$$
+\operatorname{ES}_{q,t}^{(N)}
+ =-m_{t+1}+\sqrt{h_{t+1}}\frac{\varphi(z_q)}{1-q}.\tag{19.32}
+$$
+
+:::
+
+**Proof.** 
+For $L=-\mu+\sigma Z$ with $Z\sim N(0,1)$, the truncated Gaussian expectation is
+
+$$
+\begin{aligned}\mathbb{E}[Z\mid Z>z_q]
+ &=\frac{\int_{z_q}^{\infty}z\varphi(z)\,dz}{1-q}
+ =\frac{\varphi(z_q)}{1-q},\end{aligned}
+$$
+
+where $\varphi'(z)=-z\varphi(z)$ implies $\int_a^\infty z\varphi(z)\,dz=\varphi(a)$. Substituting $\mu=m_{t+1}$ and $\sigma=\sqrt{h_{t+1}}$ yields the result.
+
+∎
+
+With zero conditional mean and conditional volatility $2\%$, the 95% Gaussian VaR and ES are approximately $3.29\%$ and $4.13\%$, while the 99% values are approximately $4.65\%$ and $5.33\%$. The ES exceeds the VaR threshold because it is the conditional average of more extreme losses.
+
+<span id="fig-19-var-es"></span>
+
+![](figures/figure_19.9_var_es_gaussian_tail.png){fig-alt="Figure 19.9 — var es gaussian tail"}
+
+**Figure 19.9.** Actual Gaussian 99% VaR/ES illustration for negative-return losses with $\mu=0$, conditional standard deviation $2\%$. The orange area to the right of VaR contains $1\%$ probability; the ES line denotes the average loss conditional on this tail event, not another quantile.
+
+### 19.5.7 Student-$t$ VaR and ES, with equal variance
+
+Suppose $Z=c_\nu T_\nu$ is standardised as in [(19.27)](#eq-19-student-standardized), and $R_{t+1}=m_{t+1}+\sqrt{h_{t+1}}Z_{t+1}$. Write $t_{\nu,q}$ for the $q$-quantile of the *unstandardized* $t_\nu$ law and $f_\nu$ for its density. Symmetry gives
+
+<span id="eq-19-student-var"></span>
+
+$$
+\boxed{\operatorname{VaR}_{q,t}^{(t)}
+ =-m_{t+1}+\sqrt{h_{t+1}}\,c_\nu t_{\nu,q}.}\tag{19.33}
+$$
+
+For $\nu>1$, integration using the derivative of the Student density kernel gives the truncated first moment
+
+$$
+\int_a^\infty x f_\nu(x)\,dx
+ =\frac{\nu+a^2}{\nu-1}f_\nu(a).
+$$
+
+Consequently,
+
+<span id="eq-19-student-es"></span>
+
+$$
+\boxed{\operatorname{ES}_{q,t}^{(t)}
+ =-m_{t+1}+\sqrt{h_{t+1}}\,c_\nu
+ \frac{\nu+t_{\nu,q}^2}{(\nu-1)(1-q)}f_\nu(t_{\nu,q}).}\tag{19.34}
+$$
+
+For $\nu=5$, zero conditional mean and conditional volatility $2\%$, numerical evaluation gives approximately $5.21\%$ for 99% VaR and $6.90\%$ for 99% ES, compared with $4.65\%$ and $5.33\%$ under the conditional Gaussian model. The two models have the same conditional mean and variance, but different far-tail behaviour. *A correct conditional variance alone does not determine VaR or ES.* Tail comparisons at less extreme quantiles are not universally ordered across all variance-standardised families; the numbers here refer specifically to the stated 99% example.
+
+### 19.5.8 Multi-period returns and the tower-property derivation
+
+Let $R_{t+j}=\mu+\varepsilon_{t+j}$ for $j\ge1$, with a constant $\mu$ and an adapted, square-integrable martingale-difference sequence:
+
+$$
+\mathbb{E}[\varepsilon_s\mid\mathcal F_{s-1}]=0.
+$$
+
+Define cumulative log return $S_{t,H}=\sum_{j=1}^H R_{t+j}$. Then $\mathbb{E}[S_{t,H}\mid\mathcal F_t]=H\mu$ by iterated conditioning. Its conditional variance is
+
+<span id="eq-19-sum-var-expand"></span>
+
+$$
+\operatorname{Var}(S_{t,H}\mid\mathcal F_t)
+ =\sum_{j=1}^H\mathbb{E}[\varepsilon_{t+j}^2\mid\mathcal F_t]
+ +2\sum_{1\le i<j\le H}\mathbb{E}[\varepsilon_{t+i}\varepsilon_{t+j}\mid\mathcal F_t].\tag{19.35}
+$$
+
+To show the cross terms vanish, note $\mathcal F_t\subseteq\mathcal F_{t+j-1}$ and $\varepsilon_{t+i}$ is $\mathcal F_{t+j-1}$-measurable when $i<j$. The tower property therefore gives
+
+$$
+\begin{aligned}\mathbb{E}[\varepsilon_{t+i}\varepsilon_{t+j}\mid\mathcal F_t]
+ &=\mathbb{E}\{\mathbb{E}[\varepsilon_{t+i}\varepsilon_{t+j}\mid\mathcal F_{t+j-1}]\mid\mathcal F_t\}\\
+ &=\mathbb{E}\{\varepsilon_{t+i}\mathbb{E}[\varepsilon_{t+j}\mid\mathcal F_{t+j-1}]\mid\mathcal F_t\}=0.\end{aligned}
+$$
+
+The cancellation does *not* require independence of future innovations: their zero conditional mean suffices. Next, because $\mathbb{E}[\varepsilon_{t+j}^2\mid\mathcal F_{t+j-1}]=h_{t+j}$,
+
+$$
+\begin{aligned}\mathbb{E}[\varepsilon_{t+j}^2\mid\mathcal F_t]
+ &=\mathbb{E}\{\mathbb{E}[\varepsilon_{t+j}^2\mid\mathcal F_{t+j-1}]\mid\mathcal F_t\}\\
+ &=\mathbb{E}[h_{t+j}\mid\mathcal F_t].\end{aligned}
+$$
+
+Substituting both facts into [(19.35)](#eq-19-sum-var-expand), we obtain
+
+<span id="eq-19-multiperiod-variance"></span>
+
+$$
+\boxed{\operatorname{Var}(S_{t,H}\mid\mathcal F_t)
+ =\sum_{j=1}^H\mathbb{E}[h_{t+j}\mid\mathcal F_t].}\tag{19.36}
+$$
+
+In a finite-variance stationary GARCH(1,1), [(19.18)](#eq-19-garch-forecast) evaluates the terms. With $p=\alpha+\beta<1$, summing a geometric series yields
+
+<span id="eq-19-multiperiod-garch"></span>
+
+$$
+\boxed{\operatorname{Var}(S_{t,H}\mid\mathcal F_t)
+ =H\overline h+(h_{t+1}-\overline h)\frac{1-p^H}{1-p}.}\tag{19.37}
+$$
+
+This gives an exact conditional variance forecast under the stipulated assumptions. It does *not* make the cumulative return Gaussian. Because future $h_{t+j}$ depend on future shocks, even Gaussian one-period conditional innovations generally produce non-Gaussian $H$-step aggregated returns. Multi-period VaR and ES therefore require their own predictive-distribution calculation, potentially using forward simulation from the fitted model. The simple $\sqrt H$ volatility rule is not an exact finite-horizon conditional forecast when future variance is expected to change.
+
+### 19.5.9 Backtesting conditional VaR and ES
+
+For a conditional $q$-VaR forecast, define the exceedance indicator
+
+$$
+I_{t+1}:=\mathbf1_{\{L_{t+1}>\operatorname{VaR}_{q,t}\}}.
+$$
+
+Under a correctly specified continuous conditional loss distribution,
+
+<span id="eq-19-var-conditional-coverage"></span>
+
+$$
+\boxed{\mathbb{E}[I_{t+1}\mid\mathcal F_t]=1-q.}\tag{19.38}
+$$
+
+The aggregate sample exceedance rate should approach $1-q$ under an appropriate law of large numbers; however, correct *unconditional* frequency alone does not imply conditional calibration. The exceedances could concentrate in high-volatility periods and be too rare in calm periods. Examine both the rate and whether exceedances are predictable from information available at forecast origin. For a 99% VaR over 250 days, the expected count under ideal calibration is just $250(0.01)=2.5$, emphasising the small-sample difficulty of tail backtesting.
+
+VaR tests principally concern exceedance frequency and conditional coverage. ES concerns loss *severity* within the tail; suitable joint VaR–ES scoring rules, tail-oriented backtests and stress scenarios provide additional information. All should be evaluated chronologically without altering the specification after inspecting purportedly untouched results. A good variance fit alone is not a substitute for calibrated tail-risk forecasts.
+
+### 19.5.10 Risk measures and worked comparison
+
+<span id="tab-19-risk-devices"></span>
+
+**Table 19.1.** Risk-modelling objectives and corresponding devices.
+
+| **Problem** | **Model or evaluation device** |
+| --- | --- |
+| Signed-shock asymmetry | GJR-GARCH or EGARCH: previous positive and negative innovations can affect conditional volatility differently. |
+| Heavy standardised tails | Unit-variance Student $t_\nu$ innovations; variance remains $h_t$ but tail probabilities change. |
+| Threshold of rare losses | $\operatorname{VaR}_{q,t}$: conditional loss quantile with upper-tail probability $1-q$ when the distribution is continuous. |
+| Severity beyond threshold | $\operatorname{ES}_{q,t}$: upper-tail mean, or integral of upper quantiles in the general definition. |
+| Risk over several periods | Sum projected conditional variances using martingale-difference orthogonality; obtain aggregate tail probabilities from the aggregate predictive distribution. |
+| Evaluation | Check unconditional and conditional coverage, standardised residuals, loss severity, proper scores and robustness across market regimes. |
+
+::: {.semantic-box .qf-example}
+
+**Example 19.5.1 — Gaussian versus standardised Student $t_5$.**
+
+ Equal conditional means and variances *do not* imply equal 99% VaR or ES. For 2% volatility and zero mean, Gaussian 99% VaR/ES are approximately $4.65\%/5.33\%$; the corresponding standardised $t_5$ figures are approximately $5.21\%/6.90\%$. The Student model assigns greater 99% tail risk because of its heavier extreme tails. This is distinct from volatility persistence itself.
+
+:::
+
+## 19.6 Linear state-space models: latent states and measurements {#sec-19-state-space}
+
+### 19.6.1 Why latent states require a different model
+
+Unlike an autoregression of observed values, a state-space model separates a latent state $x_t$ (e.g. trend or factor exposure) from noisy measurements $y_t$. State changes and measurement noise are distinct sources of uncertainty.
+
+::: {.semantic-box .qf-definition #def-19-local-level}
+
+**Definition 19.6.1 — Local-level model.**
+
+The scalar state follows a random walk and is observed with noise:
+
+<span id="eq-19-local-level"></span>
+
+$$
+x_t=x_{t-1}+w_t,\qquad y_t=x_t+v_t.\tag{19.39}
+$$
+
+:::
+
+A rise in $y_t$ alone cannot distinguish a genuine state change $w_t$ from measurement noise $v_t$; temporal dynamics help separate them.
+
+### 19.6.2 Vector formulation, dimensions and initial distribution
+
+The general linear state-space representation is
+
+::: {.semantic-box .qf-definition #def-19-linear-state-space}
+
+**Definition 19.6.2 — Linear state-space model.**
+
+<span id="eq-19-state-space"></span>
+
+$$
+x_t=A_tx_{t-1}+w_t,\qquad y_t=H_tx_t+v_t.\tag{19.40}
+$$
+
+:::
+
+Here
+
+$$
+x_t\in\mathbb{R}^n,\quad y_t\in\mathbb{R}^m,\quad
+ A_t\in\mathbb{R}^{n\times n},\quad H_t\in\mathbb{R}^{m\times n},
+$$
+
+with $w_t\in\mathbb{R}^n$ and $v_t\in\mathbb{R}^m$. The dimensions $n$ and $m$ need not match: we may estimate two hidden components from one observed series, or one hidden state from several sensors. In the level-and-trend example,
+
+$$
+x_t=\begin{pmatrix}\ell_t\\b_t\end{pmatrix},\quad
+ A=\begin{pmatrix}1&1\\0&1\end{pmatrix},\quad
+ H=\begin{pmatrix}1&0\end{pmatrix},
+$$
+
+so $n=2$ while $m=1$. Changes in level reveal information about the unobserved trend because the transition equation couples the components.
+
+We initially impose a Gaussian prior
+
+<span id="eq-19-initial-prior"></span>
+
+$$
+\boxed{x_0\sim N_n(m_0,P_0),\qquad
+ m_0=\mathbb{E}[x_0]\in\mathbb{R}^n,\quad P_0=\operatorname{Cov}(x_0)\in\mathbb{R}^{n\times n}.}\tag{19.41}
+$$
+
+The prior mean $m_0$ is the initial estimate; $P_0$ measures uncertainty, including cross-covariances. For example, $m_0=(100,2)^\top$ and $P_0=\bigl(\begin{smallmatrix}4&0.5\\0.5&1\end{smallmatrix}\bigr)$ specify a prior for a hidden level and trend.
+
+Assume $w_t\sim N_n(0,Q_t)$ and $v_t\sim N_m(0,R_t)$, independent across time, mutually independent and independent of $x_0$. Here $Q_t$ and $R_t$ are symmetric positive-semidefinite covariance matrices; in the state-space sections, $R_t$ denotes measurement-noise covariance rather than the return used in the volatility sections. For the ordinary inverse-based filter, we additionally assume the predicted observation covariance will be invertible, for example if $R_t$ is positive definite. A large $Q_t$ permits genuine state changes; a large $R_t$ indicates noisy measurements. A stationary state is *not* required for Kalman filtering.
+
+<span id="fig-19-state-diagram"></span>
+
+![](figures/figure_19.10_state_space_structure.png){fig-alt="Figure 19.10 — state space structure"}
+
+**Figure 19.10.** Linear state-space structure. The hidden state moves horizontally through a transition $A$, while each measurement is generated through $H$ with additional noise. The state and observation vectors may have different dimensions.
+
+### 19.6.3 Conditional measurability and information sets
+
+Let $\mathcal Y_t=\sigma(y_1,\ldots,y_t)$ denote observed information through date $t$. We use the notation
+
+<span id="eq-19-m-notation"></span>
+
+<span id="eq-19-P-notation"></span>
+
+$$
+\begin{align}m_{s\mid t}&:=\mathbb{E}[x_s\mid\mathcal Y_t],\tag{19.42}\\
+ P_{s\mid t}&:=\operatorname{Cov}(x_s\mid\mathcal Y_t).\tag{19.43}\end{align}
+$$
+
+The *first* index is the date of the hidden state; the *second* is the latest observation date included. Thus $m_{t\mid t-1}$ predicts the current state, while $m_{t\mid t}$ filters it using the newly observed $y_t$.
+
+::: {.semantic-box .qf-warning}
+
+**What may be pulled out of conditional expectation?** We assume the matrices $A_t,H_t,Q_t,R_t$ are known when the relevant forecasting calculation is made. Taking them deterministic is sufficient. More generally, $A_t$ and $H_t$ may be $\mathcal Y_{t-1}$-measurable, with conditional-Gaussian innovations as specified; then, for example,
+
+$$
+\mathbb{E}[A_tx_{t-1}\mid\mathcal Y_{t-1}]
+ =A_t\mathbb{E}[x_{t-1}\mid\mathcal Y_{t-1}].
+$$
+
+If $A_t$ depends on unobserved or future information, this step is not automatically valid. Likewise, $\mathbb{E}[v_t\mid\mathcal Y_{t-1}]=0$, but generally $\mathbb{E}[v_t\mid\mathcal Y_t]\ne0$, since $y_t$ contains $v_t$.
+
+:::
+
+### 19.6.4 A matrix-statistics refresher: covariance transformations
+
+For random column vectors $X\in\mathbb{R}^n$, $Y\in\mathbb{R}^m$ with finite second moments, define
+
+::: {.semantic-box .qf-definition #def-19-cross-covariance}
+
+**Definition 19.6.3 — Cross-covariance.**
+
+With $\mu_X=\mathbb{E} X$ and $\mu_Y=\mathbb{E} Y$,
+
+$$
+\operatorname{Cov}(X,Y)=\mathbb{E}[(X-\mu_X)(Y-\mu_Y)^\top]\in\mathbb{R}^{n\times m}.
+$$
+
+:::
+
+::: {.semantic-box .qf-result #res-19-cov-transform}
+
+**Proposition 19.6.4 — Covariance transformations and additive noise.**
+
+For square-integrable column vectors $X\in\mathbb{R}^n$, $W$ and deterministic matrices $B\in\mathbb{R}^{m\times n}$ and $A$ of compatible dimensions,
+
+<span id="eq-19-cov-transform"></span>
+
+$$
+\operatorname{Cov}(BX)=B\operatorname{Cov}(X)B^\top,\qquad
+ \operatorname{Cov}(X,BX)=\operatorname{Cov}(X)B^\top.\tag{19.44}
+$$
+
+and
+
+<span id="eq-19-cov-sum"></span>
+
+$$
+\begin{align}\operatorname{Cov}(AX+W)={}&A\operatorname{Cov}(X)A^\top+\operatorname{Cov}(W)\\
+ &+A\operatorname{Cov}(X,W)+\operatorname{Cov}(W,X)A^\top.\tag{19.45}\end{align}
+$$
+
+The same identities hold conditionally given $\mathcal G$ when the matrices are $\mathcal G$-measurable and the requisite conditional moments exist.
+
+:::
+
+**Proof.** 
+For a deterministic $B\in\mathbb{R}^{m\times n}$,
+
+$$
+\begin{aligned}\operatorname{Cov}(X,BX)
+ &=\mathbb{E}[(X-\mu_X)\{B(X-\mu_X)\}^\top]\\
+ &=\mathbb{E}[(X-\mu_X)(X-\mu_X)^\top B^\top]\\
+ &=\operatorname{Cov}(X)B^\top.\end{aligned}
+$$
+
+The transpose is necessary: the right-hand side has dimensions $(n\times n)(n\times m)=n\times m$.
+Likewise, centring $BX$ gives $B(X-\mu_X)$, whose outer product has expectation $B\operatorname{Cov}(X)B^\top$. For $AX+W$, expand the outer product of $A(X-\mathbb{E} X)+(W-\mathbb{E} W)$ to obtain the two variance terms and the two cross-covariance terms. Independent additive noise makes both cross terms vanish. The conditional identities follow by the same expansion and the conditional pull-out property.
+
+∎
+
+### 19.6.5 The multivariate Gaussian-conditioning theorem, derived
+
+::: {.semantic-box .qf-result #res-ch19-gaussian-conditioning}
+
+**Theorem 19.6.5 — Multivariate Gaussian conditioning.**
+
+Suppose the stacked vector $(X^\top,Y^\top)^\top$ is jointly Gaussian, with
+
+$$
+\mathbb{E}\!\begin{bmatrix}X\\Y\end{bmatrix}
+ =\begin{bmatrix}\mu_X\\\mu_Y\end{bmatrix},\qquad
+ \operatorname{Cov}\!\begin{bmatrix}X\\Y\end{bmatrix}
+ =\begin{bmatrix}
+ \Sigma_{XX}&\Sigma_{XY}\\
+ \Sigma_{YX}&\Sigma_{YY}
+ \end{bmatrix},
+$$
+
+where $\Sigma_{YY}$ is invertible. Then the conditional mean and covariance are
+
+<span id="eq-19-gauss-conditional-mean"></span>
+
+$$
+\mathbb{E}[X\mid Y]=\mu_X+
+ \Sigma_{XY}\Sigma_{YY}^{-1}(Y-\mu_Y).\tag{19.46}
+$$
+
+<span id="eq-19-gauss-conditional-cov"></span>
+
+$$
+\operatorname{Cov}(X\mid Y)=\Sigma_{XX}-
+ \Sigma_{XY}\Sigma_{YY}^{-1}\Sigma_{YX}.\tag{19.47}
+$$
+
+Moreover, the conditional distribution is Gaussian (possibly degenerate).
+
+:::
+
+**Proof.** 
+To estimate $X$ using $Y$, consider a linear predictor
+
+$$
+\widehat X=\mu_X+B(Y-\mu_Y),\qquad B\in\mathbb{R}^{n\times m}.
+$$
+
+The optimal linear least-squares predictor has residual $U=X-\widehat X$ orthogonal to each coordinate of $Y$. We can *derive* $B$ by imposing
+
+$$
+0=\operatorname{Cov}(U,Y)=\Sigma_{XY}-B\Sigma_{YY}.
+$$
+
+Therefore $B=\Sigma_{XY}\Sigma_{YY}^{-1}$. Set
+
+$$
+U=X-\mu_X-\Sigma_{XY}\Sigma_{YY}^{-1}(Y-\mu_Y).
+$$
+
+Because $U$ and $Y$ are linear transformations of a jointly Gaussian vector, they are jointly Gaussian. We constructed $U$ to have zero cross-covariance with $Y$. *Joint Gaussianity implies that these two vectors are independent.* Consequently, $\mathbb{E}[U\mid Y]=0$. Substituting the definition of $U$ gives the exact, not merely linear, conditional expectation:
+
+$$
+\mathbb{E}[X\mid Y]=\mu_X+
+ \Sigma_{XY}\Sigma_{YY}^{-1}(Y-\mu_Y).
+$$
+
+To derive the covariance, independence of $U$ and $Y$ implies $\operatorname{Cov}(X\mid Y)=\operatorname{Cov}(U)$. Write $B=\Sigma_{XY}\Sigma_{YY}^{-1}$ and expand:
+
+$$
+\begin{aligned}\operatorname{Cov}(U)
+ ={}&\Sigma_{XX}-B\Sigma_{YX}-\Sigma_{XY}B^\top
+ +B\Sigma_{YY}B^\top\\
+ ={}&\Sigma_{XX}-B\Sigma_{YX},\end{aligned}
+$$
+
+since $B\Sigma_{YY}=\Sigma_{XY}$ cancels the final two terms. Thus
+
+$$
+\operatorname{Cov}(X\mid Y)=\Sigma_{XX}-
+ \Sigma_{XY}\Sigma_{YY}^{-1}\Sigma_{YX}.
+$$
+
+Since $X$ conditional on $Y$ is the sum of the fixed conditional mean and the independent Gaussian residual $U$, the conditional law is Gaussian.
+
+∎
+
+The positive-semidefinite subtracted term reduces uncertainty; [(19.47)](#eq-19-gauss-conditional-cov) is a Schur complement. Without joint Gaussianity, orthogonality identifies the best linear predictor, not necessarily the conditional mean.
+
+::: {.semantic-box .qf-reminder}
+
+**Matrix-statistics principle behind filtering.** Equations [(19.44)](#eq-19-cov-transform)–[(19.47)](#eq-19-gauss-conditional-cov) are the foundations of the Kalman filter. The update is ordinary multivariate Gaussian conditioning, repeatedly applied after linear covariance propagation. They are proved in this chapter because they should not be assumed from the earlier scalar Gaussian examples.
+
+:::
+
+## 19.7 The Kalman filter: prediction, Gaussian conditioning and updating {#sec-19-kalman}
+
+### 19.7.1 Predicting the state distribution
+
+::: {.semantic-box .qf-result #res-19-kalman-prediction}
+
+**Proposition 19.7.1 — Kalman prediction step.**
+
+Under the linear-Gaussian state-space assumptions in Section [19.6](#sec-19-state-space), if the filtered state at $t-1$ has mean $m_{t-1\mid t-1}$ and covariance $P_{t-1\mid t-1}$, the predicted state at $t$ is conditionally Gaussian with
+
+<span id="eq-19-kalman-prediction"></span>
+
+$$
+\begin{aligned}
+ m_{t\mid t-1}&=A_tm_{t-1\mid t-1},\\
+ P_{t\mid t-1}&=A_tP_{t-1\mid t-1}A_t^\top+Q_t.
+ \end{aligned}\tag{19.48}
+$$
+
+:::
+
+**Proof.** 
+Suppose data through $t-1$ have been processed and
+
+$$
+x_{t-1}\mid\mathcal Y_{t-1}
+ \sim N_n(m_{t-1\mid t-1},P_{t-1\mid t-1}).
+$$
+
+Using the transition equation, the assumed measurability of $A_t$ and the zero conditional mean of $w_t$,
+
+$$
+\begin{aligned}m_{t\mid t-1}
+ &=\mathbb{E}[A_tx_{t-1}+w_t\mid\mathcal Y_{t-1}]\\
+ &=A_tm_{t-1\mid t-1}.\end{aligned}
+$$
+
+For covariance, apply [(19.45)](#eq-19-cov-sum) conditionally. The cross terms vanish because $w_t$ is independent of $(x_{t-1},\mathcal Y_{t-1})$. Recognise $\operatorname{Cov}(x_{t-1}\mid\mathcal Y_{t-1})=P_{t-1\mid t-1}$ and $\operatorname{Cov}(w_t\mid\mathcal Y_{t-1})=Q_t$.
+
+∎
+
+The first covariance term propagates yesterday's estimation uncertainty; the second adds *new* state-process uncertainty. For the scalar random walk $A=1$, $P_{t\mid t-1}=P_{t-1\mid t-1}+Q$.
+
+### 19.7.2 Predicting an observation and measuring its surprise
+
+With $y_t=H_tx_t+v_t$, where $v_t$ has conditional mean zero,
+
+$$
+\widehat y_{t\mid t-1}:=\mathbb{E}[y_t\mid\mathcal Y_{t-1}]
+ =H_tm_{t\mid t-1}.
+$$
+
+::: {.semantic-box .qf-definition #def-19-observation-innovation}
+
+**Definition 19.7.2 — Observation innovation and innovation covariance.**
+
+<span id="eq-19-observation-innovation"></span>
+
+$$
+\begin{aligned}
+ \nu_t&:=y_t-H_tm_{t\mid t-1},\\
+ S_t&:=\operatorname{Cov}(\nu_t\mid\mathcal Y_{t-1})
+ =H_tP_{t\mid t-1}H_t^\top+R_t.
+ \end{aligned}\tag{19.49}
+$$
+
+:::
+
+The first component of $S_t$ comes from imperfect knowledge of $x_t$; the second comes from the measurement device. In the ideal model, $\mathbb{E}[\nu_t\mid\mathcal Y_{t-1}]=0$. This *innovation* is distinct from both $w_t$ and $v_t$.
+
+### 19.7.3 Cross-covariance and the joint Gaussian distribution
+
+Conditional on $\mathcal Y_{t-1}$, the pair $(x_t,y_t)$ is jointly Gaussian. Its cross-covariance is
+
+$$
+\begin{aligned}\operatorname{Cov}(x_t,y_t\mid\mathcal Y_{t-1})
+ &=\operatorname{Cov}(x_t,H_tx_t+v_t\mid\mathcal Y_{t-1})\\
+ &=\operatorname{Cov}(x_t\mid\mathcal Y_{t-1})H_t^\top\\
+ &=P_{t\mid t-1}H_t^\top.\end{aligned}
+$$
+
+The term $\operatorname{Cov}(x_t,v_t\mid\mathcal Y_{t-1})$ is zero by independence. The full conditional mean and covariance are therefore
+
+<span id="eq-19-joint-state-observation"></span>
+
+$$
+\begin{bmatrix}x_t\\y_t\end{bmatrix}\!\bigm|\mathcal Y_{t-1}
+ \sim N\!\left(
+ \begin{bmatrix}m_{t\mid t-1}\\H_tm_{t\mid t-1}\end{bmatrix},
+ \begin{bmatrix}
+ P_{t\mid t-1}&P_{t\mid t-1}H_t^\top\\
+ H_tP_{t\mid t-1}&S_t
+ \end{bmatrix}\right).\tag{19.50}
+$$
+
+The block dimensions are $n\times n$, $n\times m$, $m\times n$ and $m\times m$ respectively, matching the state and observation dimensions.
+
+### 19.7.4 The Kalman gain and filtered mean
+
+::: {.semantic-box .qf-result #res-19-kalman-mean}
+
+**Proposition 19.7.3 — Kalman gain and mean update.**
+
+Under the stated linear-Gaussian model with invertible innovation covariance $S_t$, define the Kalman gain $K_t$. The conditional mean update is
+
+<span id="eq-19-kalman-mean-update"></span>
+
+$$
+\begin{aligned}
+ K_t&:=P_{t\mid t-1}H_t^\top S_t^{-1},\\
+ m_{t\mid t}&=m_{t\mid t-1}+K_t\nu_t.
+ \end{aligned}\tag{19.51}
+$$
+
+:::
+
+**Proof.** 
+Apply the proved Gaussian-conditioning formula [(19.46)](#eq-19-gauss-conditional-mean) to [(19.50)](#eq-19-joint-state-observation). Assuming $S_t$ is invertible,
+
+$$
+\begin{aligned}m_{t\mid t}
+ &=m_{t\mid t-1}
+ +P_{t\mid t-1}H_t^\top S_t^{-1}
+ (y_t-H_tm_{t\mid t-1}).\end{aligned}
+$$
+
+Identifying the coefficient of the observation innovation gives the gain and the claimed mean update.
+
+∎
+
+Thus the filtered mean equals the prior prediction plus a matrix-weighted observation surprise. The gain has dimension $n\times m$, so $K_t\nu_t\in\mathbb{R}^n$ as required. The update is exact Gaussian conditioning.
+
+### 19.7.5 Updated covariance, positivity and the Joseph form
+
+::: {.semantic-box .qf-result #res-19-kalman-covariance}
+
+**Proposition 19.7.4 — Kalman covariance update.**
+
+Under the same linear-Gaussian assumptions with invertible $S_t$ and gain $K_t$,
+
+<span id="eq-19-kalman-cov-update"></span>
+
+$$
+P_{t\mid t}
+ =P_{t\mid t-1}-K_tH_tP_{t\mid t-1}.\tag{19.52}
+$$
+
+:::
+
+**Proof.** 
+Apply [(19.47)](#eq-19-gauss-conditional-cov) to the same joint law [(19.50)](#eq-19-joint-state-observation) and substitute the gain from [(19.51)](#eq-19-kalman-mean-update).
+
+∎
+
+The reduction $P_{t\mid t-1}H_t^\top S_t^{-1}H_tP_{t\mid t-1}$ is positive semidefinite; hence $P_{t\mid t}\preceq P_{t\mid t-1}$ under the assumed model. In exact arithmetic, a numerically attractive equivalent is the *Joseph form*
+
+<span id="eq-19-joseph"></span>
+
+$$
+\boxed{P_{t\mid t}=(I-K_tH_t)P_{t\mid t-1}(I-K_tH_t)^\top+K_tR_tK_t^\top.}\tag{19.53}
+$$
+
+To see the equivalence, expand the right-hand side and use
+$K_t(H_tP_{t\mid t-1}H_t^\top+R_t)=P_{t\mid t-1}H_t^\top$. The Joseph form is often preferable numerically because it preserves covariance symmetry and positive semidefiniteness more robustly in finite precision.
+
+### 19.7.6 The scalar gain and Bayesian precision weighting
+
+For a direct noisy scalar measurement with positive prior and measurement variances, suppose
+
+$$
+x\sim N(m^-,P^-),\qquad y=x+v,\quad v\sim N(0,R),
+$$
+
+with independent $v$ and prior $x$. The gain and updates simplify to
+
+<span id="eq-19-kalman-scalar"></span>
+
+$$
+\boxed{K=\frac{P^-}{P^-+R},\qquad
+ m^+=(1-K)m^-+Ky,\qquad
+ P^+=\frac{P^-R}{P^-+R}.}\tag{19.54}
+$$
+
+Increasing measurement variance $R$ reduces the gain; increasing prior state uncertainty $P^-$ increases the gain. The same result follows directly from Bayes' theorem: multiply the Gaussian prior density by the conditional likelihood $y\mid x\sim N(x,R)$, complete the square in $x$, and obtain
+
+<span id="eq-19-kalman-precision"></span>
+
+$$
+\boxed{(P^+)^{-1}=(P^-)^{-1}+R^{-1},\qquad
+ m^+=P^+\left(\frac{m^-}{P^-}+\frac{y}{R}\right).}\tag{19.55}
+$$
+
+Posterior *precision* is the sum of prior and measurement precisions; the Kalman update is simply a sequential Gaussian Bayesian update.
+
+<span id="fig-19-kalman-gain"></span>
+
+![](figures/figure_19.11_scalar_kalman_gain.png){fig-alt="Figure 19.11 — scalar kalman gain"}
+
+**Figure 19.11.** Scalar Kalman gain $K=P^-/(P^-+R)$ as a function of measurement variance $R$, for two fixed predicted-state variances. More noisy measurements receive less weight. The annotated values match the worked comparison below.
+
+::: {.semantic-box .qf-example}
+
+**Example 19.7.1 — Two measurement-noise regimes.**
+
+ Given $x_t\mid\mathcal Y_{t-1}\sim N(10,4)$ and $y_t=14$ in $y_t=x_t+v_t$:
+
+$$
+\begin{aligned}R=1:&\quad K=\tfrac45,\quad m^+=10+\tfrac45(4)=13.2,\quad P^+=\tfrac45;\\
+ R=9:&\quad K=\tfrac4{13},\quad m^+=10+\tfrac4{13}(4)=\tfrac{146}{13},\quad
+ P^+=\tfrac{36}{13}.\end{aligned}
+$$
+
+For $R=9$, the updated mean is $\approx11.2308$ and variance is $\approx2.7692$, compared with $13.2$ and $0.8$ when $R=1$. Noisier measurements produce weaker and less informative updates.
+
+:::
+
+### 19.7.7 A complete two-step local-level calculation
+
+::: {.semantic-box .qf-example}
+
+**Example 19.7.2 — Two-step local-level filter.**
+
+Consider $x_t=x_{t-1}+w_t$ with $Q=1/4$ and $y_t=x_t+v_t$ with $R=1$. Start from $x_0\sim N(10,1)$. The observations are $y_1=12$ and $y_2=11$.
+At $t=1$, prediction yields $m_{1\mid0}=10$ and $P_{1\mid0}=1+1/4=5/4$. The gain is $K_1=(5/4)/(9/4)=5/9$. The filtered result is
+
+$$
+m_{1\mid1}=10+\tfrac59(12-10)=\tfrac{100}{9},\qquad
+ P_{1\mid1}=(1-\tfrac59)\tfrac54=\tfrac59.
+$$
+
+At $t=2$, $m_{2\mid1}=100/9$ and $P_{2\mid1}=5/9+1/4=29/36$. The second gain is $K_2=(29/36)/(65/36)=29/65$. Since $y_2-m_{2\mid1}=11-100/9=-1/9$,
+
+$$
+m_{2\mid2}=\tfrac{100}{9}+\tfrac{29}{65}(-\tfrac19)
+ =\boxed{\tfrac{719}{65}\approx11.0615},\quad
+ P_{2\mid2}=\boxed{\tfrac{29}{65}\approx0.4462}.
+$$
+
+The state estimate responds to each observation without treating the observation as error-free. We will reuse these exact numbers when studying retrospective smoothing.
+
+:::
+
+### 19.7.8 Optimality and forecasting future observations
+
+Under the correctly specified linear-Gaussian model, $m_{t\mid t}$ is the exact conditional expectation and therefore minimises mean squared estimation error over all $\mathcal Y_t$-measurable estimates, by the conditional-mean optimality result of Chapter 18. With merely second-moment assumptions, analogous linear recursions may give best *linear* estimates without giving the full conditional expectation.
+
+After filtering at time $t$, the next observation forecast is
+
+<span id="eq-19-next-observation"></span>
+
+$$
+\boxed{\begin{aligned}
+ \mathbb{E}[y_{t+1}\mid\mathcal Y_t]
+ &=H_{t+1}A_{t+1}m_{t\mid t},\\
+ \operatorname{Cov}(y_{t+1}\mid\mathcal Y_t)
+ &=H_{t+1}P_{t+1\mid t}H_{t+1}^\top+R_{t+1}.
+ \end{aligned}}\tag{19.56}
+$$
+
+The second expression includes both latent-state uncertainty and observation noise. One must forecast an *observable* $y$ if the intended evaluation target is observed data, rather than mistakenly evaluating only a hidden-state prediction variance.
+
+## 19.8 Filtering, smoothing and retrospective state reconstruction {#sec-19-smoothing}
+
+### 19.8.1 Three information sets: forecasting, filtering and smoothing
+
+::: {.semantic-box .qf-definition #def-19-filter-smooth}
+
+**Definition 19.8.1 — Prediction, filtering and smoothing.**
+
+The state estimates differ by the observation information used:
+
+$$
+\underbrace{m_{t+1\mid t}}_{\text{forecast future state}},\qquad
+ \underbrace{m_{t\mid t}}_{\text{filter current state}},\qquad
+ \underbrace{m_{t\mid T}}_{\text{smooth past state}},\quad T>t.
+$$
+
+A filtered estimate conditions on $y_1,\ldots,y_t$; a smoothed estimate of $x_t$ uses measurements through $T$.
+
+:::
+
+Smoothing is legitimate for retrospective reconstruction, but $m_{t\mid T}$ is not a quantity available for a real-time trading decision at date $t$. Substituting it for $m_{t\mid t}$ in a backtest creates look-ahead bias.
+
+### 19.8.2 The joint distribution of consecutive hidden states
+
+Given $\mathcal Y_t$, the linear state transition implies
+
+$$
+\begin{bmatrix}x_t\\x_{t+1}\end{bmatrix}\!\bigm|\mathcal Y_t
+ \sim N\!\left(
+ \begin{bmatrix}m_{t\mid t}\\m_{t+1\mid t}\end{bmatrix},
+ \begin{bmatrix}
+ P_{t\mid t}&P_{t\mid t}A_{t+1}^\top\\
+ A_{t+1}P_{t\mid t}&P_{t+1\mid t}
+ \end{bmatrix}\right).
+$$
+
+The upper-right cross-covariance follows from
+
+$$
+\begin{aligned}\operatorname{Cov}(x_t,x_{t+1}\mid\mathcal Y_t)
+ &=\operatorname{Cov}(x_t,A_{t+1}x_t+w_{t+1}\mid\mathcal Y_t)\\
+ &=P_{t\mid t}A_{t+1}^\top.\end{aligned}
+$$
+
+The process noise contributes no cross term because it is independent of the current state and past observations.
+
+### 19.8.3 Deriving the Rauch–Tung–Striebel backward recursion
+
+Apply Gaussian conditioning from §19.6 to obtain
+
+<span id="eq-19-rts-cond"></span>
+
+$$
+\mathbb{E}[x_t\mid x_{t+1},\mathcal Y_t]
+ =m_{t\mid t}+J_t(x_{t+1}-m_{t+1\mid t}),\tag{19.57}
+$$
+
+assuming $P_{t+1\mid t}$ is invertible, the *smoothing gain* is
+
+<span id="eq-19-rts-gain"></span>
+
+$$
+\boxed{J_t=P_{t\mid t}A_{t+1}^\top P_{t+1\mid t}^{-1}.}\tag{19.58}
+$$
+
+::: {.semantic-box .qf-result #res-19-rts-mean}
+
+**Proposition 19.8.2 — Rauch–Tung–Striebel mean recursion.**
+
+In the linear-Gaussian model with the Markov structure above, using the smoothing gain in [(19.58)](#eq-19-rts-gain) (with invertible $P_{t+1\mid t}$), for $t<T$,
+
+<span id="eq-19-rts-mean"></span>
+
+$$
+m_{t\mid T}=m_{t\mid t}+J_t(m_{t+1\mid T}-m_{t+1\mid t}).\tag{19.59}
+$$
+
+:::
+
+**Proof.** 
+To add observations $y_{t+1},\ldots,y_T$, use the Markov structure: conditional on $(x_{t+1},\mathcal Y_t)$, future observations provide no further information about $x_t$. Hence $\mathbb{E}[x_t\mid x_{t+1},\mathcal Y_T]=\mathbb{E}[x_t\mid x_{t+1},\mathcal Y_t]$. By the tower property,
+
+$$
+\begin{aligned}m_{t\mid T}
+ &=\mathbb{E}\!\left[\mathbb{E}[x_t\mid x_{t+1},\mathcal Y_T]\mid\mathcal Y_T\right]\\
+ &=m_{t\mid t}+J_t\left(\mathbb{E}[x_{t+1}\mid\mathcal Y_T]-m_{t+1\mid t}\right).\end{aligned}
+$$
+
+This establishes the recursion.
+
+∎
+
+This is the Rauch–Tung–Striebel (RTS) smoothing-mean recursion. The future-data correction at $t+1$ is passed backwards to the earlier state.
+
+::: {.semantic-box .qf-result #res-19-rts-covariance}
+
+**Proposition 19.8.3 — Rauch–Tung–Striebel covariance recursion.**
+
+Under the same assumptions and with the smoothing gain $J_t$, for $t<T$,
+
+<span id="eq-19-rts-cov"></span>
+
+$$
+P_{t\mid T}=P_{t\mid t}+J_t(P_{t+1\mid T}-P_{t+1\mid t})J_t^\top.\tag{19.60}
+$$
+
+:::
+
+**Proof.** 
+For the covariance, Gaussian conditioning yields
+
+$$
+\operatorname{Cov}(x_t\mid x_{t+1},\mathcal Y_t)
+ =P_{t\mid t}-J_tP_{t+1\mid t}J_t^\top.
+$$
+
+Conditional on $\mathcal Y_T$, the law of total covariance, now conditioning additionally on $x_{t+1}$, gives
+
+$$
+\begin{aligned}P_{t\mid T}
+ ={}&P_{t\mid t}-J_tP_{t+1\mid t}J_t^\top
+ +J_tP_{t+1\mid T}J_t^\top\notag\\
+ ={}&P_{t\mid t}+J_t(P_{t+1\mid T}-P_{t+1\mid t})J_t^\top.\end{aligned}
+$$
+
+∎
+
+Equations [(19.58)](#eq-19-rts-gain), [(19.59)](#eq-19-rts-mean) and [(19.60)](#eq-19-rts-cov) are applied backwards for $t=T-1,T-2,\ldots,0$, initialised by $m_{T\mid T},P_{T\mid T}$ from the forward filter. This is a two-pass algorithm, not a forward decision rule.
+
+### 19.8.4 Exact smoothing of the two-step local-level example
+
+::: {.semantic-box .qf-example}
+
+**Example 19.8.1 — Two-step retrospective smoothing.**
+
+Recall the local-level calculation from §19.7:
+
+$$
+m_{1\mid1}=\tfrac{100}{9},\quad P_{1\mid1}=\tfrac59,\quad
+ m_{2\mid1}=\tfrac{100}{9},\quad P_{2\mid1}=\tfrac{29}{36},
+$$
+
+$$
+m_{2\mid2}=\tfrac{719}{65},\qquad P_{2\mid2}=\tfrac{29}{65}.
+$$
+
+Since $A=1$, the smoothing gain at $t=1$ is
+
+$$
+J_1=\frac{P_{1\mid1}}{P_{2\mid1}}=\frac{5/9}{29/36}=\boxed{\tfrac{20}{29}}.
+$$
+
+Therefore,
+
+$$
+\begin{aligned}m_{1\mid2}
+ &=\tfrac{100}{9}+\tfrac{20}{29}
+ \left(\tfrac{719}{65}-\tfrac{100}{9}\right)
+ =\boxed{\tfrac{144}{13}\approx11.0769},\\
+ P_{1\mid2}
+ &=\tfrac59+\left(\tfrac{20}{29}\right)^2
+ \left(\tfrac{29}{65}-\tfrac{29}{36}\right)
+ =\boxed{\tfrac5{13}\approx0.3846}.\end{aligned}
+$$
+
+The filtered estimate at $t=1$ had mean $11.1111$ and variance $0.5556$. Incorporating $y_2$ retrospectively changes the mean to $11.0769$ and reduces the variance to $0.3846$. Both estimates refer to the *same* hidden $x_1$, but use different information sets.
+
+:::
+
+### 19.8.5 Simulation: filtered and smoothed estimates with uncertainty bands
+
+<span id="fig-19-filter-smoother-sim"></span>
+
+![](figures/figure_19.12_filter_vs_smoother_simulation.png){fig-alt="Figure 19.12 — filter vs smoother simulation"}
+
+**Figure 19.12.** Synthetic local-level simulation. Left: true state, noisy observations and filtered and smoothed estimates with model-based 95% uncertainty bands. Right: filtered (solid) and smoothed (dashed) posterior standard deviations. Smoothing uses information unavailable at the historical date.
+
+Figure [19.12](#fig-19-filter-smoother-sim) shows a reproducible synthetic simulation of the local-level model with $Q=0.055$, $R=0.32$, $T=100$ and fixed random seed $190813$, using $x_0=0$ and filter prior $m_0=0$, $P_0=1$. The forward filter and backward RTS smoother are computed explicitly. Bands are the calculated posterior mean $\pm1.96$ times posterior standard deviation.
+Under the exact model, smoothed covariance is no larger than filtered covariance in the positive-semidefinite order. This illustration is not evidence of improved real-time trading predictions.
+
+## 19.9 State-space estimation, applications and connections to volatility {#sec-19-state-applications}
+
+### 19.9.1 Gaussian likelihood from observation innovations
+
+Let $\theta$ collect unknown state-space parameters, e.g. $(Q,R)$ for the scalar local-level model. By the density chain rule,
+
+$$
+p(y_1,\ldots,y_T;\theta)
+ =\prod_{t=1}^T p(y_t\mid\mathcal Y_{t-1};\theta).
+$$
+
+In the linear-Gaussian model, each one-step predictive observation distribution is
+
+$$
+y_t\mid\mathcal Y_{t-1}\sim N_m(H_tm_{t\mid t-1},S_t),
+$$
+
+where $m_{t\mid t-1}$ and $S_t$ themselves depend on $\theta$ through the filtering recursions. The multivariate Gaussian density is
+
+$$
+p(y_t\mid\mathcal Y_{t-1};\theta)
+ =\frac{\exp\{-\tfrac12\nu_t^\top S_t^{-1}\nu_t\}}
+ {(2\pi)^{m/2}|S_t|^{1/2}}.
+$$
+
+Hence the *innovations likelihood* is
+
+<span id="eq-19-kalman-likelihood"></span>
+
+$$
+\boxed{\ell_T(\theta)=-\frac12\sum_{t=1}^T\left[
+ m\log(2\pi)+\log|S_t|+\nu_t^\top S_t^{-1}\nu_t
+ \right].}\tag{19.61}
+$$
+
+The maximum likelihood estimator maximises [(19.61)](#eq-19-kalman-likelihood) subject to admissible model parameters. The quadratic term is a squared *Mahalanobis distance*; it compares an innovation with its predicted covariance. The log determinant penalises gratuitously inflated uncertainty. This is the same conditional-density scoring logic used for Gaussian GARCH likelihood in §19.4.
+
+### 19.9.2 Expectation–maximisation for hidden-state parameters
+
+Suppose again $x_t=x_{t-1}+w_t$ and $y_t=x_t+v_t$ with $w_t\sim N(0,Q)$, $v_t\sim N(0,R)$ and a fixed or separately parameterised initial-state distribution. If the hidden states were observed, the complete-data likelihood would involve squared transition errors $(x_t-x_{t-1})^2$ and observation errors $(y_t-x_t)^2$. Since they are latent, the expectation–maximisation (EM) algorithm alternates between:
+
+ 
+
+1.  **E-step:** under current $Q,R$, run the forward Kalman filter and backward smoother to evaluate conditional moments involving the hidden states given $\mathcal Y_T$.
+ 
+
+2.  **M-step:** maximise the expected complete-data log likelihood over the variance parameters.
+
+For this scalar local-level model, the resulting variance updates (conditional on treatment of the initial state) are
+
+<span id="eq-19-em-local-level"></span>
+
+$$
+\boxed{\begin{aligned}
+ Q^{\rm new}&=\frac1T\sum_{t=1}^T
+ \mathbb{E}[(x_t-x_{t-1})^2\mid\mathcal Y_T],\\
+ R^{\rm new}&=\frac1T\sum_{t=1}^T
+ \mathbb{E}[(y_t-x_t)^2\mid\mathcal Y_T].
+ \end{aligned}}\tag{19.62}
+$$
+
+The $Q$ update needs the smoothed lag-one cross-covariances, not merely smoothed state means. These expectations are evaluated using the *old* parameter estimates in each E-step. EM improves or preserves the likelihood at each exact step under its standard assumptions, but need not find the global maximum; initialisation and identifiability remain important.
+
+### 19.9.3 Observability and identification
+
+A measurement change may result from a genuine state shock $w_t$ or transient measurement noise $v_t$. Time dependence helps separate these sources, but short samples may still give poor precision for $Q$ and $R$. A structural issue is whether the hidden state can, even in principle, be inferred from multiple noiseless observations. For a time-invariant pair $(A,H)$, define the *observability matrix*
+
+::: {.semantic-box .qf-definition #def-19-observability}
+
+**Definition 19.9.1 — Observability matrix.**
+
+<span id="eq-19-observability"></span>
+
+$$
+\mathcal O=\begin{pmatrix}H\\HA\\\vdots\\HA^{n-1}\end{pmatrix}.\tag{19.63}
+$$
+
+:::
+
+The deterministic linear system is observable when $\operatorname{rank}(\mathcal O)=n$. For the level-and-trend model,
+
+$$
+A=\begin{pmatrix}1&1\\0&1\end{pmatrix},\quad H=\begin{pmatrix}1&0\end{pmatrix},\quad
+ \mathcal O=\begin{pmatrix}1&0\\1&1\end{pmatrix}.
+$$
+
+Since $\det\mathcal O=1$, the pair is observable: changes in measured level contain information about hidden trend. Observability does not guarantee accurate finite-sample state estimation or identification of every unknown statistical parameter.
+
+### 19.9.4 A time-varying regression coefficient as a hidden state
+
+In a predictive research application, a signal coefficient may evolve:
+
+<span id="eq-19-time-varying-beta"></span>
+
+$$
+\beta_t=\beta_{t-1}+w_t,\qquad
+ r_t=z_t\beta_t+v_t.\tag{19.64}
+$$
+
+Here the scalar observation matrix is $H_t=z_t$, assuming $z_t$ is known at the permitted information date. A larger state-transition variance $Q$ increases the prediction covariance $P^-$ and generally increases the magnitude of the observation response. The gain is
+
+<span id="eq-19-beta-gain"></span>
+
+$$
+\boxed{K_t=\frac{P^-_tz_t}{z_t^2P^-_t+R}}.\tag{19.65}
+$$
+
+For fixed nonzero $z_t$ and positive $R$, $\partial |K_t|/\partial P^-_t>0$, while $\partial |K_t|/\partial R<0$. Thus increasing $Q$ generally makes the filter more responsive; increasing $R$ makes it discount measurements more heavily. Faster adaptation also entails more sensitivity to noise, so $Q$ should not be maximised indiscriminately. A full-sample smoothed $\beta_{t\mid T}$, $T>t$, uses future observations and cannot serve as a real-time signal at $t$.
+
+::: {.semantic-box .qf-example}
+
+**Example 19.9.1 — Time-varying coefficient update.**
+
+ Suppose $\beta_t\mid\mathcal Y_{t-1}\sim N(0.20,0.04)$, the known signal is $z_t=2$, measured return $r_t=0.8$ and measurement variance $R=0.09$. Then the predicted return is $2(0.2)=0.4$, innovation $\nu_t=0.4$, and innovation variance $S_t=2^2(0.04)+0.09=0.25$. Thus
+
+$$
+\begin{aligned}
+ K_t&=\frac{0.04(2)}{0.25}=0.32,\\
+ m_{t\mid t}&=0.20+0.32(0.4)=\boxed{0.328},\\
+ P_{t\mid t}&=0.04-0.32(2)(0.04)=\boxed{0.0144}.
+\end{aligned}
+$$
+
+The same return $r_t$ cannot be claimed as *predicted* using the updated $\beta_{t\mid t}$, which already incorporates $r_t$. Only subsequent observations may be forecast using that updated estimate.
+
+:::
+
+<span id="fig-19-coefficient-adaptation"></span>
+
+![](figures/figure_19.13_adaptive_coefficient_process_noise.png){fig-alt="Figure 19.13 — adaptive coefficient process noise"}
+
+**Figure 19.13.** Synthetic time-varying-coefficient experiment comparing small and large assumed process-noise variance $Q$ using two forward Kalman filters. The synthetic coefficient changes at the marked date. Larger $Q$ adapts faster, but fluctuates more in response to observation noise. This is not a backtest of a trading strategy.
+
+### 19.9.5 GARCH versus stochastic volatility
+
+GARCH(1,1),
+
+$$
+\varepsilon_t=\sqrt{h_t}Z_t,\qquad
+ h_t=\omega+\alpha\varepsilon_{t-1}^2+\beta h_{t-1},
+$$
+
+is an *observation-driven* volatility model: conditional variance is recursively computable from past observed shocks, parameters and initialisation. By contrast, a stochastic-volatility model treats log variance as a stochastic hidden state.
+
+::: {.semantic-box .qf-definition #def-19-stoch-vol}
+
+**Definition 19.9.2 — Stochastic-volatility model.**
+
+A common specification is
+
+<span id="eq-19-stoch-vol"></span>
+
+$$
+x_t=a+\phi(x_{t-1}-a)+\eta_t,\qquad
+ R_t=\mu+e^{x_t/2}Z_t.\tag{19.66}
+$$
+
+:::
+
+Even if $\eta_t,Z_t$ are Gaussian, the observation equation is nonlinear in $x_t$, so ordinary *linear-Gaussian* Kalman filtering is not exact. If $\mu=0$ and the shock is continuous with $P(Z_t=0)=0$, one can transform
+
+$$
+\log R_t^2=x_t+\log Z_t^2,
+$$
+
+but $\log Z_t^2$ is not Gaussian when $Z_t$ is Gaussian. Approximate filters or methods for nonlinear/non-Gaussian latent-state models are needed. Both approaches model conditional risk, but differ in the information and randomness used to evolve volatility.
+
+### 19.9.6 Forecast diagnostics and avoiding smoother look-ahead
+
+A correctly specified linear-Gaussian filter with known parameters produces observation innovations $\nu_t$ of conditional covariance $S_t$. Their whitened versions
+
+$$
+z_t^{\rm innov}=S_t^{-1/2}\nu_t
+$$
+
+should be independent standard $m$-variate Gaussian vectors under the ideal model. Inspect mean, serial dependence, covariance stability, marginal distributions and relevant regime behaviour; parameter estimation affects finite-sample diagnostic reference distributions. Evaluate future *observations*, not the visual attractiveness of fitted latent states. Chronological model comparisons, point-in-time feature availability and separate validation for tuning $Q,R$ are essential. Full-sample smoothed estimates $m_{t\mid T}$, $T>t$, can support retrospective analysis, but may not be used as if they were live signals at date $t$.
+
+<span id="tab-19-core-relations"></span>
+
+**Table 19.2.** Core mathematical relations in Chapter 19.
+
+| **Topic** | **Core mathematical statement** |
+| --- | --- |
+| ARCH(1) | $h_t=\omega+\alpha\varepsilon_{t-1}^2$, with $\mathbb{E}[\varepsilon_t\mid\mathcal F_{t-1}]=0$ and $\mathbb{E}[\varepsilon_t^2\mid\mathcal F_{t-1}]=h_t$. |
+| GARCH(1,1) | $h_t=\omega+\alpha\varepsilon_{t-1}^2+\beta h_{t-1}$. |
+| Finite GARCH variance | $\overline h=\omega/(1-\alpha-\beta)$ for the stationary finite-second-moment solution, requiring $\alpha+\beta<1$ under standard positive restrictions. |
+| Strict stationary recurrence | $\mathbb{E}\log(\alpha Z_t^2+\beta)<0$ under the usual log-integrability and causal-solution assumptions. |
+| Multi-step variance | $\mathbb{E}[h_{t+k}\mid\mathcal F_t]=\overline h+(\alpha+\beta)^{k-1}(h_{t+1}-\overline h)$. |
+| Tail risk | VaR is an upper loss quantile; ES is an upper-tail mean or the average of upper quantiles. Both require more than a variance forecast. |
+| State transition | $x_t=A_tx_{t-1}+w_t$; prediction covariance $P_{t\mid t-1}=A_tP_{t-1\mid t-1}A_t^\top+Q_t$. |
+| Kalman update | $K_t=P_{t\mid t-1}H_t^\top S_t^{-1}$ and $m_{t\mid t}=m_{t\mid t-1}+K_t\nu_t$. |
+| RTS smoothing | $m_{t\mid T}=m_{t\mid t}+J_t(m_{t+1\mid T}-m_{t+1\mid t})$, using later observations. |
+| State-space likelihood | $-\tfrac12\sum_t[m\log(2\pi)+\log\|S_t\|+\nu_t^\top S_t^{-1}\nu_t]$. |
+
+**Checks before applying the models.** Verify moment conditions, matrix dimensions and point-in-time measurability; distinguish conditional from unconditional variance, strict from covariance stationarity, and variance from tail risk. Validate future observations and distributions chronologically, never using smoothed states as live signals.
+
+::: {.semantic-box .qf-reminder #sec-19-synthesis}
+
+**Chapter synthesis.** ARCH and GARCH predict conditional variance; asymmetric and heavy-tailed extensions distinguish scale from tail risk. State-space models infer latent states using linear covariance propagation and Gaussian conditioning. Filtering uses available observations; smoothing adds future observations retrospectively. As in Chapter 18, evaluate forecasting procedures using the information actually available at each origin.
+
+Unit V extends discrete-time reasoning to continuous time: Brownian motion (Chapter 15), It\^o integration and stochastic differential equations.
+
+:::

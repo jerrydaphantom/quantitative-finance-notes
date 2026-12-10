@@ -21,9 +21,17 @@ project:
   - unit-03/chapter-13.qmd
   - unit-03/chapter-14.qmd
   - unit-03/chapter-15.qmd
+  - unit-04/overview.qmd
+  - unit-04/chapter-16.qmd
+  - unit-04/chapter-17.qmd
+  - unit-04/chapter-18.qmd
+  - unit-04/chapter-19.qmd
   - appendices/appendix-a.qmd
   - appendices/appendix-b.qmd
   - appendices/appendix-c.qmd
+  - appendices/appendix-d.qmd
+  resources:
+  - unit-04/case-studies/chapter-17-reproducibility.zip
 website:
   title: Quantitative Finance Notes
   site-url: https://jerrydaphantom.github.io/quantitative-finance-notes/
@@ -77,6 +85,18 @@ website:
         text: 14. Martingales, filtrations and optional stopping
       - href: unit-03/chapter-15.qmd
         text: 15. Brownian motion
+    - section: Unit IV — Time-series analysis
+      contents:
+      - href: unit-04/overview.qmd
+        text: Unit overview
+      - href: unit-04/chapter-16.qmd
+        text: "16. Foundations of Time-Series Analysis"
+      - href: unit-04/chapter-17.qmd
+        text: "17. Linear Time-Series Models: AR, MA, ARMA and ARIMA"
+      - href: unit-04/chapter-18.qmd
+        text: "18. Chronological Forecast Validation"
+      - href: unit-04/chapter-19.qmd
+        text: "19. Financial Volatility and State-Space Models"
     - section: Appendices
       contents:
       - href: appendices/appendix-a.qmd
@@ -85,6 +105,8 @@ website:
         text: B. QR and SVD
       - href: appendices/appendix-c.qmd
         text: C. Probability convergence and asymptotic distribution theory
+      - href: appendices/appendix-d.qmd
+        text: D. Historical data for Chapter 17
 format:
   html:
     theme:

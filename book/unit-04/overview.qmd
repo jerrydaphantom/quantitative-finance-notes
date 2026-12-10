@@ -1,0 +1,33 @@
+---
+title: "Unit IV — Time-Series Analysis"
+number-sections: false
+---
+
+**Motivation and scope.** Units I and II developed statistical inference and prediction; Unit III studied the probability laws of evolving systems. Unit IV brings these strands together by modelling temporally ordered observations, forecasting future values and assessing predictions using information available at the time. Financial applications include persistent returns and spreads, changing conditional volatility and partially observed economic states.
+
+**Prerequisites.** Linear regression and projection, conditional expectation, convergence in probability, martingale differences and the distinction between stationarity and ergodicity. Appendix [C](../appendices/appendix-c.qmd#app-asymptotics) supplies supporting convergence results.
+
+| **Chapter** | **Topic** | **Guiding question** |
+| --- | --- | --- |
+| 16 | [Foundations of time-series analysis](chapter-16.qmd) | How do stationarity, innovations and linear dependence determine forecasts? |
+| 17 | [Linear time-series models](chapter-17.qmd) | How do AR, MA, ARMA and ARIMA representations describe and forecast temporal dynamics? |
+| 18 | [Chronological forecast validation](chapter-18.qmd) | How can predictive performance be assessed honestly with dependent observations? |
+| 19 | [Financial volatility and state-space models](chapter-19.qmd) | How do conditional variance and latent states evolve and how can they be estimated? |
+
+**Learning objectives.** By the end of this unit, the reader should be able to:
+
+-  Distinguish stationarity, serial dependence, innovations and ergodicity; derive autocovariance and forecast identities.
+
+-  Construct and interpret causal ARMA and integrated models, including their root conditions and residual diagnostics.
+
+-  Design chronological validation, compare forecasting methods and account for dependent forecast errors.
+
+-  Model conditional volatility and use state-space representations, Kalman filtering and smoothing to infer latent states.
+
+## Case-study reproducibility
+
+The Chapter 17 companion archive contains the empirical analysis scripts, historical datasets, pinned dependencies, numerical results and execution instructions. Extract the ZIP and run the scripts locally; the website build does not execute Python.
+
+- [Chapter 17 — historical GDP and CO₂ case studies](case-studies/chapter-17-reproducibility.zip) ([data appendix](../appendices/appendix-d.qmd)).
+
+Chapter 17 uses fixed historical snapshots; evaluation periods are retrospective, not untouched holdouts. Chapters 18 and 19 use analytical calculations or synthetic data, not live financial-market observations.

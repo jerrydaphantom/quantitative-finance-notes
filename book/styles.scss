@@ -22,3 +22,7 @@ $font-family-sans-serif: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI
 .qf-warning { --qf-accent: #CC6600; --qf-fill: #FFF8EB; }
 .qf-reminder { --qf-accent: #78838D; --qf-fill: #F4F5F6; }
 mjx-container[display="true"] { overflow-x: auto; overflow-y: hidden; max-width: 100%; padding: 0.3rem 0; }
+
+// The notes preserve the approved LaTeX statement numbers explicitly.
+// Suppress Quarto-generated duplicate theorem labels inside these boxes only.
+.semantic-box > p > .theorem-title { display: none; }
