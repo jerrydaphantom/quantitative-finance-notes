@@ -896,7 +896,7 @@ $$
 Under appropriate weak-dependence and moment conditions, consistency typically requires $L=L_N\to\infty$ with $L_N/N\to0$, subject to the rate conditions of the relevant consistency theorem. Then
 
 $$
-\widehat\operatorname{SE}(\overline d)=\sqrt{\widehat\Omega_d/N}.
+\widehat{\operatorname{SE}}(\overline d)=\sqrt{\widehat\Omega_d/N}.
 $$
 
 HAC *does not make* serial correlations smaller: it retains their estimated contribution to sampling uncertainty. Bartlett weighting and truncation control the noise introduced by estimating distant-lag autocovariances. Bandwidth must be appropriate to sample size and dependence structure; a convenient mechanical lag choice is not a substitute for diagnostics.
@@ -932,7 +932,7 @@ A large negative statistic favours A with our loss convention. A two-sided 5% la
 Let $N=200$, $\overline d=-0.04$ and $\widehat\Omega_d=0.16$. Then
 
 $$
-\widehat\operatorname{SE}(\overline d)=\sqrt{0.16/200}=0.0283,\qquad DM\approx-1.41.
+\widehat{\operatorname{SE}}(\overline d)=\sqrt{0.16/200}=0.0283,\qquad DM\approx-1.41.
 $$
 
 The two-sided normal p-value is approximately $0.16$. Model A has the smaller *sample* average loss, but we fail to reject equal expected loss at 5%. Failure to reject does not prove equality.
