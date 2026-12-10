@@ -15,7 +15,7 @@ This is a personal project of mine, strengthening what I have learnt in Cambridg
 | I | [Linear Regression and Statistical Inference](unit-01/overview.qmd) | 1–3 | Available |
 | II | [Statistical Learning](unit-02/overview.qmd) | 4–10 | Available |
 | III | [Markov Chains and Stochastic Processes](unit-03/overview.qmd) | 11–15 | Available |
-| IV | Time-Series Analysis | 16–19 | Forthcoming |
+| IV | [Time-Series Analysis](unit-04/overview.qmd) | 16–19 | Available |
 | V | Stochastic Calculus and Mathematical Finance | 20–24 | Forthcoming |
 | VI | Numerical Methods and Algorithms | 25 onward | Planned |
 
@@ -49,11 +49,23 @@ This is a personal project of mine, strengthening what I have learnt in Cambridg
 - [Chapter 14 — Martingales, Filtrations and Optional Stopping](unit-03/chapter-14.qmd)
 - [Chapter 15 — Brownian Motion](unit-03/chapter-15.qmd)
 
+## Unit IV — Time-Series Analysis
+
+[Unit overview](unit-04/overview.qmd)
+
+- [Chapter 16 — Foundations of Time-Series Analysis](unit-04/chapter-16.qmd)
+- [Chapter 17 — Linear Time-Series Models: AR, MA, ARMA and ARIMA](unit-04/chapter-17.qmd)
+- [Chapter 18 — Chronological Forecast Validation](unit-04/chapter-18.qmd)
+- [Chapter 19 — Financial Volatility and State-Space Models](unit-04/chapter-19.qmd)
+
+Chapter 17 historical case studies: [Download Python scripts, historical data and results (ZIP)](unit-04/case-studies/chapter-17-reproducibility.zip).
+
 ## Appendices
 
 - [Appendix A — Functional Analysis Refresher: Compact Self-Adjoint Spectral Theorem](appendices/appendix-a.qmd)
 - [Appendix B — Numerical Linear Algebra: QR and SVD](appendices/appendix-b.qmd)
 - [Appendix C — Probability Convergence and Asymptotic Distribution Theory](appendices/appendix-c.qmd)
+- [Appendix D — Historical Data for Chapter 17](appendices/appendix-d.qmd)
 
 ## Repository
 

@@ -1,0 +1,1435 @@
+---
+title: "Chapter 18 — Chronological Forecast Validation"
+number-sections: false
+---
+
+<span id="chap-chronological-forecast-validation"></span>
+
+**Motivation.** Chapter 17 developed models that generate forecasts. A small residual variance or a low information criterion does not establish predictive value. We now determine the forecast appropriate to a loss, quantify its uncertainty, and evaluate the entire forecasting procedure using only information available at each origin.
+
+**Scope.** The chapter connects conditional projection and linear filters to multi-step prediction, interval construction, chronological model selection, dependent-loss inference, probabilistic scoring and adaptation to structural change. The GDP case study provides a running example of how to distinguish exploratory evidence from independent evaluation.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 18.1 | Forecast optimality under squared, absolute and quantile losses. |
+| 18.2 | Multi-step forecasts and innovation-driven uncertainty. |
+| 18.3 | Prediction intervals, estimation uncertainty and residual bootstrap. |
+| 18.4 | Chronological windows, label maturity and nested validation. |
+| 18.5 | Paired losses, benchmark-relative skill and economic value. |
+| 18.6 | Long-run variance, HAC and predictive-accuracy inference. |
+| 18.7 | Distributional forecasts, proper scores and calibration. |
+| 18.8 | Structural breaks and adaptive estimation. |
+| 18.9 | A defensible forecasting research protocol. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** The forecast origin is $t$, the horizon is $h$, the available information is $\mathcal F_t$, and the forecast error is $e_{t+h\mid t}=X_{t+h}-\widehat X_{t+h\mid t}$. Retain the impulse-response coefficients $\psi_j$ of Chapter 17. Use $N$ for the number of evaluation origins, $W$ for window length, $L$ for the HAC truncation lag (distinct from the lag operator), and $\alpha$ for a quantile or significance level as specified. Loss differences are candidate minus comparator except for the explicitly defined Clark–West adjustment.
+
+## 18.1 Optimal forecasts, information and loss functions {#sec-forecast-optimality}
+
+### 18.1.1 Forecast origins and the available information
+
+Let $(X_t)_{t\ge0}$ be a stochastic process, and fix a forecast origin $t$ and horizon $h\ge1$. Its observed-history filtration is
+
+$$
+\mathcal F_t=\sigma(X_0,\ldots,X_t),\qquad
+ \mathcal F_s\subseteq\mathcal F_t\quad(s\le t).\tag{18.1}
+$$
+
+In finance, the actual information set can additionally contain contemporaneous prices, volumes, fundamentals and other covariates, provided each was truly available *by* time $t$. A forecast $a_{t,h}=\widehat X_{t+h\mid t}$ must be $\mathcal F_t$-measurable: dependence on an observation revealed after $t$ constitutes look-ahead bias. The information set should reflect publication lags, revisions and execution timing, not merely row order in a stored dataset.
+
+Given loss $\mathcal L(y,a)$, the ideal forecast minimises conditional risk:
+
+<span id="eq-18-risk"></span>
+
+$$
+a^*_{t,h}\in\underset{a\ \mathcal F_t\text{-measurable}}{\arg\min}
+ \mathbb{E}[\mathcal L(X_{t+h},a)\mid\mathcal F_t].\tag{18.2}
+$$
+
+The optimality claim is incomplete until both the information set and the loss are specified.
+
+### 18.1.2 Squared loss and conditional projection
+
+Theorem [14.1.9](../unit-03/chapter-14.qmd#res-ch14-projection) and Proposition [16.1.2](chapter-16.qmd#res-ch16-forecast) established the conditional-mean predictor. The conditional identity below quantifies the excess risk at each origin.
+
+::: {.semantic-box .qf-result #thm-ch18-projection}
+
+**Theorem 18.1.1 — $L^2$ projection identity.**
+
+ If $Y\in L^2$ and $\mathcal G\subseteq\mathcal F$ is a sub-$\sigma$-algebra, write $m=\mathbb{E}[Y\mid\mathcal G]$. For every square-integrable $\mathcal G$-measurable forecast $a$,
+
+<span id="eq-18-projection"></span>
+
+$$
+\mathbb{E}[(Y-a)^2\mid\mathcal G]
+ =\operatorname{Var}(Y\mid\mathcal G)+(m-a)^2.\tag{18.3}
+$$
+
+Consequently, the conditional mean $m$ is the unique conditional squared-error minimiser up to almost-sure equality.
+
+:::
+
+**Proof.**  Decompose $Y-a=(Y-m)+(m-a)$. Squaring and taking conditional expectation,
+
+$$
+\mathbb{E}[(Y-a)^2\mid\mathcal G]
+ =\mathbb{E}[(Y-m)^2\mid\mathcal G]+(m-a)^2
+ +2(m-a)\mathbb{E}[Y-m\mid\mathcal G].
+$$
+
+The cross term is integrable by Cauchy–Schwarz, so the conditional pull-out property applies. It vanishes because $\mathbb{E}[Y-m\mid\mathcal G]=0$. The first term is the conditional variance. Since $(m-a)^2\ge0$, equality at the minimum holds precisely when $a=m$ almost surely.
+
+∎
+
+Thus for squared loss,
+
+$$
+\boxed{\widehat X^*_{t+h\mid t}=\mathbb{E}[X_{t+h}\mid\mathcal F_t],\qquad
+ \min_a\mathbb{E}[(X_{t+h}-a)^2\mid\mathcal F_t]
+ =\operatorname{Var}(X_{t+h}\mid\mathcal F_t).}
+$$
+
+Even an optimal model cannot eliminate the future variation represented by the conditional variance. The other term in [(18.3)](#eq-18-projection) measures the penalty for a suboptimal point forecast.
+
+### 18.1.3 Orthogonality, optimal innovations and missed nonlinear signals
+
+For $e^*_{t+h\mid t}=X_{t+h}-\mathbb{E}[X_{t+h}\mid\mathcal F_t]$,
+
+<span id="eq-18-orthogonality"></span>
+
+$$
+\boxed{\mathbb{E}[e^*_{t+h\mid t}\mid\mathcal F_t]=0,
+ \qquad\mathbb{E}[e^*_{t+h\mid t}Z_t]=0}\tag{18.4}
+$$
+
+for every square-integrable $\mathcal F_t$-measurable $Z_t$ (the product is integrable by Cauchy–Schwarz). Indeed, the tower property gives $\mathbb{E}[e^*Z_t]=\mathbb{E}[Z_t\mathbb{E}(e^*\mid\mathcal F_t)]=0$. This is the Hilbert-space orthogonal projection interpretation of conditional expectation. Unlike ordinary linear regression, $L^2(\mathcal F_t)$ includes nonlinear functions of observed variables.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.1.1 — Squared-return diagnostic.**
+
+A return forecast has a small sample mean error and negligible sample error autocorrelation, but its population error covariance with $R_t^2$ is nonzero. It cannot be the conditional-mean optimum relative to information containing $R_t$. Assuming $R_t\in L^4$, since $R_t^2$ is $\mathcal F_t$-measurable, [(18.4)](#eq-18-orthogonality) requires $\mathbb{E}[e_{t+1\mid t}R_t^2]=0$. With $\mathbb{E}[e]=0$, nonzero covariance contradicts this requirement. Zero mean and no error autocorrelation are not sufficient. A finite-sample correlation, however, may be sampling noise and needs appropriate inference. Orthogonality does not require zero conditional variance.
+
+:::
+
+::: {.semantic-box .qf-example}
+
+**Example 18.1.2 — One-step AR(1) prediction.**
+
+For $X_{t+1}-\mu=\phi(X_t-\mu)+\varepsilon_{t+1}$ with $|\phi|<1$ and independent mean-zero future shocks,
+
+$$
+\widehat X_{t+1\mid t}=\mu+\phi(X_t-\mu),\qquad
+ e^*_{t+1\mid t}=\varepsilon_{t+1},\quad
+ \operatorname{Var}(e^*_{t+1\mid t}\mid\mathcal F_t)=\sigma^2.
+$$
+
+For $\mu=2$, $\phi=0.7$ and $X_t=4$, the forecast is $3.4$. Forecasting the unconditional mean $2$ instead adds $(3.4-2)^2=1.96$ to the conditional squared-error risk. This is a direct quantitative interpretation of [(18.3)](#eq-18-projection).
+
+:::
+
+### 18.1.4 Absolute loss, the conditional median and point masses
+
+The minimiser of $\mathbb{E}[|Y-a|\mid\mathcal F_t]$ is a *conditional median*, not necessarily the conditional mean. For an absolutely continuous conditional distribution with density $f_t$ and CDF $F_t$, define
+
+$$
+G(a)=\int_{-\infty}^{a}(a-y)f_t(y)\,dy
+       +\int_{a}^{\infty}(y-a)f_t(y)\,dy.
+$$
+
+Differentiating both integrals by Leibniz's rule yields
+
+<span id="eq-18-median-derivative"></span>
+
+$$
+G'(a)=\int_{-\infty}^{a}f_t(y)\,dy-\int_a^\infty f_t(y)\,dy
+ =2F_t(a)-1.\tag{18.5}
+$$
+
+Therefore $G'(a)=0$ at $F_t(a)=1/2$: the conditional *median*. The conditional mean, by contrast, minimises squared loss. If a distribution is symmetric they may coincide; they need not do so for skewed distributions.
+
+An *atom* (or *point mass*) at $x$ means $P(Y=x\mid\mathcal F_t)>0$. Atoms cause jumps in the CDF, so the equation $F_t(a)=1/2$ need not have a solution even when a median exists. For example, a two-point distribution with $P(Y=0)=0.8$, $P(Y=10)=0.2$ has mean $2$ and median $0$. For general integrable distributions, a conditional median $a$ satisfies
+
+<span id="eq-18-median-general"></span>
+
+$$
+\boxed{F_t(a^-)\le\tfrac12\le F_t(a),}\tag{18.6}
+$$
+
+which is equivalent to $P(Y<a\mid\mathcal F_t)\le1/2$ and $P(Y>a\mid\mathcal F_t)\le1/2$. The left and right derivatives are $2F_t(a^-)-1$ and $2F_t(a)-1$; the interval between them is the subdifferential of the convex absolute-loss objective. For the two-point example, mean $a=2$ has expected squared loss $16$ (versus $20$ at median $0$), while median $a=0$ has expected absolute loss $2$ (versus $3.2$ at mean $2$).
+
+### 18.1.5 Asymmetric pinball loss and conditional quantiles
+
+For $0<\alpha<1$ and forecast error $u=Y-a$, define the *pinball* or *check* loss
+
+::: {.semantic-box .qf-definition}
+
+**Definition 18.1.2 — Pinball loss.**
+
+<span id="eq-18-pinball"></span>
+
+$$
+\rho_\alpha(u)=u\bigl(\alpha-\mathbf 1_{\{u<0\}}\bigr)
+ =\begin{cases}\alpha u,&u\ge0\quad\text{(underprediction)},\\
+ (\alpha-1)u,&u<0\quad\text{(overprediction)}.
+ \end{cases}\tag{18.7}
+$$
+
+:::
+
+A larger $\alpha$ penalises underprediction more severely. At $\alpha=1/2$, $\rho_{1/2}(u)=|u|/2$ and the minimising forecast is a median. At $\alpha=0.9$, underprediction carries nine times the penalty per unit error of overprediction, pushing the optimum toward the 90th percentile.
+
+<span id="fig-18-pinball-slopes"></span>
+
+![](figures/figure_18.1_pinball_slopes.png){fig-alt="Figure 18.1 — pinball slopes"}
+
+**Figure 18.1.** Pinball loss as a function of the forecast error $u=Y-a$. The left slope is $-(1-\alpha)$ and the right slope is $\alpha$. Higher quantile levels punish underprediction more heavily. All three panels use the same scale.
+
+For a continuous conditional distribution the expected pinball loss is
+
+$$
+G_\alpha(a)=(1-\alpha)\int_{-\infty}^a(a-y)f_t(y)\,dy
++\alpha\int_a^\infty(y-a)f_t(y)\,dy.
+$$
+
+Differentiation gives $G_\alpha'(a)=(1-\alpha)F_t(a)-\alpha(1-F_t(a))=F_t(a)-\alpha$. If $F_t(a)<\alpha$, increasing $a$ reduces risk; if $F_t(a)>\alpha$, decreasing $a$ reduces risk. Hence the optimum satisfies $F_t(a)=\alpha$ when the CDF is continuous and strictly increasing. For integrable distributions, the left and right derivatives of the convex expected loss are $F_t(a^-)-\alpha$ and $F_t(a)-\alpha$, respectively. This follows by dominated convergence applied to the bounded one-sided difference quotients of pinball loss. The condition that the left derivative is nonpositive and the right derivative nonnegative is
+
+<span id="eq-18-quantile-general"></span>
+
+$$
+\boxed{F_t(a^-)\le\alpha\le F_t(a),}\tag{18.8}
+$$
+
+which permits jumps and nonunique quantiles.
+
+<span id="fig-18-pinball-quantile"></span>
+
+![](figures/figure_18.2_pinball_quantile.png){fig-alt="Figure 18.2 — pinball quantile"}
+
+**Figure 18.2.** Quantile optimality illustrated with a smooth conditional CDF. The expected pinball-loss derivative is $F_t(a)-\alpha$; it changes sign at the conditional $\alpha$-quantile $a^*$. For a CDF with atoms, use the interval condition [(18.8)](#eq-18-quantile-general) instead.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.1.3 — What the loss function selects.**
+
+For $P(Y=0)=0.8$ and $P(Y=10)=0.2$, squared loss selects the mean $2$; ordinary absolute loss selects the median $0$; and pinball loss at $\alpha=0.9$ selects the 90th quantile $10$, because $F(0)=0.8<0.9\le F(10)=1$.
+
+:::
+
+### 18.1.6 Conditional mean and volatility
+
+Consider $R_{t+1}=\sigma_{t+1}Z_{t+1}$, where $\sigma_{t+1}>0$ is $\mathcal F_t$-measurable and $Z_{t+1}$ is independent of $\mathcal F_t$, with mean zero and variance one. Then
+
+$$
+\boxed{\mathbb{E}[R_{t+1}\mid\mathcal F_t]=0,\qquad
+ \operatorname{Var}(R_{t+1}\mid\mathcal F_t)=\sigma_{t+1}^2.}\tag{18.9}
+$$
+
+The conditional mean is zero even though the expected magnitude depends on the conditional scale: $\mathbb{E}[|R_{t+1}|\mid\mathcal F_t]=\sigma_{t+1}\mathbb{E}|Z_{t+1}|$. If $Z$ is Gaussian, $\sigma_{t+1}=1\%$ gives an approximate 95% interval $\pm1.96\%$, while $\sigma_{t+1}=4\%$ gives $\pm7.84\%$; both have conditional expected return zero. Here the future scale was *assumed known* for exposition. In empirical financial data it must be forecast, motivating Chapter 19's conditional-volatility models.
+
+## 18.2 Multi-step forecasts and forecast-error variance {#sec-forecast-multistep}
+
+The optimal forecast depends on which shocks are known at its origin. Impulse responses from Chapter 17 separate known history from future variation.
+
+### 18.2.1 Causal linear representation
+
+Suppose $(X_t)$ is a covariance-stationary causal linear process with mean $\mu$ and
+
+<span id="eq-18-ma-infty"></span>
+
+$$
+\boxed{X_t=\mu+\sum_{j=0}^\infty\psi_j\varepsilon_{t-j},\qquad\psi_0=1,}\tag{18.10}
+$$
+
+where the $\psi_j$ are square summable and the shocks have mean zero and variance $\sigma^2$. To interpret the following expressions as *conditional* forecasts we assume additionally that future innovations have conditional mean zero and the appropriate conditional second moments given the information at the forecast origin. IID shocks independent of the past are sufficient. Merely being uncorrelated is not, in general, sufficient for the conditional-expectation claims.
+
+Equation [(18.10)](#eq-18-ma-infty) is the infinite moving-average or *MA($\infty$) representation* already established for causal AR and ARMA models in Sections [17.3](chapter-17.qmd#sec-ts-arp)–[17.4](chapter-17.qmd#sec-ts-arma). It is not necessarily an MA(1): a finite MA(1) has $\psi_0=1$, $\psi_1=\theta$ and $\psi_j=0$ for all $j\ge2$. A causal AR(1) instead has $\psi_j=\phi^j$ for every $j\ge0$; a causal ARMA(1,1) has $\psi_0=1$ and $\psi_j=\phi^{j-1}(\phi+\theta)$ for $j\ge1$.
+
+Causality and invertibility are distinct filter properties (Section [17.4](chapter-17.qmd#sec-ts-arma)). Recovery of the historical shocks from an infinite observed past requires invertibility or another suitable information assumption. With finite observed histories, initialisation or filtering may be needed.
+
+### 18.2.2 General $h$-step forecast and error
+
+Replace $t$ by $t+h$ in [(18.10)](#eq-18-ma-infty) and separate unknown future from available past shocks:
+
+$$
+X_{t+h}=\mu+\underbrace{\sum_{j=0}^{h-1}\psi_j\varepsilon_{t+h-j}}_{\text{future shocks}}
+ +\underbrace{\sum_{j=h}^\infty\psi_j\varepsilon_{t+h-j}}_{\text{known at origin }t}.
+$$
+
+Assume all shocks through $t$ are $\mathcal F_t$-measurable and future shocks have zero conditional means. Conditional expectation is an $L^2$ contraction, so it may pass through the $L^2$ limit of the partial sums. Thus
+
+<span id="eq-18-linear-forecast"></span>
+
+$$
+\boxed{\widehat X_{t+h\mid t}
+ =\mu+\sum_{j=h}^\infty\psi_j\varepsilon_{t+h-j}
+ =\mu+\sum_{k=0}^\infty\psi_{h+k}\varepsilon_{t-k}.}\tag{18.11}
+$$
+
+Subtracting yields
+
+<span id="eq-18-forecast-error"></span>
+
+$$
+\boxed{e_{t+h\mid t}=\sum_{j=0}^{h-1}\psi_j\varepsilon_{t+h-j}.}\tag{18.12}
+$$
+
+For independent future innovations of common variance $\sigma^2$ (or appropriate conditional uncorrelatedness with common conditional variance), cross-covariance terms vanish:
+
+<span id="eq-18-h-step-var"></span>
+
+$$
+\boxed{\operatorname{Var}(e_{t+h\mid t}\mid\mathcal F_t)
+ =\sigma^2\sum_{j=0}^{h-1}\psi_j^2.}\tag{18.13}
+$$
+
+This nondecreasing sum quantifies the uncertainty of *future innovations* for *known parameters*. The conditional information qualification matters: weak white noise by itself does not guarantee [(18.11)](#eq-18-linear-forecast) is a conditional-mean forecast with respect to an arbitrary larger $\mathcal F_t$.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.2.1 — Stationary AR(1) forecasts.**
+
+For $X_t-\mu=\phi(X_{t-1}-\mu)+\varepsilon_t$ with $|\phi|<1$,
+
+$$
+\begin{align}\widehat X_{t+h\mid t}&=\mu+\phi^h(X_t-\mu),\tag{18.14}\\
+ e_{t+h\mid t}&=\sum_{j=0}^{h-1}\phi^j\varepsilon_{t+h-j},\tag{18.15}\\
+ \operatorname{Var}(e_{t+h\mid t}\mid\mathcal F_t)
+ &=\sigma^2\sum_{j=0}^{h-1}\phi^{2j}
+ =\boxed{\sigma^2\frac{1-\phi^{2h}}{1-\phi^2}}.\tag{18.16}\end{align}
+$$
+
+As $h\to\infty$, the point forecast approaches $\mu$ and the error variance approaches the finite stationary variance $\sigma^2/(1-\phi^2)$. For $\phi$ close to one, convergence can be slow: finite asymptotic variance does not imply an interval has nearly stabilized at horizon twenty.
+
+:::
+
+::: {.semantic-box .qf-example}
+
+**Example 18.2.2 — Random-walk and ARMA(1,1) forecasts.**
+
+For the nonstationary random walk $X_t=X_{t-1}+\varepsilon_t$,
+
+$$
+\boxed{\widehat X_{t+h\mid t}=X_t,\qquad
+ e_{t+h\mid t}=\sum_{j=1}^h\varepsilon_{t+j},\qquad
+ \operatorname{Var}(e_{t+h\mid t})=h\sigma^2.}
+$$
+
+Its shocks permanently accumulate; the 95% Gaussian prediction half-width grows as $1.96\sigma\sqrt h$, rather than approaching a constant.
+
+For a causal ARMA(1,1),
+
+$$
+X_t-\mu=\phi(X_{t-1}-\mu)+\varepsilon_t+\theta\varepsilon_{t-1},\quad|\phi|<1,
+$$
+
+we have $\psi_0=1$ and $\psi_j=\phi^{j-1}(\phi+\theta)$ for $j\ge1$. With invertibility for recovery of the historical innovations,
+
+$$
+\begin{aligned}\widehat X_{t+1\mid t}&=\mu+\phi(X_t-\mu)+\theta\varepsilon_t,\\
+ \widehat X_{t+h\mid t}&=\mu+\phi^h(X_t-\mu)+\phi^{h-1}\theta\varepsilon_t,\quad h\ge2,\\
+ \operatorname{Var}(e_{t+h\mid t})&=\sigma^2\left[1+(\phi+\theta)^2\frac{1-\phi^{2(h-1)}}{1-\phi^2}\right],\quad h\ge2.\end{aligned}
+$$
+
+For $h=1$, the error variance is $\sigma^2$. These formulas can be implemented using the MA($\infty$) coefficients or directly by recursively substituting earlier forecasts into the ARMA recursion.
+
+:::
+
+<span id="fig-18-interval-horizon"></span>
+
+![](figures/figure_18.3_forecast_interval_halfwidth.png){fig-alt="Figure 18.3 — forecast interval halfwidth"}
+
+**Figure 18.3.** Gaussian 95% prediction-interval half-width for known-parameter stationary AR(1) ($\phi=0.8$) and a random walk (both $\sigma=1$). AR(1) uncertainty levels off; random-walk uncertainty increases like $\sqrt h$.
+
+### 18.2.3 Gaussian prediction intervals
+
+If the forecast error conditional on available information is Gaussian with variance $v_h$, a known-parameter central 95% interval is $\widehat X_{t+h\mid t}\pm1.96\sqrt{v_h}$. Stationary and integrated models can have identical one-step error variance but substantially different twenty-step intervals: stationary AR(1) has finite limiting error variance; a random walk has linearly increasing error variance. This difference is driven by the decay or permanence of shocks, not the accuracy of the one-step fit alone.
+
+## 18.3 Prediction intervals, parameter uncertainty and bootstrap simulation {#sec-forecast-uncertainty}
+
+Known-parameter intervals describe variation from future shocks. Fitted parameters introduce a distinct repeated-sampling uncertainty, which must be reflected in the construction and interpretation of intervals.
+
+### 18.3.1 Prediction intervals and conditional versus repeated-sampling claims
+
+A nominal $100(1-\alpha)\%$ *conditional* prediction interval $I_{t,h}=[L_{t,h},U_{t,h}]$, with endpoints based on $\mathcal F_t$, ideally satisfies
+
+::: {.semantic-box .qf-definition}
+
+**Definition 18.3.1 — Conditional prediction-interval coverage.**
+
+<span id="eq-18-conditional-coverage"></span>
+
+$$
+\Pr(X_{t+h}\in I_{t,h}\mid\mathcal F_t)=1-\alpha.\tag{18.17}
+$$
+
+:::
+
+If $X_{t+h}\mid\mathcal F_t\sim N(m_{t,h},v_{t,h})$ and the model parameters are known, the interval
+
+<span id="eq-18-gauss-interval"></span>
+
+$$
+\boxed{m_{t,h}\pm z_{1-\alpha/2}\sqrt{v_{t,h}}}\tag{18.18}
+$$
+
+has the stated conditional coverage (up to quantile rounding). Estimated parameters, misspecification, skewness and changing variance can make plug-in intervals miscalibrated. *Frequentist repeated-sampling coverage* averages over repeated training histories and future outcomes; exact repeated-sampling coverage does not imply exact coverage conditional on a specific realised training history and fixed unknown parameters.
+
+### 18.3.2 Innovation, parameter and model uncertainty
+
+Write the true conditional mean as $m_{t,h}(\eta)$ for unknown parameters $\eta$ and the feasible forecast as $m_{t,h}(\widehat\eta_t)$. The identity
+
+<span id="eq-18-uncertainty-decomp"></span>
+
+$$
+\boxed{X_{t+h}-m_{t,h}(\widehat\eta_t)
+ =[X_{t+h}-m_{t,h}(\eta)]
+ +[m_{t,h}(\eta)-m_{t,h}(\widehat\eta_t)]}\tag{18.19}
+$$
+
+separates future innovation error from error due to parameter estimation, *conditional on the assumed model family*. Model selection, structural changes and misspecification add risks that need not be captured by either term. Under the stipulated true conditional mean and an $\mathcal F_t$-measurable square-integrable fitted forecast, the two terms are orthogonal by [(18.4)](#eq-18-orthogonality), so their unconditional variances add. For other decompositions or approximate model forecasts, covariance terms must be checked. The contribution of parameter estimation also depends on whether one conditions on the realised training history or averages over repeated training histories.
+
+### 18.3.3 Random walk with estimated drift
+
+Suppose $X_t=X_{t-1}+\mu+\varepsilon_t$, where $\varepsilon_t\overset{\mathrm{iid}}\sim N(0,\sigma^2)$. Observe $n$ historical increments $D_i=X_i-X_{i-1}=\mu+\varepsilon_i$. The sample-mean drift estimator and its variance are
+
+$$
+\widehat\mu=\frac1n\sum_{i=1}^nD_i,
+ \qquad\operatorname{Var}(\widehat\mu)=\frac{\sigma^2}{n}.
+$$
+
+The feasible $h$-step forecast is $\widehat X_{n+h\mid n}=X_n+h\widehat\mu$. The forecast error is
+
+$$
+e_{n+h\mid n}=\sum_{j=1}^h\varepsilon_{n+j}-h(\widehat\mu-\mu).
+$$
+
+Because future innovations are independent of the $n$ historical increments,
+
+<span id="eq-18-drift-var"></span>
+
+$$
+\boxed{\operatorname{Var}(e_{n+h\mid n})
+ =\underbrace{h\sigma^2}_{\text{innovation uncertainty}}
+ +\underbrace{\frac{h^2\sigma^2}{n}}_{\text{drift-estimation uncertainty}}.}\tag{18.20}
+$$
+
+This is an exact *unconditional repeated-sampling variance*. With $n=100$, the one-step variance is $1.01\sigma^2$, whereas the twenty-step variance is $24\sigma^2$, not $20\sigma^2$. The extra term scales quadratically with the horizon because an error in the drift estimate accumulates at each projected step.
+
+If $\sigma^2$ is unknown, let $s^2=(n-1)^{-1}\sum_{i=1}^n(D_i-\widehat\mu)^2$. Under Gaussianity,
+
+<span id="eq-18-drift-t"></span>
+
+$$
+\boxed{\frac{X_{n+h}-(X_n+h\widehat\mu)}{s\sqrt{h+h^2/n}}\sim t_{n-1}.}\tag{18.21}
+$$
+
+The normal numerator is independent of the sample variance; the scaled variance has a chi-square distribution with $n-1$ degrees of freedom. Therefore, $X_n+h\widehat\mu\pm t_{n-1,1-\alpha/2}s\sqrt{h+h^2/n}$ has exact repeated-sampling coverage under the stated model. Conditioning on a fully realised historical sample changes the interpretation of parameter uncertainty.
+
+### 18.3.4 Delta-method propagation for AR(1) parameters
+
+The stationary AR(1) known-parameter forecast is $g_h(\mu,\phi)=\mu+\phi^h(X_t-\mu)$. For a fixed forecast origin $X_t$, its sensitivity vector is
+
+<span id="eq-18-delta-grad"></span>
+
+$$
+\nabla g_h(\mu,\phi)=\begin{pmatrix}1-\phi^h\\ h\phi^{h-1}(X_t-\mu)\end{pmatrix}.\tag{18.22}
+$$
+
+If $V$ approximates $\operatorname{Cov}(\widehat\mu,\widehat\phi)$ in matrix form, the first-order delta method (Theorem [7.5.10](../unit-02/chapter-07.qmd#thm-ch7-delta)) gives
+
+<span id="eq-18-delta-var"></span>
+
+$$
+\boxed{\operatorname{Var}\{g_h(\widehat\mu,\widehat\phi)-g_h(\mu,\phi)\}
+ \approx \nabla g_h^\top V\nabla g_h.}\tag{18.23}
+$$
+
+The sensitivity to the long-run mean approaches one as $h\to\infty$, while the sensitivity to $\phi$ depends on $h$ and $X_t-\mu$ and need not be monotone. Adding [(18.23)](#eq-18-delta-var) to innovation variance is a *model-based approximation*, not a general exact identity: estimation errors, origin states and future shocks can be dependent under alternative sampling regimes.
+
+### 18.3.5 Confidence intervals, prediction intervals and non-Gaussian quantiles
+
+A confidence interval for $m_{t,h}=\mathbb{E}[X_{t+h}\mid\mathcal F_t]$ quantifies estimation uncertainty about the conditional mean. A prediction interval for $X_{t+h}$ must also account for variability around that mean and is therefore typically wider. A Gaussian symmetric interval is inappropriate if predictive tails are materially asymmetric or heavy. A general central interval uses conditional quantiles
+
+<span id="eq-18-quantile-interval"></span>
+
+$$
+\boxed{I_{t,h}=[q_{\alpha/2}(t,h),q_{1-\alpha/2}(t,h)]},
+ \quad q_\gamma=\inf\{x:F_{t,h}(x)\ge\gamma\}.\tag{18.24}
+$$
+
+With a correct continuous predictive CDF it has nominal conditional coverage. With atoms, the coverage may differ from exact equality. Conditional quantiles can be estimated by the pinball loss derived in Section [18.1](#sec-forecast-optimality).
+
+### 18.3.6 Residual bootstrap: an analytically verifiable simulation {#sec-18-residual-bootstrap}
+
+A *residual bootstrap* substitutes resampling from fitted innovations for an assumed parametric innovation distribution. Under a credible IID-innovation model, define $\widehat\varepsilon_i=D_i-\widehat\mu$. These empirical residuals approximate the unknown innovation law. Draw them *with replacement*, meaning a residual may appear repeatedly in a bootstrap sample. For time-series observations with residual serial dependence, resampling raw rows independently generally breaks their time structure; a residual bootstrap that assumes IID shocks also requires credible innovation diagnostics.
+
+Two distinct simulation targets must be kept separate:
+
+1.  **Future shocks only.** Keep $\widehat\mu$ fixed and independently sample $h$ residuals $\varepsilon^*_{n+1},\ldots,\varepsilon^*_{n+h}$. Use $e_h^*=\sum_{j=1}^h\varepsilon^*_{n+j}$. This approximates the known-parameter innovation variance $h\sigma^2$.
+
+2.  **Future shocks and re-estimation.** Independently resample $n$ historical residuals and set $D_i^*=\widehat\mu+\varepsilon_i^*$. Refit $\widehat\mu^*=n^{-1}\sum_iD_i^*$, separately resample $h$ future residuals, and calculate
+
+    <span id="eq-18-bootstrap-error"></span>
+
+    $$
+    \boxed{e_h^*=\sum_{j=1}^h\varepsilon_{n+j}^*
+     +h(\widehat\mu-\widehat\mu^*).}\tag{18.25}
+    $$
+
+    This mimics both terms of the true repeated-sampling forecast error and should reproduce $\sigma^2(h+h^2/n)$ approximately.
+
+Resampling innovations is a Monte Carlo simulation: we run many independent pseudo-experiments to approximate the sampling distribution. A bootstrap that holds estimated parameters fixed and a bootstrap that re-estimates them answer different uncertainty questions.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.3.1 — Residual bootstrap for estimated drift.**
+
+Initialise the pseudorandom generator with seed `20261118` to make the historical simulation and subsequent bootstrap draws reproducible. The seed has no statistical significance. Generate $n=100$ increments using true $\mu=0.2$, $\sigma=1$, $X_0=0$. The simulated historical sample gives $\widehat\mu=0.1659$, $s=1.1353$, $X_{100}=16.5949$. The 20-step forecast is $X_{100}+20\widehat\mu=19.914$. Run $B=30{,}000$ bootstrap replicates independently resampling historical and future residuals in the two schemes above. Results are as follows.
+
+<span id="tab-18-bootstrap"></span>
+
+**Table 18.1.** Bootstrap standard deviations and analytic comparison.
+
+| **$h$** | **Future only** | **Refit drift** | **Plug-in SD** |
+| --- | --- | --- | --- |
+| $1$ | 1.126 | 1.138 | 1.141 |
+| $20$ | 5.080 | 5.519 | 5.562 |
+
+The analytical plug-in column uses $s\sqrt{h+h^2/n}$. Its proximity to the bootstrap SD is a useful numerical check on the implementation. Bootstrap percentile intervals for the future *observations*, obtained by adding the refitted-error quantiles to the feasible forecasts, were approximately $[14.576,19.153]$ at $h=1$ and $[9.117,30.622]$ at $h=20$. The table and Figure [18.4](#fig-18-residual-bootstrap) are reproduced by `script_18.1_forecast_uncertainty.py`; the archived original plots use a different Monte Carlo draw order.
+
+:::
+
+<span id="fig-18-residual-bootstrap"></span>
+
+![](figures/figure_18.4_bootstrap_drift_comparison.png){fig-alt="Figure 18.4 — bootstrap drift comparison"}
+
+**Figure 18.4.** Numerically verified residual bootstrap. The future-only distribution omits drift-estimation uncertainty; the re-estimated-drift distribution is wider, especially at horizon twenty. Dash-dotted curve: Gaussian approximation using $s^2(h+h^2/n)$. The horizon-one future-only distribution is discrete because it resamples individual empirical residuals. The complete Python script and simulation outputs accompany this edition.
+
+A model can be more complicated than this simple random walk. The same logic applies to fitting an ARMA model, extracting credible innovations, drawing pseudo-series from the fitted process, refitting each pseudo-series and computing the forecast statistic of interest. The independence assumption belongs to the *innovations*, not necessarily to the observed level series. If the fitted residuals have substantial autocorrelation or conditional heteroskedasticity, IID-residual resampling can misrepresent uncertainty.
+
+### 18.3.7 Testing calibration: coverage versus sharpness
+
+Given strictly out-of-sample intervals $[L_i,U_i]$ and later realised outcomes $X_i$, empirical coverage and average width are
+
+<span id="eq-18-interval-coverage"></span>
+
+$$
+\boxed{\widehat c=\frac1N\sum_{i=1}^N\mathbf1_{\{L_i\le X_i\le U_i\}},
+ \qquad \widehat w=\frac1N\sum_{i=1}^N(U_i-L_i).}\tag{18.26}
+$$
+
+A nominal 95% interval achieving only 82% coverage in 100 test cases is suggestive of undercoverage, but does not alone diagnose the cause: neglected parameter error, heavy tails, heteroskedasticity, regime shifts and selection bias are possibilities. Conversely, intervals made arbitrarily wide can achieve excellent coverage but provide little information. Hence we evaluate *calibration* (appropriate coverage) together with *sharpness* (informative width), and examine conditional coverage across time periods and regimes. Detailed proper scoring rules follow in Section [18.7](#sec-18-distributional-calibration).
+
+::: {.semantic-box .qf-example}
+
+**Example 18.3.2 — Why long-horizon drift uncertainty matters.**
+
+An analyst with $n=100$ historical increments uses $v_h=h\widehat\sigma^2$ at horizons 1 and 20. The analyst has ignored error in the fitted drift. From [(18.20)](#eq-18-drift-var), the correct repeated-sampling target is $\sigma^2(h+h^2/100)$: at $h=1$ it is $1.01\sigma^2$, while at $h=20$ it is $24\sigma^2$. The omitted contribution grows like $h^2$, and is therefore relatively much more important at longer horizons. This calculation is about repeated-sampling forecast-error variance, not a claim that historical uncertainty remains random after conditioning on the realised sample with fixed unknown parameters.
+
+:::
+
+## 18.4 Rolling windows, expanding windows and chronological cross-validation {#sec-chronological-validation}
+
+### 18.4.1 Forecasting procedures and empirical risk
+
+An out-of-sample exercise must evaluate a complete forecasting *procedure*, not merely a single coefficient vector. Let $\mathcal D_t$ denote all observations *eligible and available* at historical forecast origin $t$; let $\mathcal A$ include the declared transformations, hyperparameter-selection rule and parameter estimator. Write
+
+<span id="eq-18-walkforward-procedure"></span>
+
+$$
+\widehat\eta_t=\mathcal A(\mathcal D_t),\qquad
+ \widehat X_{t+h\mid t}=m_h(\mathcal F_t;\widehat\eta_t),\qquad
+ e_{t+h\mid t}=X_{t+h}-\widehat X_{t+h\mid t}.\tag{18.27}
+$$
+
+Given forecast origins $\mathcal O$, a squared-error backtest reports
+
+<span id="eq-18-walkforward-risk"></span>
+
+$$
+\widehat R_h=\frac{1}{|\mathcal O|}\sum_{t\in\mathcal O}
+ (X_{t+h}-\widehat X_{t+h\mid t})^2,\qquad
+ \operatorname{RMSE}_h=\sqrt{\widehat R_h}.\tag{18.28}
+$$
+
+Every forecast, including all inputs used to construct it, must be reproducible from $\mathcal F_t$. Evaluating models at different origins, or evaluating one model at horizon $1$ and another at horizon $3$, does not provide a like-for-like comparison.
+
+### 18.4.2 Estimation and forecast indices
+
+For a model fitted at origin $t$, the estimation equations are indexed by $s$:
+
+<span id="eq-18-ar-indexing"></span>
+
+$$
+X_s-\widehat\mu_t=\widehat\phi_t(X_{s-1}-\widehat\mu_t)
+ +\widehat\varepsilon_s.\tag{18.29}
+$$
+
+Here *$s$ indexes rows of the estimation sample*, whereas $t$ is the *forecast origin*, which determines which dataset and fitted parameters are available. For example, at $t=100$ we can fit AR(1) on $(X_1,\ldots,X_{100})$ using equations indexed by $s=2,\ldots,100$. We obtain $\widehat\mu_{100}$ and $\widehat\phi_{100}$, and forecast
+
+$$
+\widehat X_{101\mid100}=\widehat\mu_{100}
+ +\widehat\phi_{100}(X_{100}-\widehat\mu_{100}).
+$$
+
+### 18.4.3 Expanding windows and rolling windows
+
+An expanding-window estimator uses all eligible observations up to its origin,
+
+$$
+\mathcal D_t^{\mathrm{exp}}=\{X_1,\ldots,X_t\},
+$$
+
+whereas a rolling window of length $W$ uses
+
+<span id="eq-18-rolling-window"></span>
+
+$$
+\mathcal D_t^{(W)}=\{X_{t-W+1},\ldots,X_t\}.\tag{18.30}
+$$
+
+For a one-step forecast with a six-observation initial window, an expanding procedure first uses 1–6 to forecast 7, then 1–7 to forecast 8, then 1–8 to forecast 9. A rolling procedure uses 1–6, then 2–7, then 3–8. The charts show the temporal ordering; in an AR model each window supplies the usable lagged-observation rows.
+
+<span id="fig-18-rolling-expanding"></span>
+
+![](figures/figure_18.5_rolling_expanding.png){fig-alt="Figure 18.5 — rolling expanding"}
+
+**Figure 18.5.** Top: expanding-window rolling-origin forecasts. Bottom: rolling-window forecasts with fixed $W=6$. At each origin the orange observation is in the future and must not influence fitting or preprocessing.
+
+If $X_i\overset{\mathrm{iid}}{\sim} N(\mu,\sigma^2)$, the expanding sample mean has variance $\sigma^2/t$, decreasing as the training sample grows. A fixed-width rolling mean has variance $\sigma^2/W$. Expanding windows can estimate stable parameters more precisely, but may retain data from obsolete regimes; rolling windows can adapt, at the cost of more variable estimation. The best choice depends on the forecasting environment and should itself be selected with time-respecting validation.
+
+### 18.4.4 Refitting and window policies
+
+One possible policy is: *refit the same model family at every forecast origin*. For instance, fit AR(1) through $t=100$, producing $(\widehat\mu_{100},\widehat\phi_{100})$ for $X_{101}$, then refit through 101, producing $(\widehat\mu_{101},\widehat\phi_{101})$ for $X_{102}$.
+Other legitimate policies are possible. One could keep the estimated parameters fixed across an evaluation block, refit every fifth or twentieth observation, or refit a fixed-width rolling window daily. The *window policy*, *refitting frequency*, and *model/hyperparameter-selection policy* are distinct experimental choices. A walk-forward backtest evaluates whichever policy would actually have been followed in deployment.
+
+### 18.4.5 Point-in-time preprocessing and leakage
+
+Random $K$-fold cross-validation from Section [6.2](../unit-02/chapter-06.qmd#sec-kfold) is suitable only when the sampling and evaluation assumptions justify those folds. This often fails for forecasting because a training fold can contain values released *after* a test forecast origin, and serially dependent neighbouring observations may be unusually similar. Random folds can be appropriate for certain retrospective interpolation problems, but not as the default evaluation of a historical forecasting rule.
+
+Leakage is not limited to directly training on future target values. If a feature $Z_s$ is standardised using a mean and standard deviation computed from *all* dates, the transformed historical value already incorporates future observations. At origin $t$, instead compute $\widehat\mu_{Z,t}$ and $\widehat\sigma_{Z,t}$ from eligible training data and transform with those fitted quantities. The same rule applies to imputation, PCA, feature selection, learned seasonal transforms, probability calibration, and outlier thresholds. Data such as GDP can later be revised; a genuine point-in-time forecast may require a historical *vintage* rather than a contemporary database with historically dated rows.
+
+### 18.4.6 Label maturity and overlapping financial outcomes
+
+Consider the $h$-period forward log-return target
+
+<span id="eq-18-forward-return"></span>
+
+$$
+Y_s^{(h)}=\log P_{s+h}-\log P_s.\tag{18.31}
+$$
+
+Even if features are dated $s$, this training label cannot exist before $P_{s+h}$ becomes available. At forecast origin $T$ and with immediate price publication, it is eligible only when
+
+<span id="eq-18-mature-label"></span>
+
+$$
+s+h\le T,\qquad\text{hence }s\le T-h.\tag{18.32}
+$$
+
+For $h=3$ and $T=100$, a record with feature timestamp $s=99$ uses $P_{102}$ and must not enter training. The latest eligible timestamp is $\boxed{s=97}$. Calling this a “one-day-ahead” test because we issue predictions daily is also wrong: the *target horizon* is three days.
+
+Overlapping targets share outcomes, which may induce dependence in errors and losses even when leakage is absent. As in Section [6.6.2](../unit-02/chapter-06.qmd#sec-purge), some blocked and event-based financial validations use *purging* to exclude training examples whose target-information windows overlap forbidden test windows, and *embargoes* for additional boundary protection. These are safeguards for a defined information overlap, not a substitute for point-in-time reasoning; a correctly implemented forward-only procedure already respects historical order.
+
+### 18.4.7 Nested chronological validation {#sec-18-nested-chronological}
+
+Extending Section [6.4.2](../unit-02/chapter-06.qmd#sec-nested-cv) to chronological data, nested validation answers two different questions: *Which model or hyperparameters should be selected?* and *How well does the entire selection procedure forecast new outcomes?* In the first outer split below, observations 1–60 form the *outer training set*; observations 61–70 form its later *outer test set*. The *inner* training/validation folds are both located *inside* 1–60:
+
+ 
+
+1.  Fit candidate AR orders (and window lengths if required) to 1–40, and compare their forecasts on 41–50.
+ 
+
+2.  Repeat: fit candidates to 1–50 and validate on 51–60. Combine losses across the inner validation folds using the same forecast targets and metric.
+ 
+
+3.  Choose the configuration with the best permitted *inner* score. Then refit that chosen configuration using the full eligible outer training sample 1–60.
+ 
+
+4.  Forecast 61–70 without changing hyperparameter choices based on what happens in that outer test block. Parameter updates as new outer observations arrive are allowed *only if* this refitting policy was specified in advance.
+
+<span id="fig-18-nested-chronological"></span>
+
+![](figures/figure_18.6_nested_chronological.png){fig-alt="Figure 18.6 — nested chronological"}
+
+**Figure 18.6.** Nested chronological validation. The blue inner validation blocks lie *within* the teal outer training period 1–60, and the later orange block 61–70 is reserved for testing the complete selection procedure. 
+
+For example, inner RMSEs $0.91,0.83,0.87$ for AR(1), AR(2), AR(3) would select AR(2). Refit AR(2) on 1–60 before evaluating 61–70. A second outer split could train through 70, re-run its own inner selection, and evaluate 71–80. The selected AR order may change between outer splits; the thing being evaluated is the *selection rule*. This is different from choosing one fixed model by repeatedly peeking at all test periods.
+
+::: {.semantic-box .qf-warning}
+
+**Caution – Adaptive reuse of outer test data.** After inspecting poor AR(2) performance on the supposed outer test 61–70, a researcher adds AR(4) to the candidate list and reruns the analysis. Even if AR(4) is never directly estimated using observations 61–70, those observations have *influenced model design*. They are no longer untouched test data, and treating their new score as an independent final evaluation creates adaptive selection bias. A separate later holdout, if available, can evaluate the finalised procedure. The same warning applies to our retrospective model refinement in the CO$_2$ study in Section [17.13](chapter-17.qmd#sec-ch17-co2-case).
+
+:::
+
+## 18.5 Forecast losses, benchmarks and comparative predictive performance {#sec-forecast-loss-benchmarks}
+
+### 18.5.1 Paired forecasts and losses
+
+For a common horizon $h$ and identical forecast origins $\mathcal O=\{t_1,\ldots,t_N\}$, define $e_{i}=X_{t_i+h}-\widehat X_{t_i+h\mid t_i}$. The empirical risk of a forecasting procedure under loss $\ell$ is
+
+<span id="eq-18-loss-empirical"></span>
+
+$$
+\widehat R_h=\frac1N\sum_{i=1}^N\ell(X_{t_i+h},\widehat X_{t_i+h\mid t_i}).\tag{18.33}
+$$
+
+The loss function must match the decision problem. Comparing different target dates or horizons introduces changes in evaluation difficulty unrelated to model quality.
+
+### 18.5.2 MSE, RMSE, MAE and percentage-error caveats
+
+For squared-error and absolute-error loss,
+
+<span id="eq-18-forecast-metrics"></span>
+
+$$
+\operatorname{MSE}=\frac1N\sum_i e_i^2,\qquad
+ \operatorname{RMSE}=\sqrt{\frac1N\sum_i e_i^2},\qquad
+ \operatorname{MAE}=\frac1N\sum_i |e_i|.\tag{18.34}
+$$
+
+MSE penalises large errors quadratically; RMSE shares the target variable's units and ranks models exactly as MSE on a common sample. Absolute loss is less sensitive to a single extreme observation. By Section [18.1](#sec-forecast-optimality), conditional mean predictions minimize expected squared error, whereas conditional median predictions minimize expected absolute error; they are *not* simply interchangeable scoring conventions.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.5.1 — Comparison of squared and absolute losses.**
+
+Model A has errors $(1,1,1,1,8)$ and Model B has $(2,2,2,2,2)$. Then $\mathrm{MAE}_A=2.4$, $\mathrm{MAE}_B=2$, but $\mathrm{MSE}_A=13.6$, $\mathrm{MSE}_B=4$. The single large error is far more consequential under squared loss. A lower RMSE need not correspond to a financially preferable trading policy, because risk preferences and execution costs may create a different loss function.
+
+:::
+
+Mean absolute percentage error is
+
+$$
+\operatorname{MAPE}=\frac{100}{N}\sum_i\left|\frac{e_i}{X_{t_i+h}}\right|.
+$$
+
+MAPE is undefined for zero realisations and unstable for realisations close to zero. Signed near-zero financial returns are therefore a poor application. For example, predicting $0.002$ when the realization is $0.001$ has absolute error only $0.001$ but MAPE $100\%$ for that observation.
+
+### 18.5.3 Benchmarks and relative forecast skill
+
+An RMSE value has little meaning in isolation. Possible benchmarks include the historically available mean for an approximately stationary series, a random-walk last-value forecast for persistent levels, a seasonal-naive forecast for seasonal data, or a zero-return forecast for financial returns. The benchmark must use the *same forecast origins, horizon and information availability*. Let candidate $A$ and benchmark $0$ have errors $e_{A,i}$ and $e_{0,i}$. Provided the benchmark squared-error sum is positive, the out-of-sample $R^2$ is
+
+::: {.semantic-box .qf-definition}
+
+**Definition 18.5.1 — Out-of-sample coefficient of determination.**
+
+<span id="eq-18-oos-r2"></span>
+
+$$
+R^2_{\mathrm{OOS}}=1-
+ \frac{\sum_i e_{A,i}^2}{\sum_i e_{0,i}^2}
+ =1-\frac{\mathrm{MSE}_A}{\mathrm{MSE}_0}.\tag{18.35}
+$$
+
+:::
+
+Positive values favour the candidate under MSE; negative values mean the benchmark did better. Unlike classical in-sample OLS $R^2$ with an intercept, out-of-sample $R^2$ can be arbitrarily negative.
+
+### 18.5.4 Worked GDP forecast comparison from Chapter 17
+
+In the 39-quarter GDP teaching evaluation of Section [17.12](chapter-17.qmd#sec-ch17-gdp-case), approximate out-of-sample RMSEs were $0.8036$ (mean-only), $0.7082$ (AR(1)), $0.6774$ (AR(2)) and $0.6845$ (ARMA(1,1)). For AR(2) relative to mean-only,
+
+$$
+R^2_{\mathrm{OOS}}\approx1-\frac{0.6774^2}{0.8036^2}\approx0.289.
+$$
+
+This represents roughly a $29\%$ reduction in *mean squared* forecast error, whereas the relative RMSE reduction is approximately $1-0.6774/0.8036\approx15.7\%$. These percentages are different because of the square root. The small AR(2)-versus-ARMA(1,1) difference, limited test sample and previously discussed exploratory model comparisons preclude claiming established superior future predictive ability.
+
+### 18.5.5 Forecast accuracy and economic value
+
+A signal converted into positions $w_t$ produces net profit-and-loss of the form
+
+<span id="eq-18-pnl-forecast"></span>
+
+$$
+\operatorname{PnL}^{\mathrm{net}}_{t+1}=w_tR_{t+1}-C_t(w_t,w_{t-1}),\tag{18.36}
+$$
+
+where $C_t$ includes applicable fees, spreads, slippage, market impact and other execution costs. Lower RMSE does *not* automatically imply positive expected PnL, improved risk-adjusted returns or a viable position-sizing policy. Forecast accuracy, risk management and economic usefulness are distinct empirical questions. The same distinction applies when evaluating calibrated win-probability models against betting profitability.
+
+### 18.5.6 Time variation, robustness and dependence
+
+The loss sequence $\ell_t$ should be examined over time rather than reduced to an average alone. A model can be better in calm markets and worse in volatile markets, with one average concealing the difference. Comparison by regimes requires defining any *decision-time* regime from information available then; classifying historical signals using future realised volatility and pretending that category was known in advance introduces leakage.
+
+Even correct multi-step forecasts can have dependent errors. For a random walk $X_t=X_{t-1}+\varepsilon_t$ with IID innovations, two adjacent two-step errors are
+
+$$
+e_{t+2\mid t}=\varepsilon_{t+1}+\varepsilon_{t+2},\quad
+ e_{t+3\mid t+1}=\varepsilon_{t+2}+\varepsilon_{t+3},
+$$
+
+with $\operatorname{Cov}(e_{t+2\mid t},e_{t+3\mid t+1})=\sigma^2$. Shared innovations can induce dependent squared losses, so a conventional IID standard error for average loss differences may be incorrect. Section [18.6](#sec-forecast-comparison-dm) establishes the appropriate long-run-variance framework.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.5.2 — RMSE versus claims.**
+
+Model A has daily-return RMSE $0.018$ and Model B, a zero-return benchmark, has RMSE $0.020$. The relative RMSE reduction is $10\%$; the MSE reduction is $1-(0.018/0.020)^2=19\%$. But Model A might perform poorly in volatile markets and its expected loss advantage may be statistically uncertain. If it also generates frequent trades, costs may eliminate any trading profits. A lower average error does not establish *robustness*, *statistical significance* or *economic profitability*.
+
+:::
+
+## 18.6 Statistical comparison of forecast performance {#sec-forecast-comparison-dm}
+
+Differences in historical scores are estimates of differences in expected loss. Serial dependence affects their sampling variability, motivating a long-run variance rather than an IID standard error.
+
+### 18.6.1 Paired loss differentials and hypotheses
+
+Suppose Models A and B forecast the *same* outcomes at the *same* origins and horizon. Write squared-error losses $\ell_{A,t}=e_{A,t}^2$ and $\ell_{B,t}=e_{B,t}^2$, or choose another prespecified loss consistently. Define
+
+::: {.semantic-box .qf-definition}
+
+**Definition 18.6.1 — Paired loss differential.**
+
+<span id="eq-18-loss-differential"></span>
+
+$$
+d_t=\ell_{A,t}-\ell_{B,t},\qquad
+ \overline d=\frac1N\sum_{t=1}^N d_t.\tag{18.37}
+$$
+
+:::
+
+Under this sign convention $d_t<0$ favours A; under squared error, $\overline d=\operatorname{MSE}_A-\operatorname{MSE}_B$. Define $\mu_d=\mathbb{E}[d_t]$, assuming a stable unconditional expected differential. A common test asks
+
+<span id="eq-18-dm-null"></span>
+
+$$
+H_0:\mu_d=0\qquad\text{against}\qquad H_1:\mu_d\ne0,\tag{18.38}
+$$
+
+whereas a one-sided test that A has lower expected loss has alternative $\mu_d<0$. Equality of *expected losses* is not equality of the two forecasts for every observation.
+
+### 18.6.2 Exact variance of a dependent sample mean
+
+Let $(d_t)$ be covariance-stationary with $\gamma_d(k)=\operatorname{Cov}(d_t,d_{t-k})$. By expanding the variance of a sum,
+
+$$
+\operatorname{Var}(\overline d)=\frac1{N^2}\sum_{t=1}^N\sum_{s=1}^N\operatorname{Cov}(d_t,d_s).
+$$
+
+There are $N$ pairs at lag zero and $2(N-k)$ ordered pairs at lag $k\ge1$. Thus
+
+<span id="eq-18-dependent-mean-var"></span>
+
+$$
+\boxed{\operatorname{Var}(\overline d)=\frac1N\left[
+ \gamma_d(0)+2\sum_{k=1}^{N-1}
+ \left(1-\frac{k}{N}\right)\gamma_d(k)\right].}\tag{18.39}
+$$
+
+For IID differentials all nonzero-lag autocovariances vanish, yielding $\gamma_d(0)/N$. Positive autocovariances *increase* sample-mean variance relative to the zero-autocorrelation formula if their weighted sum is positive. Informally, correlated observations provide fewer independent-equivalent pieces of information.
+
+### 18.6.3 Long-run variance and a dependent-data central limit theorem
+
+Under absolute summability of the autocovariances, the following limit exists.
+
+::: {.semantic-box .qf-definition #def-ch18-long-run}
+
+**Definition 18.6.2 — Long-run variance.**
+
+For a weakly stationary loss-differential process with $\sum_{k\in\mathbb Z}|\gamma_d(k)|<\infty$, define
+
+<span id="eq-18-long-run-variance"></span>
+
+$$
+\Omega_d=\gamma_d(0)+2\sum_{k=1}^\infty\gamma_d(k).\tag{18.40}
+$$
+
+:::
+
+By [(18.39)](#eq-18-dependent-mean-var), extend the summands to all positive integers using $(1-k/N)_+$. Dominated convergence for the absolutely summable sequence $\gamma_d(k)$ yields
+
+$$
+N\operatorname{Var}(\overline d)\longrightarrow\gamma_d(0)+2\sum_{k=1}^{\infty}\gamma_d(k)=\Omega_d.
+$$
+
+This is also $2\pi f_d(0)$ by the spectral-density definition in Section [17.4](chapter-17.qmd#sec-ts-arma): the sample mean is governed by the zero-frequency component. Absolute summability alone does not imply a central limit theorem. If a suitable dependent-data CLT holds (quoted here),
+
+<span id="eq-18-hac-clt"></span>
+
+$$
+\sqrt N(\overline d-\mu_d)\xrightarrow{d}N(0,\Omega_d),
+ \qquad\operatorname{SE}(\overline d)\approx\sqrt{\Omega_d/N}.\tag{18.41}
+$$
+
+The adjective *long-run* means that the variance governs the behaviour of the sample mean over long sequences. It does *not* mean autocorrelations are ignored or that we expect a correction to eliminate them. Even though individual autocovariances may decay as lag increases, their *sum* can materially affect uncertainty.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.6.1 — A different standard error.**
+
+Suppose $\gamma_d(0)=1$, $\gamma_d(1)=0.4$, and all higher autocovariances vanish. Then $\Omega_d=1.8$. With $N=100$, the IID standard error would be $0.100$, whereas the dependence-adjusted asymptotic value is $\sqrt{1.8/100}=0.134$. The observed mean $\overline d$ is unchanged; we have corrected our uncertainty assessment.
+
+:::
+
+### 18.6.4 Newey–West HAC estimation
+
+The unknown long-run variance requires estimation. Define the sample lag-$k$ autocovariance
+
+<span id="eq-18-sample-autocov"></span>
+
+$$
+\widehat\gamma_d(k)=\frac1N\sum_{t=k+1}^N
+ (d_t-\overline d)(d_{t-k}-\overline d).\tag{18.42}
+$$
+
+A heteroskedasticity-and-autocorrelation-consistent (HAC) estimator accounts for dependence in the sampling variance. The Bartlett-weighted form is the Newey–West estimator.
+
+::: {.semantic-box .qf-definition}
+
+**Definition 18.6.3 — Bartlett HAC estimator.**
+
+For an integer bandwidth $0\le L<N$, define
+
+<span id="eq-18-newey-west"></span>
+
+$$
+\widehat\Omega_d=\widehat\gamma_d(0)
+ +2\sum_{k=1}^{L}\left(1-\frac{k}{L+1}\right)\widehat\gamma_d(k),\tag{18.43}
+$$
+
+:::
+
+Under appropriate weak-dependence and moment conditions, consistency typically requires $L=L_N\to\infty$ with $L_N/N\to0$, subject to the rate conditions of the relevant consistency theorem. Then
+
+$$
+\widehat\operatorname{SE}(\overline d)=\sqrt{\widehat\Omega_d/N}.
+$$
+
+HAC *does not make* serial correlations smaller: it retains their estimated contribution to sampling uncertainty. Bartlett weighting and truncation control the noise introduced by estimating distant-lag autocovariances. Bandwidth must be appropriate to sample size and dependence structure; a convenient mechanical lag choice is not a substitute for diagnostics.
+
+### 18.6.5 Diebold–Mariano equal-predictive-accuracy test
+
+::: {.semantic-box .qf-result #res-ch18-dm}
+
+**Proposition 18.6.4 — Diebold–Mariano null limit.**
+
+Under $H_0:\mu_d=0$, assume the CLT in [(18.41)](#eq-18-hac-clt), $0<\Omega_d<\infty$ and $\widehat\Omega_d\xrightarrow{P}\Omega_d$. Then
+
+<span id="eq-18-dm-stat"></span>
+
+$$
+DM=\frac{\sqrt N\,\overline d}{\sqrt{\widehat\Omega_d}}
+ \xrightarrow{d}N(0,1).\tag{18.44}
+$$
+
+:::
+
+**Proof.** 
+Under $H_0$, $\sqrt N\,\overline d/\sqrt{\Omega_d}\xrightarrow{d}N(0,1)$ by the assumed CLT. Continuity of the square root on $(0,\infty)$ and consistency give $\sqrt{\Omega_d/\widehat\Omega_d}\xrightarrow{P}1$. The product of these two quantities is $DM$, so Slutsky's theorem (Theorem [7.5.7](../unit-02/chapter-07.qmd#thm-ch7-slutsky)) yields the stated limit.
+
+∎
+
+A large negative statistic favours A with our loss convention. A two-sided 5% large-sample normal test rejects for $|DM|>1.96$; a one-sided A-better test rejects for sufficiently negative $DM$. Small-sample corrections or other procedures may be required if asymptotic conditions are doubtful.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.6.2 — Diebold–Mariano statistic.**
+
+Let $N=200$, $\overline d=-0.04$ and $\widehat\Omega_d=0.16$. Then
+
+$$
+\widehat\operatorname{SE}(\overline d)=\sqrt{0.16/200}=0.0283,\qquad DM\approx-1.41.
+$$
+
+The two-sided normal p-value is approximately $0.16$. Model A has the smaller *sample* average loss, but we fail to reject equal expected loss at 5%. Failure to reject does not prove equality.
+
+:::
+
+### 18.6.6 Overlapping multi-step forecast windows
+
+For a random walk with IID innovations, an $h$-step error is
+
+$$
+e_{t+h\mid t}=\varepsilon_{t+1}+\cdots+\varepsilon_{t+h}.
+$$
+
+The error from a forecast made $k$ periods later shares $h-k$ future innovations when $0\le k<h$. Hence
+
+<span id="eq-18-forecast-error-overlap"></span>
+
+$$
+\boxed{\operatorname{Cov}(e_{t+h\mid t},e_{t+k+h\mid t+k})=
+ \begin{cases}(h-k)\sigma^2,&0\le k<h,\\0,&k\ge h.\end{cases}}\tag{18.45}
+$$
+
+For example, adjacent three-step errors share $\varepsilon_{t+2}$ and $\varepsilon_{t+3}$, giving covariance $2\sigma^2$. Under joint zero-mean Gaussianity, $\operatorname{Cov}(U^2,V^2)=2\operatorname{Cov}(U,V)^2$, so overlapping forecast errors can also create serially dependent *squared* losses. If overlap is the sole dependence source, autocovariances may vanish beyond $h-1$. A fixed Bartlett bandwidth $L=h-1$ still downweights the nonzero terms, so it is not in general a consistent long-run variance estimator. For consistent Bartlett HAC under suitable regularity conditions use a bandwidth increasing with $N$ but small relative to $N$. Volatility clustering, parameter updates or regime dynamics can create additional dependence; sensitivity to the bandwidth deserves examination.
+
+Figure [18.7](#fig-18-overlapping-errors) illustrates the shared innovations for two consecutive three-step forecasts. The dependence exists even when each forecast respects its own information set.
+
+<span id="fig-18-overlapping-errors"></span>
+
+![](figures/figure_18.7_overlapping_errors.png){fig-alt="Figure 18.7 — overlapping errors"}
+
+**Figure 18.7.** Consecutive three-step random-walk forecast errors share the innovations $\varepsilon_{t+2}$ and $\varepsilon_{t+3}$ (teal), while each has one distinct innovation (blue). Independent shocks of variance $\sigma^2$ therefore imply covariance $2\sigma^2$ between the errors.
+
+### 18.6.7 Nested-model comparisons
+
+Suppose one candidate is a no-predictor benchmark and the other adds $\beta Z_t$; the smaller model is obtained from the larger by setting $\beta=0$. Under the no-predictability null, fitting the unnecessary coefficient in the larger model introduces estimation noise and can change the asymptotic comparison. The usual DM normal approximation should not automatically be applied to such *nested* models. Under squared error, a Clark–West-style adjusted differential is
+
+<span id="eq-18-clark-west"></span>
+
+$$
+d_t^{\mathrm{CW}}=e_{0,t}^2-e_{1,t}^2+
+ (\widehat Y_{0,t}-\widehat Y_{1,t})^2,\tag{18.46}
+$$
+
+where model 0 is smaller and model 1 larger. Appropriate null distributions and assumptions still need checking. Our main lesson is not to memorise a correction, but to identify model nesting *before* using an equal-predictive-accuracy test.
+
+### 18.6.8 Illustrative dependence adjustment {#sec-18-worked-hac-correction}
+
+::: {.semantic-box .qf-example}
+
+**Example 18.6.3 — Effect of serial dependence on a p-value.**
+
+Suppose a researcher compares daily squared losses for $N=500$ observations and reports a conventional IID two-sided p-value of $0.01$. Further inspection reveals substantial positive autocorrelation through the first five lags. The IID variance formula may be too small. As a numerical illustration, suppose $\gamma_d(0)=1$ and $\rho_d(k)=0.3^k$ for $k\ge0$. Then
+
+$$
+\Omega_d=1+2\sum_{k=1}^\infty0.3^k
+ =1+\frac{0.6}{0.7}\approx1.857.
+$$
+
+The IID standard error is $1/\sqrt{500}\approx0.0447$; the long-run counterpart is $\sqrt{1.857/500}\approx0.0609$. A two-sided IID normal statistic with p-value $0.01$ has magnitude $2.576$; keeping the sample mean fixed and changing to this long-run standard error gives magnitude $2.576/\sqrt{1.857}\approx1.89$ and two-sided p-value about $0.059$. The example is *illustrative*, not the actual data behind a fitted DM test.
+
+:::
+
+::: {.semantic-box .qf-reminder}
+
+**Interpretation.** HAC does not remove serial correlation. HAC estimates the *sampling variance of the mean* using the autocovariance contributions. If the included positive autocovariances dominate, the estimated standard error rises, the absolute test statistic falls, and the p-value typically rises. The exact result depends on all relevant autocovariances, their estimated values, the bandwidth and the asymptotic approximation.
+
+:::
+
+### 18.6.9 Statistical superiority, regime stability and economic usefulness
+
+A smaller observed RMSE is one claim; a statistically compelling improvement in expected loss is another; an exploitable trading opportunity after costs is a third. A DM test concerns an *unconditional expected loss differential* under its assumptions, not whether A wins in every market regime. Even statistically credible predictive gains may be too small to pay costs. Likewise, poor model performance in volatile subperiods can be hidden by a benign overall mean. Interpretation must account for data-selection history, the evaluation horizon, robustness and the economic decision rule.
+
+## 18.7 Distributional forecasts, calibration and proper scoring rules {#sec-18-distributional-calibration}
+
+Chapter 18 has so far assessed how accurately a forecast predicts a *number*. A forecast of tomorrow's mean return, however, does not reveal the chances of a loss of 5%, the width of a plausible return range, or the asymmetry of the downside tail. A forecast may be accurate near the centre and seriously misleading in its tails. We therefore turn from point predictions to distributions.
+
+### 18.7.1 Conditional predictive distributions
+
+Let $Y_{t+h}$ be the target and $\mathcal F_t$ the information available at the forecast origin. Its true, generally unknown, conditional CDF is
+
+<span id="eq-18-true-distribution"></span>
+
+$$
+G_{t,h}(y)=P(Y_{t+h}\le y\mid\mathcal F_t).\tag{18.47}
+$$
+
+A probabilistic forecasting procedure supplies a measurable estimated CDF $F_{t,h}(y)$. The ideal forecast equals $G_{t,h}$ (almost surely, at every continuity point). If the relevant quantities exist, a single distribution gives
+
+$$
+\text{mean}=\int y\,dF_{t,h}(y),\quad
+ q_{\alpha}=\inf\{y:F_{t,h}(y)\ge\alpha\},\quad
+ P(Y_{t+h}>c)=1-F_{t,h}(c).
+$$
+
+The interval $[q_{\alpha/2},q_{1-\alpha/2}]$ uses equal-tailed quantiles; it has nominal $1-\alpha$ coverage if the forecast is correct and the distribution is continuous. No assumption of Gaussian symmetry is needed.
+
+::: {.semantic-box .qf-definition}
+
+**Two evaluation principles.** *Calibration* asks whether forecast probabilities agree with the corresponding observed frequencies or conditional law. *Sharpness* describes the concentration of the forecast distribution itself. Narrower distributions are informative only when appropriately calibrated: an overconfident model is not improved by declaring smaller uncertainty.
+
+:::
+
+### 18.7.2 Binary probability calibration and a reliability diagram
+
+For an event indicator $Z_t\in\{0,1\}$, let $p_t$ be the model's forecast probability, formed before $Z_t$ is observed. The usual *calibration given the forecast* condition is
+
+<span id="eq-18-calib-binary"></span>
+
+$$
+\boxed{\mathbb{E}[Z_t\mid p_t]=p_t.}\tag{18.48}
+$$
+
+This is weaker than the full-information condition $\mathbb{E}[Z_t\mid\mathcal F_{t-1}]=p_t$. For example, if an event occurs unconditionally 30% of the time, the constant forecast $p_t=0.30$ may be calibrated in the sense of [(18.48)](#eq-18-calib-binary) while failing to exploit useful predictors. Thus calibration alone does not establish optimal information use.
+
+A reliability diagram groups chronologically out-of-sample forecasts into probability bins $B$ and compares $\bar p_B=|B|^{-1}\sum_{t\in B}p_t$ with the realised frequency $\bar z_B=|B|^{-1}\sum_{t\in B}Z_t$. Points should lie near the diagonal, up to sampling uncertainty. The diagram below is *schematic*: its dots are not observations from our GDP or CO$_2$ experiments.
+
+<span id="fig-18-reliability"></span>
+
+![](figures/figure_18.8_reliability.png){fig-alt="Figure 18.8 — reliability"}
+
+**Figure 18.8.** Schematic reliability diagram. Outcomes below the diagonal indicate event overprediction at those forecast probabilities. Finite-bin estimates can be noisy, especially when a bin has few observations.
+
+For changing time-series environments, we should also check calibration conditional on meaningful information *known at the forecast origin*, such as a previously defined volatility regime. A smooth aggregate calibration curve can conceal poor performance in those subsets.
+
+### 18.7.3 Brier score: a proper loss for binary probabilities
+
+Recall the binary Brier score (Definition [7.8.1](../unit-02/chapter-07.qmd#stmt-ch7-binary-brier-score)), $S_B(p,z)=(p-z)^2$. If the true conditional event probability is $q=P(Z=1\mid\mathcal F)$, then
+
+$$
+\begin{aligned}\mathbb{E}[(p-Z)^2\mid\mathcal F]
+ &=q(p-1)^2+(1-q)p^2\\
+ &=(p-q)^2+q(1-q).\end{aligned}
+$$
+
+Only the first term depends on the reported probability $p$. Hence the unique minimiser is $p=q$. This illustrates a *strictly proper* scoring rule: in expectation under the true distribution, honestly reporting that distribution is optimal.
+
+::: {.semantic-box .qf-definition #def-ch18-proper-score}
+
+**Definition 18.7.1 — Strictly proper scoring rule.**
+
+ For loss $S(F,y)$ and true distribution $G$, strict propriety means
+
+$$
+\mathbb{E}_{Y\sim G}[S(G,Y)]\le\mathbb{E}_{Y\sim G}[S(F,Y)],
+$$
+
+with equality only when $F=G$ in the relevant distribution class. The benchmark is the *true distribution*, not whichever model attains the smallest observed score in one finite sample.
+
+:::
+
+### 18.7.4 Logarithmic score, cross-entropy and KL divergence
+
+For a reported density or probability mass function $f$ and realised value $y$, the logarithmic score is $S_{\log}(f,y)=-\log f(y)$. For Bernoulli events it reduces to
+
+$$
+S_{\log}(p,z)=-z\log p-(1-z)\log(1-p).
+$$
+
+An outcome assigned probability close to zero incurs a large penalty if it happens. For example, at $p=0.8$, the log loss is $-\log(0.8)\approx0.223$ if the event happens but $-\log(0.2)\approx1.609$ if it does not. The associated Brier losses are $0.04$ and $0.64$.
+
+To establish propriety, let $g$ be the true density (or mass function). Wherever the integrals are defined,
+
+<span id="eq-18-log-kl"></span>
+
+$$
+\begin{align}\mathbb{E}_G[-\log f(Y)]
+ &= -\int g(y)\log g(y)\,dy
+   +\int g(y)\log\frac{g(y)}{f(y)}\,dy\\
+ &=\mathbb{E}_G[-\log g(Y)]+D_{\rm KL}(G\Vert F).\tag{18.49}\end{align}
+$$
+
+Gibbs' inequality says $D_{\rm KL}\ge0$, with equality under the usual conditions only when $f=g$ almost everywhere. Thus the expected logarithmic loss is uniquely minimised by the true distribution. The result is closely related to likelihood estimation and cross-entropy objectives in statistical learning.
+
+### 18.7.5 Continuous ranked probability score
+
+For a real-valued outcome, the continuous ranked probability score (CRPS) integrates the Brier score over all threshold events:
+
+::: {.semantic-box .qf-definition}
+
+**Definition 18.7.2 — Continuous ranked probability score.**
+
+<span id="eq-18-crps"></span>
+
+$$
+\operatorname{CRPS}(F,y)=\int_{-\infty}^{\infty}
+ \bigl(F(z)-\mathbf1_{\{y\le z\}}\bigr)^2\,dz.\tag{18.50}
+$$
+
+:::
+
+At a fixed threshold $z$, the indicator $Z_z=\mathbf1_{\{Y\le z\}}$ has probability $G(z)$ under the true CDF. The Brier decomposition therefore gives
+
+$$
+\begin{aligned}\mathbb{E}_G[\operatorname{CRPS}(F,Y)]
+ &=\int_{-\infty}^{\infty}\bigl(F(z)-G(z)\bigr)^2\,dz
+  +\int_{-\infty}^{\infty}G(z)(1-G(z))\,dz.\end{aligned}
+$$
+
+Tonelli's theorem justifies interchanging expectation and integration of the nonnegative integrand. Under finite-first-moment conditions on $F$ and $G$, the second term does not depend on $F$ and the first is nonnegative. Equality of the first term to zero gives equality almost everywhere in $z$; right continuity of both CDFs gives equality everywhere. Therefore CRPS is strictly proper for distributions with finite first moments.
+
+The connections with previous sections are particularly useful:
+
+<span id="eq-18-crps-quantile"></span>
+
+$$
+\boxed{\operatorname{CRPS}(\delta_a,y)=|y-a|,\qquad
+ \operatorname{CRPS}(F,y)=2\int_0^1\rho_{\alpha}(y-q_\alpha)\,d\alpha,}\tag{18.51}
+$$
+
+where $\delta_a$ is a point mass at $a$ and $\rho_\alpha$ is the pinball loss defined and illustrated in §[18.1](#sec-forecast-optimality). For the second identity, write the pinball loss using integrals of indicators. With $q_\alpha=\inf\{z:F(z)\ge\alpha\}$,
+
+$$
+\rho_\alpha(y-q_\alpha)=
+\alpha\int_{-\infty}^{y}\mathbf1_{\{q_\alpha\le z\}}\,dz
++(1-\alpha)\int_y^\infty\mathbf1_{\{q_\alpha>z\}}\,dz.
+$$
+
+The generalised inverse gives $q_\alpha\le z$ exactly when $\alpha\le F(z)$ for $0<\alpha<1$. Integrating over $\alpha$ and applying Tonelli's theorem yields
+
+$$
+\begin{aligned}2\int_0^1\rho_\alpha(y-q_\alpha)\,d\alpha
+&=\int_{-\infty}^y F(z)^2\,dz+\int_y^\infty (1-F(z))^2\,dz\\
+&=\operatorname{CRPS}(F,y).\end{aligned}
+$$
+
+The point-mass case follows by comparing the two step functions: they differ on an interval of length $|y-a|$. Thus CRPS aggregates *quantile* scoring errors over the entire unit interval, instead of assessing just one quantile.
+
+### 18.7.6 Probability integral transform and conditional calibration
+
+If the continuous predictive CDF $F_t$ equals the true conditional distribution of $Y_t$ given $\mathcal F_{t-1}$, define its probability integral transform (PIT)
+
+$$
+U_t=F_t(Y_t).
+$$
+
+For a strictly increasing continuous CDF,
+
+$$
+\begin{aligned}P(U_t\le u\mid\mathcal F_{t-1})
+ &=P\bigl(Y_t\le F_t^{-1}(u)\mid\mathcal F_{t-1}\bigr)
+ =u,\qquad 0\le u\le1.\end{aligned}
+$$
+
+Therefore $U_t$ is *conditionally* uniform. The result extends to continuous CDFs using generalised inverses. For distributions with atoms, a randomised PIT is needed for exact uniformity: $U_t=F_t(Y_t^-)+V_t[F_t(Y_t)-F_t(Y_t^-)]$, with an independent $V_t\sim U(0,1)$.
+
+A histogram of historical PITs provides a useful diagnostic. A U-shape may indicate forecasts that are too narrow; a central hump may indicate forecasts that are too dispersed; an asymmetric distribution can indicate location or shape bias. These are suggestive patterns, not unique diagnoses. An approximately uniform *marginal* PIT histogram is not sufficient for correct conditional forecasts: aggregate calibration can hide systematic regime-specific failure. For one-step sequential forecasts, conditional uniformity with respect to the full past also implies no remaining predictable PIT dependence under appropriate assumptions. For overlapping multi-step forecasts, even correct PIT sequences may require more careful dependence-aware diagnostics.
+
+Figure [18.9](#fig-18-pit-patterns) illustrates these patterns using exact expected bin densities rather than sampled histograms. For $Y\sim N(0,1)$ and the forecast CDF $F(y)=\Phi((y-\mu_f)/s_f)$ with $s_f>0$, the PIT distribution satisfies $P(U\le u)=\Phi(\mu_f+s_f\Phi^{-1}(u))$ for $0<u<1$. Its bin probabilities follow by taking differences at the bin edges.
+
+<span id="fig-18-pit-patterns"></span>
+
+![](figures/figure_18.9_pit_diagnostic_patterns.png){fig-alt="Figure 18.9 — pit diagnostic patterns"}
+
+**Figure 18.9.** Exact expected PIT bin densities for a standard normal outcome and Gaussian predictive distributions: (a) $N(0,1)$, (b) $N(0,0.6^2)$, (c) $N(0,1.6^2)$ and (d) $N(0.65,1)$. The dashed line denotes uniform density. All panels use ten equal-width bins and common axes. The patterns illustrate possible miscalibration, not unique diagnoses or empirical GDP/CO$_2$ results.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.7.1 — Regime-dependent interval coverage.**
+
+Suppose nominal 95% prediction intervals cover 950 of 1,000 subsequent outcomes. But conditional coverage is 99% in calm markets and 75% in volatile markets. These statements are compatible: if calm periods have frequency $5/6$ and volatile periods $1/6$, then
+
+$$
+0.99\left(\frac56\right)+0.75\left(\frac16\right)=0.95.
+$$
+
+So unconditional interval coverage is correct, but conditional coverage is badly miscalibrated. The 99% calm-market coverage suggests excessively wide intervals; the 75% high-volatility coverage suggests intervals that are too narrow or otherwise misspecified. A time-varying volatility model, perhaps with more appropriate innovation tails, is a natural research direction. These empirical claims also carry sampling error; regimes used for a prospective action must be defined with information available when forecasts are issued.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**Four separate questions.** Can a model *rank* positive events (AUC)? Are the *probabilities* reliable (Brier/log score and calibration)? Does it correctly describe the *whole distribution* (CRPS/PIT)? Are decisions based on those forecasts *profitable after costs*? Success on one criterion is not a proof of success on another.
+
+:::
+
+## 18.8 Model instability, structural changes and adaptive forecasting {#sec-18-instability}
+
+Section [6.7](../unit-02/chapter-06.qmd#sec-drift) introduced the training-window trade-off. Even an accurately estimated historical relationship can change. Trading behaviour, monetary policy, market microstructure, technological development, and data revisions can alter the conditional law of the target. A fixed-parameter model $X_t=m(Z_{t-1};\eta)+\varepsilon_t$ may fail if the true parameter becomes $\eta_t$. Structural instability can affect the mean, variance, autoregressive dependence, or the whole conditional distribution. We distinguish abrupt breaks, gradual parameter drift, and recurrent regimes.
+
+### 18.8.1 Exact mean-break model and the expanding-window bias
+
+Start from an analytically tractable process:
+
+<span id="eq-18-mean-break"></span>
+
+$$
+X_t=\begin{cases}
+ \mu_1+\varepsilon_t,&t\le\tau,\\
+ \mu_2+\varepsilon_t,&t>\tau,
+ \end{cases}
+ \qquad \mathbb{E}\varepsilon_t=0,\quad\operatorname{Var}(\varepsilon_t)=\sigma^2,\tag{18.52}
+$$
+
+with mutually independent innovations. Write $\Delta=\mu_2-\mu_1$, and suppose we forecast an observation after the break at a time $T>\tau$. The expanding historical mean is $\hat\mu_T^{\rm exp}=T^{-1}\sum_{t=1}^T X_t$. Therefore,
+
+$$
+\begin{aligned}\mathbb{E}[\hat\mu_T^{\rm exp}]&=\frac{\tau\mu_1+(T-\tau)\mu_2}{T}
+ =\mu_2-\frac{\tau}{T}\Delta,\\
+ \operatorname{Bias}_{\mu_2}(\hat\mu_T^{\rm exp})&=-\frac{\tau}{T}\Delta,\\
+ \operatorname{Var}(\hat\mu_T^{\rm exp})&=\frac{\sigma^2}{T}.\end{aligned}
+$$
+
+Thus a historically unbiased sample-mean method under a *constant* mean is biased for the *current* regime after a break. As more post-break observations accumulate, the contamination decays, but it can remain severe just after the change.
+
+### 18.8.2 Rolling estimation and the exact bias–variance calculation
+
+Let $m=T-\tau$ be the number of post-break observations observed at time $T$, and let $1\le W\le T$ be the rolling-window length. The estimate is
+
+$$
+\hat\mu_T^{(W)}=\frac1W\sum_{t=T-W+1}^T X_t.
+$$
+
+If $W\le m$, the entire window lies after the break, so the estimate is unbiased for $\mu_2$. If $W>m$, the window still contains $W-m$ observations from the old regime. In both cases,
+
+<span id="eq-18-roll-bias"></span>
+
+$$
+\boxed{\operatorname{Bias}_{\mu_2}(\hat\mu_T^{(W)})
+ =-\frac{(W-m)_+}{W}\Delta,\qquad
+ \operatorname{Var}(\hat\mu_T^{(W)})=\frac{\sigma^2}{W},}\tag{18.53}
+$$
+
+where $(u)_+=\max(u,0)$. If $X_{T+1}=\mu_2+\varepsilon_{T+1}$ is forecast by either historical mean and the next innovation is independent of the estimator, then
+
+<span id="eq-18-break-msfe"></span>
+
+$$
+\begin{align}\boxed{\operatorname{MSFE}_{\rm exp}
+ =\sigma^2+\frac{\sigma^2}{T}+
+ \left(\frac{\tau}{T}\Delta\right)^2,}\\
+ \boxed{\operatorname{MSFE}_{W}
+ =\sigma^2+\frac{\sigma^2}{W}+
+ \left(\frac{(W-m)_+}{W}\Delta\right)^2.}\tag{18.54}\end{align}
+$$
+
+These expressions have three terms: future innovation uncertainty, estimation variance, and squared bias arising from the structural break.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.8.1 — Forecasting after a mean break.**
+
+Suppose $\tau=80$, $T=100$, $\mu_1=0$, $\mu_2=2$, $\sigma^2=1$ and $W=20$. The expanding estimator has mean $0.4$, bias $-1.6$, and variance $0.01$. Its forecast MSFE is
+
+$$
+\operatorname{MSFE}_{\rm exp}=1+0.01+(-1.6)^2=\boxed{3.57}.
+$$
+
+The rolling estimator uses exactly the 20 new-regime observations. It has mean $2$, bias $0$, estimation variance $1/20=0.05$, and
+
+$$
+\operatorname{MSFE}_{20}=1+0.05=\boxed{1.05}.
+$$
+
+<span id="tab-18-break"></span>
+
+**Table 18.2.** Mean-break forecast error decomposition.
+
+| **Quantity** | **Expanding ($T=100$)** | **Rolling ($W=20$)** |
+| --- | --- | --- |
+| Expected estimate | $0.40$ | $2.00$ |
+| Bias for current mean | $-1.60$ | $0$ |
+| Estimation variance | $0.01$ | $0.05$ |
+| Squared bias | $2.56$ | $0$ |
+| **One-step forecast MSFE** | $\mathbf{3.57}$ | $\mathbf{1.05}$ |
+
+**Counterfactual: no regime change.** If the true mean had been constant throughout, both estimates would be unbiased. Their one-step forecast MSFEs would instead be $1.01$ and $1.05$ respectively. The expanding window would then be better because it uses more relevant observations. This is why “shorter is always better after instability” is not a valid general rule.
+
+:::
+
+Figure [18.10](#fig-18-break-window-tradeoff) evaluates [(18.54)](#eq-18-break-msfe) for every integer window length in this example. Short windows increase estimation variance; windows longer than the post-break history introduce bias. In the no-break counterfactual, the MSFE instead decreases monotonically with window length.
+
+<span id="fig-18-break-window-tradeoff"></span>
+
+![](figures/figure_18.10_break_window_tradeoff.png){fig-alt="Figure 18.10 — break window tradeoff"}
+
+**Figure 18.10.** Exact one-step forecast MSFE against window length for the mean-break example ($T=100$, $\tau=80$, $\Delta=2$, $\sigma^2=1$) and the corresponding no-break counterfactual. The dotted vertical line marks the 20 available post-break observations. The minimum over integer window lengths occurs at $W=20$ in this illustrative example; $W=100$ reproduces the expanding-window MSFE of 3.57. This is an oracle comparison, not a real-time window-selection rule.
+
+::: {.semantic-box .qf-warning}
+
+**Hindsight is not a deployment rule.** In our calculation, $W=20$ happens to match the known time since the break. A real-time researcher does not automatically know the true break date. Choosing $W=20$ because it performed best on a future test period contaminates that test. Choosing the rule in advance, or applying a prespecified break detector based only on data available at $T$, is legitimate—but the *complete adaptation procedure* still needs later chronological evaluation.
+
+:::
+
+### 18.8.3 Exponentially weighted estimation and effective sample size
+
+A rolling window assigns weight zero to observations beyond its cutoff. A smoother alternative gives past observation $t$ weight proportional to $\lambda^{T-t}$, with $0<\lambda\le1$:
+
+<span id="eq-18-ew-mean"></span>
+
+$$
+\hat\mu_T^{(\lambda)}=
+ \frac{\sum_{t=1}^T\lambda^{T-t}X_t}{\sum_{t=1}^T\lambda^{T-t}}.\tag{18.55}
+$$
+
+$\lambda=1$ gives the expanding mean; a smaller $\lambda$ discounts old data more rapidly. With an infinite history of IID equal-variance observations and fixed $0<\lambda<1$, the normalised weights are $w_j=(1-\lambda)\lambda^j$, so
+
+$$
+\operatorname{Var}(\hat\mu^{(\lambda)})=\sigma^2\sum_{j=0}^\infty w_j^2
+ =\sigma^2\frac{1-\lambda}{1+\lambda}.
+$$
+
+Matching this with the variance $\sigma^2/n$ of an ordinary sample mean defines an approximate effective sample size
+
+<span id="eq-18-ew-neff"></span>
+
+$$
+\boxed{n_{\rm eff}=\frac{1+\lambda}{1-\lambda}.}\tag{18.56}
+$$
+
+For $\lambda=0.80,0.90,0.95,0.99$, the values are respectively $9,19,39,199$. These quantify estimation variability in the idealised constant-mean model, not predictive quality under an unknown break. In regression, the weighted least-squares analogue is $\hat\beta_T=\arg\min_\beta\sum_{t\le T}\lambda^{T-t}(Y_t-Z_t^\top\beta)^2$.
+
+### 18.8.4 Testing parameter stability and monitoring forecast deterioration
+
+Suppose a candidate break date $\tau$ is specified *before* seeing outcomes. Under the classical linear regression assumptions, fit a pooled regression and separate regressions before and after $\tau$. If $SSR_P$ is the pooled residual sum of squares, $SSR_1,SSR_2$ are the split values, and $k$ coefficients are fitted in each regression, the classical Chow statistic is
+
+<span id="eq-18-chow"></span>
+
+$$
+F=\frac{[SSR_P-(SSR_1+SSR_2)]/k}{(SSR_1+SSR_2)/(n_1+n_2-2k)}.\tag{18.57}
+$$
+
+For an admissible fixed break date and independent Gaussian homoskedastic errors, its null law is $F_{k,n_1+n_2-2k}$. With time-series heteroskedasticity or serial correlation, the familiar finite-sample law is generally inappropriate, and robust or bootstrap approaches may be needed. If we *search* for the break date by maximising $F(\tau)$ over many dates, the usual single-date $F$ reference distribution is also invalid; the search must be incorporated in inference.
+
+For prospective monitoring, inspect time-ordered forecast errors $e_t$ and losses $\ell_t$. A sustained cumulative sum $S_m=\sum_{t=1}^m e_t$ away from the zero-mean reference can reveal forecast bias; rising rolling mean squared errors can indicate a change in volatility or forecast quality; persistent interval undercoverage can reveal tail or variance misspecification. Classical retrospective CUSUM and real-time sequential change detection are not identical tests. Repeatedly applying an ordinary 5% fixed-sample test at every origin without adjustment creates excess false alarms.
+
+### 18.8.5 Adaptive forecasting rules
+
+Possible responses to deterioration include (i) periodic refitting of a fixed model, (ii) shortening the training window, (iii) exponential forgetting, (iv) changing candidate model orders, or (v) explicitly modelling time-varying parameters. For example, a simple state-space model might posit
+
+$$
+\beta_t=\beta_{t-1}+u_t,\qquad Y_t=Z_t^\top\beta_t+\varepsilon_t,
+$$
+
+with a latent coefficient process $\beta_t$. Under a linear-Gaussian state-space specification, Kalman filtering can estimate the evolving state; this is studied in Chapter 19.
+
+The adaptation trigger, thresholds, lookback horizon, refitting schedule, and allowable candidate models form a *single forecasting procedure*. If these are selected by inspecting a purported outer test period, that period is no longer untouched. Also distinguish genuine economic structural breaks from changes to vintage GDP releases, missing-value conventions, and other data-processing artefacts.
+
+## 18.9 Applied forecasting research: from hypothesis to defensible conclusions {#sec-18-applied-research}
+
+The preceding methods define a research protocol for the GDP study in Section [17.12](chapter-17.qmd#sec-ch17-gdp-case). The proposed nested evaluation is a design, not an executed experiment. The previously inspected historical evaluation period is exploratory. The archived observations and reproduction instructions are in Appendix [D](../appendices/appendix-d.qmd#app-ch17-data).
+
+### 18.9.1 Step 1: define the target and the data as of the forecast origin
+
+With quarterly real GDP $G_t$, let
+
+<span id="eq-18-gdp-target"></span>
+
+$$
+Y_t=100(\log G_t-\log G_{t-1}).\tag{18.58}
+$$
+
+This is quarter-on-quarter log growth in percentage points, *not* an annualised rate. The proposed task is to predict $Y_{t+1}$ at origin $t$. The exact information set should be defined using data *released* by that date. Our archived retrospective series may include GDP values revised after original publication, so its date ordering is an instructive simplification, not a literal real-time vintage backtest.
+
+### 18.9.2 Step 2: prespecify the candidate models, metrics and baseline
+
+A small, interpretable candidate family is the expanding historical-mean forecast, AR(1), AR(2), and ARMA(1,1), with rolling or expanding policies selected only through admissible inner validation. Use the same target, origin and horizon for every candidate. Predefine squared loss, absolute loss, and the sample-mean benchmark. If the final product requires prediction intervals, additionally specify a probabilistic score and the relevant conditional-coverage checks. A less complex model should be preferred unless more complexity earns defensible additional performance.
+
+### 18.9.3 Step 3: nest model selection inside chronological evaluation
+
+A possible *illustrative* outer plan trains on observations through 1999Q4, evaluates the resulting selection procedure on 2000Q1–2004Q4, then repeats inner selection on data through 2004Q4 before evaluating on 2005Q1–2009Q3. Inside each outer training period, several earlier training/validation origin splits compare candidate orders and window lengths. The chosen configuration is then refitted using eligible outer training data. During each outer test block, parameters may update only according to the previously frozen rule; candidate orders must not be redesigned in response to observed block performance. The scheme inherits the limitations of the retrospective GDP vintage and of having previously inspected the historical time span.
+
+For $h$-step outcomes formed from price or other forward labels, include only training examples whose labels have actually matured: a feature timestamp $s$ is eligible at origin $t$ only if its outcome window closes by $t$. The same restriction applies in *inner* and *outer* folds, including fitted scalers and other preprocessing.
+
+### 18.9.4 Step 4: save the full forecast record
+
+At each origin, archive the origin and target dates, data vintage, window start/end, selected model, chosen hyperparameters, fitted coefficients, mean or median forecast, uncertainty interval, realised target, forecast error and any changes to the procedure. A collection of scalar RMSEs does not preserve enough information to assess leakage, reconstruct a trade, or examine regime-specific failures. Ideally the research code, dataset snapshots, environment and fixed random seeds are archived with the calculations.
+
+### 18.9.5 Step 5: compare paired losses, not unrelated summary numbers
+
+The same forecast origins and outcomes must be used for both candidate and baseline. Report RMSE, MAE and a benchmark-relative metric such as
+
+$$
+R_{\rm OOS}^2=1-\frac{\sum_i(Y_i-\widehat Y_{A,i})^2}
+                            {\sum_i(Y_i-\widehat Y_{0,i})^2}.
+$$
+
+For reference, the *older exploratory* GDP comparison in Section [17.12](chapter-17.qmd#sec-ch17-gdp-case) gave the benchmark-relative improvement calculated in Section [18.5](#sec-forecast-loss-benchmarks). These values are *not* numerical results of the proposed nested design, and must not be presented as such.
+
+### 18.9.6 Step 6: estimate uncertainty and assess stability
+
+Construct paired squared-loss differences $d_t=e_{A,t}^2-e_{B,t}^2$. A negative mean favours A, but statistical comparison requires a dependence-appropriate variance estimate for $\bar d$. Under the assumptions in §[18.6](#sec-forecast-comparison-dm), HAC/Diebold–Mariano analysis can be useful; nested models may instead require an adjusted approach. Examine rolling losses, forecast bias, residual autocorrelation, and whether interval coverage varies across calm and volatile regimes. Economic benefits, if relevant, require decisions and net-cost evaluation, not just a reduction in RMSE. Explicitly disclose that model refinement informed by prior test-period performance reduces the independence of that period as confirmatory evidence.
+
+::: {.semantic-box .qf-example}
+
+**Example 18.9.1 — Selection of an adaptive rule after test reuse.**
+
+Suppose AR(2) outperforms a mean benchmark during 2000–2009. The analyst sees particularly poor recession-period results, switches to a shorter window only when recent volatility is high, and reports a greatly improved RMSE on *the same 2000–2009 period*. The correct inference is *not* that the new strategy has now been independently validated. The observations used to invent the adaptation rule have become development data. A later untouched evaluation or a precommitted outer chronological procedure that selects the entire adaptation rule from earlier data is required. Volatility indicators used to trigger adaptation must themselves be available at the forecast origin.
+
+:::
+
+**Defensible research conclusion.** “A selected linear forecasting specification improved historical loss relative to the benchmark in our exploratory exercise. Its robustness, uncertainty calibration, and any adaptive response to structural change remain to be established with a separate, time-respecting evaluation. We do not interpret retrospective hyperparameter or regime refinement as untouched evidence of future predictive superiority.”
+
+::: {.semantic-box .qf-reminder #sec-18-chapter-synthesis}
+
+**Chapter synthesis.** A forecasting procedure comprises the information set, target, model, estimation rule, refitting schedule, loss and uncertainty assessment. Conditional means, medians and quantiles solve different loss-minimisation problems. Linear impulse responses determine innovation uncertainty; estimation and structural uncertainty require separate treatment. Chronological validation must include preprocessing and selection, with matured labels and common benchmark targets. Dependent paired losses require a suitable long-run variance and inference procedure; calibration and sharpness must be examined together. Adaptation itself must be specified and evaluated as part of the procedure. Historical predictive accuracy, statistical significance and economic value are distinct claims.
+
+:::
+
+Chapter 19 develops time-varying conditional variance and latent-state models, extending the linear forecasting framework without changing the requirements for valid chronological evaluation.

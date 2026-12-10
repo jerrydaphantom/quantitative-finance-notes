@@ -1,0 +1,2922 @@
+---
+title: "Chapter 17 — Linear Time-Series Models: AR, MA, ARMA and ARIMA"
+number-sections: false
+---
+
+<span id="chap-linear-time-series"></span>
+
+**Motivation.** Chapter 16 established how stationary processes encode temporal dependence through autocovariances, partial autocorrelations and innovations. We now construct models that turn those relationships into forecasts, and examine when their parameters are identifiable from observations.
+
+**Scope.** We develop MA, AR, ARMA and integrated models, then study their identification, estimation, unit-root tests, diagnostics and seasonal extensions. Two empirical studies bring the theory together: quarterly GDP growth illustrates decisions with a limited sample, while weekly CO$_2$ changes illustrate model criticism and revision.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 17.1 | Moving-average processes and autocovariances. |
+| 17.2 | Invertibility and identification of MA models. |
+| 17.3 | Autoregressive models and causal stability. |
+| 17.4 | ARMA representations and forecasting. |
+| 17.5 | Integrated processes and ARIMA models. |
+| 17.6 | Model identification using ACF and PACF. |
+| 17.7 | Parameter estimation and likelihood. |
+| 17.8 | Unit-root tests and asymptotic theory. |
+| 17.9 | Model selection and residual diagnostics. |
+| 17.10 | Deterministic and stochastic seasonality. |
+| 17.11 | Research procedure and chronological evaluation. |
+| 17.12 | Case study I: quarterly real GDP growth. |
+| 17.13 | Case study II: weekly CO$_2$ changes and model revision. |
+| 17.14 | Comparative interpretation and research limitations. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Retain $Y_t=X_t-\mu$, lag operator $L$, autocovariance $\gamma(h)$, ACF $\rho(h)$ and PACF $\alpha(h)$ from Chapter 16. AR coefficients are $\phi_j$, MA coefficients $\theta_j$, and innovation variance $\sigma^2$. The polynomial variable $z$ is distinct from the lag operator. In unit-root regressions $\gamma$ without a lag argument denotes the tested coefficient. $T$ denotes sample size, $h$ a lag or forecast horizon, and $H$ the number of autocorrelations in a joint diagnostic. For stationary constructions, the driving noise is indexed by $t\in\mathbb Z$. Such a sequence is *two-sided*: it extends indefinitely into both temporal directions, avoiding a distinguished initial time. For example, a stationary causal AR(1) at time zero involves $\varepsilon_0,\varepsilon_{-1},\ldots$, whereas a recursion started from a fixed initial value generally has a transient. The theoretical index set does not imply that infinitely many observations are available in practice.
+
+## 17.1 Moving-average processes {#sec-ts-ma}
+
+Finite moving-average filters provide the simplest setting in which a shock can affect several consecutive observations. Their finite memory produces exact covariance restrictions.
+
+### 17.1.1 Moving-average filters and stationarity
+
+::: {.semantic-box .qf-definition #def-ch17-ma}
+
+**Definition 17.1.1 — Moving-average process.**
+
+A *moving-average process of order $q$*, denoted MA($q$), is
+
+<span id="eq-ts-maq"></span>
+
+$$
+X_t=\mu+\varepsilon_t+\theta_1\varepsilon_{t-1}+\cdots+\theta_q\varepsilon_{t-q},\tag{17.1}
+$$
+
+where $q\ge0$ is an integer, the scalar coefficients $\theta_1,\ldots,\theta_q$ are fixed, and $(\varepsilon_t)_{t\in\mathbb Z}$ is an IID sequence with $\mathbb{E}\varepsilon_t=0$ and $\operatorname{Var}(\varepsilon_t)=\sigma^2\in(0,\infty)$. We set $\theta_0=1$ by convention. An MA model is a finite *linear filter of shocks*, not the rolling average of observed values sometimes called a moving average in data analysis.
+
+:::
+
+For comparison, an AR model relates $X_t$ to *past observations*; an MA model relates it to *current and past shocks*. For IID innovations, MA($q$) is strictly stationary: translating all time indices preserves the joint law of the innovations appearing in any finite collection of observations. Finite variance then gives weak stationarity as well. No restriction analogous to the AR(1) condition $|\phi|<1$ is needed for the stationarity of a finite MA filter.
+
+The term *innovation* refers to the unpredictable part relative to an observed information set. Although the driving $\varepsilon_t$ are independent across time by assumption, whether they can be reconstructed from observed $X_t,X_{t-1},\ldots$ is a separate question: *invertibility*. We examine that condition in Section 17.2.
+
+### 17.1.2 Moments of an MA(1)
+
+Consider
+
+<span id="eq-ts-ma1"></span>
+
+$$
+\boxed{X_t=\mu+\varepsilon_t+\theta\varepsilon_{t-1},\qquad
+ \mathbb{E}\varepsilon_t=0,\quad\operatorname{Var}(\varepsilon_t)=\sigma^2,}\tag{17.2}
+$$
+
+where the innovations are IID as specified above and $\theta\in\mathbb{R}$ is a scalar.
+
+::: {.semantic-box .qf-result #res-ch17-ma1}
+
+**Proposition 17.1.2 — First and second moments of an MA(1).**
+
+The mean is $\mu$, the variance is $\sigma^2(1+\theta^2)$ and the lag-one covariance is $\theta\sigma^2$. All covariances at absolute lags greater than one vanish. In particular, $\rho(1)=\theta/(1+\theta^2)$.
+
+:::
+
+**Proof.** 
+Independence and centring imply
+
+$$
+\mathbb{E} X_t=\mu,\qquad
+ \operatorname{Var}(X_t)=\operatorname{Var}(\varepsilon_t)+\theta^2\operatorname{Var}(\varepsilon_{t-1})
+ =\boxed{\sigma^2(1+\theta^2)}.
+$$
+
+To calculate the lag-one covariance, write
+
+$$
+X_{t-1}-\mu=\varepsilon_{t-1}+\theta\varepsilon_{t-2}.
+$$
+
+Then
+
+$$
+\begin{aligned}
+ \gamma(1)
+ &=\operatorname{Cov}(\varepsilon_t+\theta\varepsilon_{t-1},
+               \varepsilon_{t-1}+\theta\varepsilon_{t-2})\\
+ &=\theta\operatorname{Var}(\varepsilon_{t-1})
+ =\boxed{\theta\sigma^2}.
+\end{aligned}
+$$
+
+Every other cross term is zero because it pairs independent, centred innovations. For $|h|\ge2$, the shocks entering $X_t$ and $X_{t-h}$ have disjoint time indices, and hence
+
+$$
+\gamma(h)=0,\qquad |h|\ge2.
+$$
+
+Thus
+
+<span id="eq-ts-ma1-acf"></span>
+
+$$
+\boxed{\gamma(h)=
+ \begin{cases}
+ \sigma^2(1+\theta^2), &h=0,\\
+ \theta\sigma^2, & |h|=1,\\
+ 0,&|h|\ge2,
+ \end{cases}
+ \qquad
+ \rho(h)=
+ \begin{cases}
+ 1,&h=0,\\
+ \dfrac{\theta}{1+\theta^2},&|h|=1,\\
+ 0,&|h|\ge2.
+ \end{cases}}\tag{17.3}
+$$
+
+∎
+
+The *population ACF cuts off after lag one*. For IID innovations, observations separated by two or more periods are not merely uncorrelated: they are independent, because they involve disjoint collections of independent shocks. In contrast, the stationary AR(1) model has the gradually decaying ACF $\rho(h)=\phi^{|h|}$.
+
+An additional consequence is
+
+<span id="eq-ts-ma1-corr-bound"></span>
+
+$$
+\boxed{|\rho(1)|=\frac{|\theta|}{1+\theta^2}\le\frac12,}\tag{17.4}
+$$
+
+which follows from $(|\theta|-1)^2\ge0$. An MA(1) cannot produce a population lag-one correlation whose magnitude exceeds $1/2$.
+
+### 17.1.3 Autocovariances of finite MA filters
+
+::: {.semantic-box .qf-result #res-ch17-ma-cutoff}
+
+**Proposition 17.1.3 — Autocovariance cutoff.**
+
+For the MA($q$) process of Definition [17.1.1](#def-ch17-ma),
+
+<span id="eq-ts-maq-acf"></span>
+
+$$
+\gamma(h)=\sigma^2\sum_{k=0}^{q-h}\theta_{k+h}\theta_k,
+ \quad 0\le h\le q;
+ \qquad\gamma(h)=0,\quad h>q.\tag{17.5}
+$$
+
+:::
+
+**Proof.** 
+Write the centred process as
+
+$$
+X_t-\mu=\sum_{j=0}^q\theta_j\varepsilon_{t-j},
+ \qquad\theta_0=1.
+$$
+
+For $h\ge0$, expand
+
+$$
+\begin{aligned}
+ \gamma(h)
+ &=\sum_{j=0}^q\sum_{k=0}^q
+   \theta_j\theta_k\operatorname{Cov}(\varepsilon_{t-j},\varepsilon_{t-h-k}).
+\end{aligned}
+$$
+
+Only pairs satisfying $j=h+k$ contribute, which gives the stated formula.
+
+∎
+
+Negative lags follow by $\gamma(-h)=\gamma(h)$. For example, $\gamma(0)=\sigma^2\sum_{j=0}^q\theta_j^2$. The finite shock memory produces an exact cutoff in the theoretical ACF beyond lag $q$. The PACF, by contrast, generally tails off rather than cutting off; the model-identification implications are developed in Section 17.6.
+
+### 17.1.4 Observationally equivalent Gaussian MA(1) processes
+
+::: {.semantic-box .qf-example}
+
+**Example 17.1.1 — Observationally equivalent Gaussian MA(1) processes.**
+
+Compare the means, autocovariances and finite-dimensional laws of the following two Gaussian MA(1) representations.
+
+:::
+
+Consider two processes with independent Gaussian driving sequences:
+
+<span id="eq-ts-ma1-equivalence-example"></span>
+
+$$
+\begin{aligned}
+ X_t&=\varepsilon_t+2\varepsilon_{t-1},
+ &\varepsilon_t&\overset{\mathrm{iid}}{\sim}N(0,1),\\
+ Y_t&=\eta_t+\tfrac12\eta_{t-1},
+ &\eta_t&\overset{\mathrm{iid}}{\sim}N(0,4).
+\end{aligned}\tag{17.6}
+$$
+
+Both have mean zero. The first has
+
+$$
+\gamma_X(0)=1+2^2=5,\qquad
+ \gamma_X(1)=2\cdot1=2,\qquad
+ \gamma_X(h)=0\quad(|h|\ge2).
+$$
+
+The second has
+
+$$
+\gamma_Y(0)=4+\left(\tfrac12\right)^2 4=5,\qquad
+ \gamma_Y(1)=\tfrac12\operatorname{Var}(\eta_{t-1})=\tfrac12\cdot4=2,
+$$
+
+with $\gamma_Y(h)=0$ for $|h|\ge2$. In particular,
+
+$$
+\rho_X(1)=\rho_Y(1)=\frac25=0.4.
+$$
+
+The lag-one covariance arises from the *shared shock* $\eta_{t-1}$, not from one half of the variance of the observed quantity $Y_{t-1}$.
+
+Equality of means and autocovariances alone does not ordinarily imply equality of entire process laws. Here, however, each finite vector $(X_{t_1},\ldots,X_{t_n})$ and $(Y_{t_1},\ldots,Y_{t_n})$ is *jointly Gaussian*, being a linear transformation of independent Gaussian variables. Its mean vector and covariance matrix therefore completely determine its distribution. Since the two processes have identical mean and autocovariance functions,
+
+<span id="eq-ts-ma1-equivalent-law"></span>
+
+$$
+\boxed{(X_{t_1},\ldots,X_{t_n})\overset d=
+ (Y_{t_1},\ldots,Y_{t_n})\quad
+ \text{for all finite collections of times}.}\tag{17.7}
+$$
+
+Thus the two processes have *the same stochastic-process law* even though their MA coefficients and innovation variances differ. The first representation has $|\theta|=2>1$, whereas the second has $|\theta|=1/2<1$. Section [17.2](#sec-ts-invertibility) will show why only the latter is invertible and why invertibility provides a useful convention for identifying a unique MA representation.
+
+More generally, if a Gaussian MA(1) has coefficient $\theta\ne0$ and innovation variance $\sigma^2$, replacing the parameters by
+
+$$
+\theta'=\frac1\theta,
+ \qquad \sigma'^2=\theta^2\sigma^2
+$$
+
+leaves $\gamma(0)=\sigma^2(1+\theta^2)$ and $\gamma(1)=\sigma^2\theta$ unchanged. Without an invertibility convention, the observed Gaussian process need not uniquely determine its underlying MA parameterisation.
+
+## 17.2 Invertibility of moving-average processes {#sec-ts-invertibility}
+
+In Section [17.1](#sec-ts-ma), we saw that a finite MA filter is stationary whenever its driving shocks are IID with finite variance. A different question is whether these shocks can be *recovered from the present and past of the observed process*. For an MA($q$) model, write $Y_t=X_t-\mu$ and introduce the lag operator $L$ through $L X_t=X_{t-1}$. Then
+
+<span id="eq-ts-ma-lagpolynomial"></span>
+
+$$
+Y_t=\Theta(L)\varepsilon_t,\qquad
+ \Theta(L)=1+\theta_1 L+\cdots+\theta_q L^q.\tag{17.8}
+$$
+
+::: {.semantic-box .qf-definition #def-ch17-invertibility}
+
+**Definition 17.2.1 — Stable causal inverse and invertibility.**
+
+A *stable causal inverse* expresses the noise as
+
+<span id="eq-ts-ma-inverse"></span>
+
+$$
+\varepsilon_t=\pi(L)Y_t=\sum_{j=0}^{\infty}\pi_jY_{t-j},
+ \qquad \sum_{j=0}^{\infty}|\pi_j|<\infty.\tag{17.9}
+$$
+
+The absolute-summability requirement guarantees that the filter is well behaved under finite-variance stationary inputs. An MA model admitting this inverse is called *invertible*.
+
+:::
+
+Stationarity of a finite MA($q$) does not require invertibility.
+
+### 17.2.1 Invertibility of an MA(1) process
+
+For the centred MA(1),
+
+$$
+Y_t=\varepsilon_t+\theta\varepsilon_{t-1}
+ =(1+\theta L)\varepsilon_t,
+$$
+
+formal geometric-series algebra suggests
+
+<span id="eq-ts-ma1-inverse-formal"></span>
+
+$$
+\frac{1}{1+\theta L}=1-\theta L+\theta^2L^2-\theta^3L^3+\cdots.\tag{17.10}
+$$
+
+To justify it, recursively substitute
+$\varepsilon_t=Y_t-\theta\varepsilon_{t-1}$ into itself. After $m+1$ substitutions,
+
+<span id="eq-ts-ma1-inverse-finite"></span>
+
+$$
+\boxed{\varepsilon_t=\sum_{j=0}^{m}(-\theta)^jY_{t-j}
+       +(-\theta)^{m+1}\varepsilon_{t-m-1}.}\tag{17.11}
+$$
+
+The remainder has mean zero and variance $\theta^{2(m+1)}\sigma^2$. Consequently, if $|\theta|<1$, it tends to zero in mean square, giving
+
+<span id="eq-ts-ma1-inverse-series"></span>
+
+$$
+\boxed{\varepsilon_t=\sum_{j=0}^{\infty}(-\theta)^j(X_{t-j}-\mu),
+ \qquad |\theta|<1.}\tag{17.12}
+$$
+
+The same condition implies $\sum_{j\ge0}|\theta|^j<\infty$, so the inverse is stable. If $|\theta|>1$, the proposed one-sided inverse has coefficients that grow rather than decay; the original shocks cannot be recovered by that stable backward filter. At $|\theta|=1$, the inverse coefficients do not decay and stable invertibility fails. Boundary cases can have subtler mean-square recovery properties; the criterion here is the standard *stable, absolutely summable* inverse.
+
+::: {.semantic-box .qf-reminder}
+
+**Causality and invertibility.**
+Causality concerns a stable representation of observations in terms of current and past driving shocks. Invertibility concerns stable recovery of those shocks from current and past observations. A finite MA filter is automatically causal; a finite AR equation is automatically invertible in this filter sense, since its shocks are finite linear combinations of current and past observations. The nontrivial restrictions are therefore MA invertibility and AR causal stability. For a general ARMA model the two properties must be examined separately (Section [17.4](#sec-ts-arma)). Neither property should be confused with stationarity.
+
+:::
+
+### 17.2.2 The lag-polynomial root criterion
+
+::: {.semantic-box .qf-result #thm-ch17-ma-root}
+
+**Theorem 17.2.2 — Stable causal invertibility.**
+
+For a finite MA($q$) polynomial $\Theta(z)$ with $\Theta(0)=1$, its formal inverse has absolutely summable causal coefficients if and only if
+
+<span id="eq-ts-ma-invertible-roots"></span>
+
+$$
+\Theta(z)\ne0\quad\text{for every }|z|\le1.\tag{17.13}
+$$
+
+:::
+
+**Proof.** 
+For a polynomial of actual degree $d$, factor $\Theta(z)=\prod_{k=1}^{d}(1-z/r_k)$, counting nonzero roots with multiplicity. If every $|r_k|>1$, each factor has a convergent geometric inverse for $|z|\le1$:
+
+$$
+\frac{1}{1-z/r_k}=\sum_{j=0}^{\infty}(z/r_k)^j.
+$$
+
+The product of finitely many absolutely summable sequences is absolutely summable, so $1/\Theta(z)$ has a convergent power series near the closed unit disk. Conversely, a zero inside the disk obstructs such a power-series inverse; a zero on the circle obstructs absolute summability. If an absolutely summable inverse exists, its series converges continuously on the closed unit disk, where multiplication by $\Theta$ must give $1$. Thus a zero in that disk is impossible. The constant polynomial has the trivial inverse.
+
+∎
+
+For MA(1) with $\theta\ne0$, the root is $-1/\theta$; including the trivial case $\theta=0$, the criterion is $|\theta|<1$.
+
+### 17.2.3 Invertibility and parameter identification
+
+Return to the Gaussian example in [(17.6)](#eq-ts-ma1-equivalence-example). Its parameters are either
+
+$$
+(\theta,\sigma^2)=(2,1)
+ \qquad\text{or}\qquad
+ (\theta',\sigma'^2)=(1/2,4).
+$$
+
+Both yield $\gamma(0)=5$ and $\gamma(1)=2$, hence the same entire Gaussian process law. The first parameterisation is not invertible, whereas the second is. More generally, for $\theta\ne0$,
+
+<span id="eq-ts-ma1-reflection"></span>
+
+$$
+\boxed{(\theta,\sigma^2)\longmapsto
+       (\theta^{-1},\theta^2\sigma^2)}\tag{17.14}
+$$
+
+leaves the MA(1) autocovariance function unchanged. If the process is Gaussian, the two parameterisations are observationally equivalent in distribution. Restricting to $|\theta|<1$ selects the unique interior representative, except that boundary cases require separate treatment.
+
+The parameter ambiguity also follows from the lag-one autocorrelation equation. From [(17.3)](#eq-ts-ma1-acf), let $r=\rho(1)$; then
+
+<span id="eq-ts-ma1-rho-quadratic"></span>
+
+$$
+r=\frac{\theta}{1+\theta^2}
+ \quad\Longleftrightarrow\quad
+ r\theta^2-\theta+r=0.\tag{17.15}
+$$
+
+For $r=0.4$, the roots are $\theta=(1\pm\sqrt{1-4r^2})/(2r)=2$ and $1/2$. A sample lag-one ACF near $0.4$ by itself cannot distinguish these without an identifying convention. For the invertible solution $\theta=1/2$ and observed variance $\gamma(0)=5$, the innovation variance is $\sigma^2=5/(1+1/4)=4$.
+
+The general phenomenon is often described as *reflecting MA polynomial zeros across the unit circle*, accompanied by a change in innovation variance. Invertibility gives a canonical, one-sided representation; under the usual purely nondeterministic assumptions, its driving noise agrees with the one-step-ahead linear prediction innovation. This does *not* mean that equality of autocovariances implies equality of full laws without Gaussianity: covariance equivalence and distributional equivalence are different claims.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.2.1 — Recovering an MA(1) innovation.**
+
+Suppose $Y_t=\varepsilon_t+0.4\varepsilon_{t-1}$ with $\sigma^2=9$. An observer truncating the inverse at $m$ uses
+
+$$
+\widehat\varepsilon_t^{(m)}=Y_t-0.4Y_{t-1}+0.4^2Y_{t-2}-\cdots+(-0.4)^mY_{t-m}.
+$$
+
+By [(17.11)](#eq-ts-ma1-inverse-finite),
+
+$$
+\varepsilon_t-\widehat\varepsilon_t^{(m)}=(-0.4)^{m+1}\varepsilon_{t-m-1},
+ \qquad
+ \mathbb{E}\bigl[(\varepsilon_t-\widehat\varepsilon_t^{(m)})^2\bigr]
+ =9(0.4)^{2(m+1)}.
+$$
+
+The truncation error decays geometrically. If the coefficient were $1.4$ instead, this same backward recursion would amplify its unobserved initial error; one should first use an invertible representation of the observable process.
+
+:::
+
+::: {.semantic-box .qf-warning}
+
+**Stationarity versus invertibility.** A finite MA(1) is stationary for every finite $\theta$ under the stated noise assumptions; $|\theta|<1$ is the stable causal invertibility condition.
+
+:::
+
+An alternative sufficiency argument uses Cauchy's coefficient estimate: if $1/\Theta$ is analytic on $|z|\le r$ for some $r>1$, then $|\pi_j|\le M_r r^{-j}$, where $M_r=\max_{|z|=r}|1/\Theta(z)|$. This gives the same absolute-summability conclusion as Theorem [17.2.2](#thm-ch17-ma-root).
+
+### 17.2.4 Fourier representation of the lag operator
+
+The root criterion concerns an inverse that uses only the present and past. The operator perspective distinguishes this requirement from bounded reconstruction using observations in both time directions.
+
+::: {.semantic-box .qf-definition #def-ch17-bilateral-shift}
+
+**Definition 17.2.3 — Bilateral shift and frequency response.**
+
+Let $\ell^2(\mathbb Z;\mathbb C)=\{x=(x_t):\sum_{t\in\mathbb Z}|x_t|^2<\infty\}$, with its usual inner product. The bilateral lag shift is $(Lx)_t=x_{t-1}$. The discrete-time Fourier transform is
+
+$$
+\widehat x(\omega)=\sum_{t\in\mathbb Z}x_te^{-it\omega},\qquad -\pi\le\omega\le\pi,
+$$
+
+initially for finitely supported sequences and then in the $L^2$ sense. The frequency response of a polynomial filter $\Theta(L)$ is the complex-valued function $\Theta(e^{-i\omega})$.
+
+:::
+
+This deterministic sequence-space construction describes the filter; stationary sample paths are not generally in $\ell^2(\mathbb Z)$.
+
+The shift preserves the squared norm and is invertible:
+
+$$
+\|Lx\|_2^2=\sum_t|x_{t-1}|^2=\sum_s|x_s|^2=\|x\|_2^2,
+ \qquad (L^{-1}x)_t=x_{t+1}.
+$$
+
+Thus $L$ is unitary. For finitely supported $x$, substituting $s=t-1$ gives
+
+$$
+\widehat{Lx}(\omega)=\sum_t x_{t-1}e^{-it\omega}
+ =e^{-i\omega}\sum_s x_se^{-is\omega}
+ =e^{-i\omega}\widehat x(\omega).
+$$
+
+Parseval's identity extends the Fourier transform to a unitary map onto $L^2([-\pi,\pi],d\omega/(2\pi))$ (the trigonometric polynomials are dense). The shift identity therefore extends to every square-summable sequence. By linearity,
+
+$$
+\widehat{\Theta(L)x}(\omega)=\Theta(e^{-i\omega})\widehat x(\omega).
+$$
+
+The multiplier scales the amplitude of frequency $\omega$ by $|\Theta(e^{-i\omega})|$ and changes its phase by the argument of the multiplier when nonzero. Figure [17.1](#fig-ch17-fourier-filter) shows the two equivalent descriptions.
+
+<span id="fig-ch17-fourier-filter"></span>
+
+![](figures/figure_17.1_fourier_filter.png){fig-alt="Figure 17.1 — fourier filter"}
+
+**Figure 17.1.** Time-domain filtering and its equivalent frequency-domain multiplication.
+
+### 17.2.5 Operator spectrum and bounded invertibility
+
+For a bounded operator $A$, its spectrum $\sigma(A)$ consists of the complex $\lambda$ for which $A-\lambda I$ has no bounded inverse. The Fourier representation of $L$ identifies its spectrum and the invertibility of lag filters.
+
+::: {.semantic-box .qf-result #res-ch17-lag-spectrum}
+
+**Proposition 17.2.4 — Spectrum of the lag shift and two-sided inversion.**
+
+The spectrum of the bilateral shift is $\sigma(L)=\{z:|z|=1\}$. The operator $\Theta(L)$ has a bounded inverse on $\ell^2(\mathbb Z;\mathbb C)$ if and only if $\Theta(z)\ne0$ for every $|z|=1$.
+
+:::
+
+**Proof.** 
+In Fourier coordinates, $L-\lambda I$ multiplies by $e^{-i\omega}-\lambda$. If $|\lambda|\ne1$, the modulus of this multiplier is at least $||\lambda|-1|>0$, so division defines a bounded inverse. If $|\lambda|=1$, continuity gives intervals of positive measure on which its modulus is arbitrarily small. Normalised indicator functions of these intervals have unit $L^2$ norm but images of arbitrarily small norm, contradicting the lower bound required by a bounded inverse.
+
+The same argument applies to $\Theta(e^{-i\omega})$: if it has no zeros on the compact unit circle its modulus has a positive minimum, while a zero gives unit-norm inputs with arbitrarily small outputs. In the former case the inverse is the Fourier multiplier $1/\Theta(e^{-i\omega})$.
+
+∎
+
+A bounded two-sided inverse need not be causal. Theorem [17.2.2](#thm-ch17-ma-root) requires all roots *outside* the unit circle for a stable causal inverse; the operator criterion excludes only roots *on* the circle.
+
+For example, $Y_t=\varepsilon_t+\theta\varepsilon_{t-1}$ with $|\theta|>1$ admits the forward recursion
+
+$$
+\varepsilon_t=\theta^{-1}Y_{t+1}-\theta^{-1}\varepsilon_{t+1}.
+$$
+
+Iterating and passing to the $L^2$ limit (the remainder has variance $\sigma^2|\theta|^{-2m}$ after $m$ steps) gives
+
+$$
+\varepsilon_t=\sum_{j=1}^{\infty}(-1)^{j-1}\theta^{-j}Y_{t+j}.
+$$
+
+The coefficients are absolutely summable, but recovery depends on future observations. Thus bounded reconstruction in the operator sense is weaker than time-series invertibility, which is causal.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.2.2 — Reflecting a negative MA coefficient.**
+
+Let $Y_t=\varepsilon_t-3\varepsilon_{t-1}$, with $\varepsilon_t\sim_{\mathrm{iid}}N(0,2)$. The MA zero is $1/3$, so the representation is not causally invertible. The reflection in [(17.14)](#eq-ts-ma1-reflection) gives $\theta'=-1/3$ and $\sigma'^2=\theta^2\sigma^2=3^2\cdot2=18$. Both Gaussian representations have observed variance $20$, lag-one covariance $-6$ and lag-one correlation $-6/20=-0.3$. Their observable Gaussian process laws agree, although only the representation with coefficient $-1/3$ has a stable causal inverse.
+
+:::
+
+## 17.3 Autoregressive models of order $p$ {#sec-ts-arp}
+
+### 17.3.1 Centred autoregressive models
+
+Definition [16.7.4](chapter-16.qmd#def-ch16-arp) introduced the general autoregression in Chapter 16, and Proposition [16.6.2](chapter-16.qmd#res-ch16-ar1-exist) constructed its stationary causal order-one special case. The definition is recalled here for self-containment before deriving the general polynomial criterion.
+
+::: {.semantic-box .qf-definition #def-ch17-ar}
+
+**Definition 17.3.1 — Autoregressive model.**
+
+An AR($p$) model relates the current observation to $p$ of its past values:
+
+<span id="eq-ts-arp-levels"></span>
+
+$$
+X_t=c+\phi_1 X_{t-1}+\cdots+\phi_pX_{t-p}+\varepsilon_t,
+ \qquad \mathbb{E}\varepsilon_t=0,\quad\operatorname{Var}(\varepsilon_t)=\sigma^2.\tag{17.16}
+$$
+
+Here the driving sequence is taken to be IID with finite positive variance; for covariance calculations, orthogonality of the innovations to the past suffices. Temporal uncorrelatedness of shocks implies this orthogonality for a causal linear filter.
+
+:::
+
+If the process is stationary with mean $\mu$ and $1-\sum_{j=1}^p\phi_j\ne0$, taking expectations gives
+
+$$
+\mu=\frac{c}{1-\sum_{j=1}^{p}\phi_j}.
+$$
+
+With $Y_t=X_t-\mu$, define
+
+<span id="eq-ts-arp-phi"></span>
+
+$$
+\Phi(L)Y_t=\varepsilon_t,
+ \qquad \Phi(z)=1-\phi_1z-\cdots-\phi_pz^p.\tag{17.17}
+$$
+
+Thus AR and MA models are dual filter descriptions: for an AR model one seeks $Y_t=\Phi(L)^{-1}\varepsilon_t$, whereas for an invertible MA model one seeks $\varepsilon_t=\Theta(L)^{-1}Y_t$.
+
+### 17.3.2 Causal stationary solutions and the root condition
+
+::: {.semantic-box .qf-result #thm-ch17-ar-root}
+
+**Theorem 17.3.2 — Causal stability of an AR($p$).**
+
+For a centred AR($p$) driven by IID, centred innovations of finite positive variance, there is a unique stationary *causal* solution of the form
+
+<span id="eq-ts-arp-causal"></span>
+
+$$
+Y_t=\sum_{j=0}^{\infty}\psi_j\varepsilon_{t-j},
+ \qquad\sum_{j\ge0}|\psi_j|<\infty,\tag{17.18}
+$$
+
+if and only if all zeros of $\Phi(z)$ lie strictly outside the unit disk:
+
+<span id="eq-ts-arp-root-condition"></span>
+
+$$
+\Phi(z)\ne0\qquad (|z|\le1).\tag{17.19}
+$$
+
+:::
+
+**Proof.** 
+For a candidate causal filter with the coefficients in [(17.18)](#eq-ts-arp-causal), define its generating function (or transfer function) by
+
+$$
+\Psi(z):=\sum_{j=0}^{\infty}\psi_jz^j,\qquad |z|\le1.
+$$
+
+Absolute summability ensures convergence on the closed unit disk. We seek the inverse of the AR polynomial, so the required identity is $\Phi(z)\Psi(z)=1$; the two directions below establish when this is possible.
+
+The geometric inverse for AR(1) in Proposition [16.5.2](chapter-16.qmd#res-ch16-geometric) is the degree-one case: for $\phi\ne0$, the zero of $1-\phi z$ is $1/\phi$, so the root condition is equivalent to $|\phi|<1$. If $\phi=0$, the polynomial is constant and its inverse is trivial.
+
+For general $p$, apply the polynomial argument of Theorem [17.2.2](#thm-ch17-ma-root) to $\Phi$ instead of $\Theta$. If $r_1,\ldots,r_d$ are its roots, counted with multiplicity, then
+
+$$
+\Phi(z)=\prod_{k=1}^d(1-z/r_k),\qquad
+ \frac{1}{\Phi(z)}=\prod_{k=1}^d\sum_{j=0}^{\infty}r_k^{-j}z^j
+ =\sum_{j=0}^{\infty}\psi_jz^j=\Psi(z).
+$$
+
+Thus $\Psi(z)=1/\Phi(z)$ and $\Phi(z)\Psi(z)=1$. Each geometric coefficient sequence is absolutely summable since $|r_k|>1$. The convolution of finitely many such sequences is absolutely summable, and the constant-polynomial case has the trivial inverse. Since $\sum_j\psi_j^2\le(\sum_j|\psi_j|)^2<\infty$, Proposition [16.5.4](chapter-16.qmd#res-ch16-linear) guarantees $L^2$ convergence and weak stationarity of the resulting causal linear process. The coefficients are real because $\Phi$ has real coefficients. For IID shocks, every finite vector of truncated filters has a shift-invariant law; passing to the joint $L^2$ limit establishes strict stationarity. The finite filter $\Phi(L)$ can be applied to the series in $L^2$; coefficient multiplication gives $\Phi(L)Y_t=\varepsilon_t$.
+
+Conversely, suppose a solution has the absolutely summable causal coefficients in [(17.18)](#eq-ts-arp-causal). Substitution into the recursion gives a linear filter of the shocks with coefficients given by $\Phi(z)\Psi(z)-1$, whose $L^2$ norm squared is $\sigma^2$ times the sum of squared coefficients. This norm is zero, so every coefficient vanishes because $\sigma^2>0$. Hence $\Phi(z)\Psi(z)=1$ on the closed unit disk by absolute convergence. No zero of $\Phi$ is possible there. Uniqueness of the inverse power-series coefficients proves uniqueness within the stated causal filter class.
+
+∎
+
+::: {.semantic-box .qf-warning}
+
+**Root versus coefficient.** The AR stability criterion is *not* “each $|\phi_j|<1$”. It concerns the *complex roots of $1-\phi_1z-\cdots-\phi_pz^p$*. For $p>1$ it is possible for individual coefficients to exceed one while the roots still satisfy the stability criterion. “Roots outside the unit circle” refers to roots in the lag variable $z$, not eigenvalues of the companion transition matrix; those eigenvalues must lie *inside* the unit circle.
+
+:::
+
+For $Y_t=\phi Y_{t-1}+\varepsilon_t$, if $|\phi|<1$ then iteration gives
+
+$$
+Y_t=\sum_{j=0}^{m}\phi^j\varepsilon_{t-j}+\phi^{m+1}Y_{t-m-1}
+ \xrightarrow[L^2]{m\to\infty}
+ \sum_{j=0}^{\infty}\phi^j\varepsilon_{t-j},
+$$
+
+under the stationary finite-variance solution. Its variance and ACF are
+
+<span id="eq-ts-arp-ar1-moments"></span>
+
+$$
+\boxed{\gamma(0)=\frac{\sigma^2}{1-\phi^2},
+ \qquad\rho(h)=\phi^{|h|}.}\tag{17.20}
+$$
+
+If $|\phi|>1$, *no stationary causal representation in past shocks exists*, but a finite-variance stationary *noncausal* solution does exist on $\mathbb Z$:
+
+<span id="eq-ts-ar1-noncausal"></span>
+
+$$
+\boxed{Y_t=-\sum_{j=1}^{\infty}\phi^{-j}\varepsilon_{t+j}.}\tag{17.21}
+$$
+
+Direct substitution verifies $Y_t-\phi Y_{t-1}=\varepsilon_t$. This distinction explains why it is more precise to say “$|\phi|<1$ is required for a *causal stationary* AR(1) driven by the specified shocks” than to say every stationary solution requires it. Forecasting uses the causal convention because future driving noise is unavailable at time $t$. Although the driving noise is IID, it is not a one-step prediction innovation of this noncausal process: $Y_{t-1}=-\phi^{-1}\varepsilon_t-\phi^{-2}\varepsilon_{t+1}-\cdots$, so
+
+$$
+\operatorname{Cov}(\varepsilon_t,Y_{t-1})=-\sigma^2/\phi\ne0.
+$$
+
+The finite inverse $\varepsilon_t=Y_t-\phi Y_{t-1}$ still exists. Thus filter invertibility does not imply causality or orthogonality of the specified noise to past observations.
+
+If $\phi=1$, we obtain a random walk, $X_t=X_{t-1}+\varepsilon_t$ (up to drift). With fixed initial value,
+
+$$
+X_t=X_0+\sum_{j=1}^{t}\varepsilon_j,\qquad
+ \operatorname{Var}(X_t\mid X_0)=t\sigma^2,
+$$
+
+which is not weakly stationary. The value $\phi=-1$ also places a root on the unit circle and does not yield a finite-variance stationary solution with nondegenerate IID shocks.
+
+### 17.3.3 Impulse-response coefficients
+
+Theorem [17.3.2](#thm-ch17-ar-root) establishes existence of the stable causal coefficients. To calculate them, use the transfer function $\Psi(z)=1/\Phi(z)$ from its proof. An impulse response is the effect of a unit shock at time zero on later observations, with all other shocks and the initial state set to zero. By [(17.18)](#eq-ts-arp-causal), the response at lag $j$ is $\psi_j$.
+
+The inverse identity $\Phi(z)\Psi(z)=1$ gives
+
+$$
+\begin{aligned}\left(1-\sum_{k=1}^{p}\phi_k z^k\right)
+ \left(\sum_{\ell=0}^{\infty}\psi_\ell z^\ell\right)&=1,\\
+ \sum_{\ell=0}^{\infty}\psi_\ell z^\ell
+ -\sum_{k=1}^{p}\sum_{\ell=0}^{\infty}
+ \phi_k\psi_\ell z^{k+\ell}&=1.\end{aligned}
+$$
+
+The constant coefficient is $\psi_0=1$. For the coefficient of $z^j$ with $j\ge1$, the double sum contributes only when $\ell=j-k\ge0$, so $1\le k\le\min(p,j)$. The right-hand side has no positive powers of $z$; hence
+
+$$
+\psi_j-\sum_{k=1}^{\min(p,j)}\phi_k\psi_{j-k}=0.
+$$
+
+This yields the impulse-response recursion
+
+<span id="eq-ts-arp-psi-recursion"></span>
+
+$$
+\boxed{\psi_j=\sum_{k=1}^{\min(p,j)}\phi_k\psi_{j-k},
+ \qquad j\ge1.}\tag{17.22}
+$$
+
+With $\psi_j=0$ for $j<0$, the same recursion follows by applying the AR equation to a unit shock: after time zero, all subsequent values arise solely from earlier responses. For a causal representation, Proposition [16.5.4](chapter-16.qmd#res-ch16-linear) gives
+
+$$
+\operatorname{Var}(Y_t)=\sigma^2\sum_{j=0}^{\infty}\psi_j^2,
+ \qquad
+ \gamma(h)=\sigma^2\sum_{j=0}^{\infty}\psi_j\psi_{j+|h|}.
+$$
+
+::: {.semantic-box .qf-example #ex-ch17-impulse}
+
+**Example 17.3.1 — Impulse responses of an AR(2).**
+
+For $Y_t=0.5Y_{t-1}+0.2Y_{t-2}+\varepsilon_t$, set $Y_{-1}=Y_{-2}=0$, $\varepsilon_0=1$ and $\varepsilon_t=0$ for $t>0$. The recursion [(17.22)](#eq-ts-arp-psi-recursion) gives
+
+$$
+\begin{aligned}
+ \psi_0&=1, &\psi_1&=0.5,\\
+ \psi_2&=0.5(0.5)+0.2(1)=0.45,\\
+ \psi_3&=0.5(0.45)+0.2(0.5)=0.325,\\
+ \psi_4&=0.5(0.325)+0.2(0.45)=0.2525.
+\end{aligned}
+$$
+
+Figure [17.2](#fig-ch17-impulse) illustrates the decay of this unit shock.
+
+:::
+
+<span id="fig-ch17-impulse"></span>
+
+![](figures/figure_17.2_impulse.png){fig-alt="Figure 17.2 — impulse"}
+
+**Figure 17.2.** Impulse response for $(\phi_1,\phi_2)=(0.5,0.2)$, following a unit shock at $j=0$.
+
+### 17.3.4 Companion matrix and state-space representation
+
+An AR($p$) recursion is of order $p$ in a scalar observation. Storing the latest $p$ observations converts it into a first-order vector recursion, allowing the same stability and forecasting questions to be studied using matrix powers. Define $S_t=(Y_t,Y_{t-1},\ldots,Y_{t-p+1})^\top$ and $e_1=(1,0,\ldots,0)^\top\in\mathbb R^p$. Then
+
+<span id="eq-ts-arp-companion"></span>
+
+$$
+S_t=FS_{t-1}+e_1\varepsilon_t,\qquad
+ F=\begin{pmatrix}
+ \phi_1&\phi_2&\cdots&\phi_p\\
+ 1&0&\cdots&0\\
+ 0&1&\ddots&\vdots\\
+ \vdots&&\ddots&0
+ \end{pmatrix},\tag{17.23}
+$$
+
+The lower $p-1$ rows shift the lagged observations down by one position. For AR(2), for example,
+
+$$
+\begin{pmatrix}Y_t\\Y_{t-1}\end{pmatrix}
+ =\begin{pmatrix}\phi_1&\phi_2\\1&0\end{pmatrix}
+  \begin{pmatrix}Y_{t-1}\\Y_{t-2}\end{pmatrix}
+ +\begin{pmatrix}1\\0\end{pmatrix}\varepsilon_t.
+$$
+
+::: {.semantic-box .qf-result #res-ch17-companion}
+
+**Proposition 17.3.3 — Companion stability and impulse responses.**
+
+For the companion matrix in [(17.23)](#eq-ts-arp-companion), let $\rho(F)=\max\{|\lambda|:\lambda\text{ is an eigenvalue of }F\}$ denote the spectral radius. Then
+
+$$
+\rho(F)<1\quad\Longleftrightarrow\quad\Phi(z)\ne0\text{ for every }|z|\le1.
+$$
+
+Under this condition the stationary causal state and impulse responses are
+
+$$
+S_t=\sum_{j=0}^{\infty}F^je_1\varepsilon_{t-j},\qquad
+ \psi_j=e_1^\top F^je_1.
+$$
+
+:::
+
+**Proof.** 
+For AR(2), $\det(\lambda I-F)=\lambda^2-\phi_1\lambda-\phi_2=\lambda^2\Phi(1/\lambda)$ for $\lambda\ne0$. In general, expansion of the companion determinant gives $\det(\lambda I-F)=\lambda^p-\sum_{k=1}^p\phi_k\lambda^{p-k}$. The nonzero eigenvalues are reciprocals of the finite lag-polynomial roots; zero eigenvalues impose no additional restriction. This proves the equivalence.
+
+Iterating [(17.23)](#eq-ts-arp-companion) gives
+
+$$
+S_t=F^m S_{t-m}+\sum_{j=0}^{m-1}F^je_1\varepsilon_{t-j}.
+$$
+
+If $\rho(F)<1$, the Jordan form (or a matrix-norm bound on its powers) yields $\|F^m\|\le C r^m$ for some $\rho(F)<r<1$. For the finite-variance stationary solution, $\mathbb{E}\|S_{t-m}\|^2$ is constant, so the remainder tends to zero in $L^2$. The sum converges in $L^2$ by the geometric bound and orthogonality of the shocks. Taking the first component gives the claimed impulse responses, with the same coefficients as [(17.22)](#eq-ts-arp-psi-recursion) by uniqueness in Theorem [17.3.2](#thm-ch17-ar-root).
+
+∎
+
+This is a linear state-space representation: the state evolves by a first-order vector recursion and the observation is $Y_t=e_1^\top S_t$. Chapter 19 generalises this construction to latent states and noisy observations.
+
+### 17.3.5 Autocovariance recursion and the Yule–Walker identities
+
+Proposition [16.7.5](chapter-16.qmd#res-ch16-yw) gives the Yule–Walker equations for causal stationary AR($p$) models. For $h\ge1$,
+
+<span id="eq-ts-arp-yule-walker-h"></span>
+
+$$
+\boxed{\gamma(h)=\sum_{j=1}^{p}\phi_j\gamma(h-j).}\tag{17.24}
+$$
+
+At $h=0$, however, $\operatorname{Cov}(\varepsilon_t,Y_t)=\sigma^2$, so
+
+<span id="eq-ts-arp-yule-walker-zero"></span>
+
+$$
+\boxed{\gamma(0)=\sum_{j=1}^{p}\phi_j\gamma(j)+\sigma^2.}\tag{17.25}
+$$
+
+Since $\gamma(-h)=\gamma(h)$, the first $p$ equations may be written
+
+<span id="eq-ts-arp-yule-walker-matrix"></span>
+
+$$
+\underbrace{\begin{pmatrix}
+ \gamma(0)&\gamma(1)&\cdots&\gamma(p-1)\\
+ \gamma(1)&\gamma(0)&\cdots&\gamma(p-2)\\
+ \vdots&\vdots&\ddots&\vdots\\
+ \gamma(p-1)&\gamma(p-2)&\cdots&\gamma(0)
+ \end{pmatrix}}_{\Gamma_p}
+ \begin{pmatrix}\phi_1\\\phi_2\\\vdots\\\phi_p\end{pmatrix}
+ =\begin{pmatrix}\gamma(1)\\\gamma(2)\\\vdots\\\gamma(p)\end{pmatrix}.\tag{17.26}
+$$
+
+Corollary [16.7.6](chapter-16.qmd#res-ch16-yw-pd) ensures $\Gamma_p\succ0$ for positive-variance innovations orthogonal to the past. Thus the coefficients are identified by the covariance matrix; Section [17.7](#sec-ts-estimation) replaces population covariances with sample estimates.
+
+### 17.3.6 AR(2) stability and autocorrelation dynamics
+
+For an AR(2),
+
+$$
+Y_t=\phi_1Y_{t-1}+\phi_2Y_{t-2}+\varepsilon_t,
+ \qquad \Phi(z)=1-\phi_1z-\phi_2z^2.
+$$
+
+::: {.semantic-box .qf-result #thm-ch17-ar2-triangle}
+
+**Theorem 17.3.4 — Causal stability region for an AR(2).**
+
+The AR(2) is causally stable precisely in the open region
+
+<span id="eq-ts-ar2-stability"></span>
+
+$$
+-1<\phi_2<1,\quad \phi_1+\phi_2<1,
+ \quad\phi_2-\phi_1<1.\tag{17.27}
+$$
+
+:::
+
+**Proof.** 
+For the AR(2) recursion $Y_t=\phi_1Y_{t-1}+\phi_2Y_{t-2}+\varepsilon_t$, the companion matrix has characteristic polynomial
+
+$$
+p(\lambda)=\lambda^2-\phi_1\lambda-\phi_2.
+$$
+
+Causal stability requires both roots $\lambda$ to have modulus less than one. A useful conformal transformation is $\lambda=(1+w)/(1-w)$: indeed $|\lambda|<1$ if and only if $\operatorname{Re}w<0$. Substitute into $p(\lambda)=0$ and multiply by $(1-w)^2$ to obtain
+
+$$
+(1+\phi_1-\phi_2)w^2+2(1+\phi_2)w+(1-\phi_1-\phi_2)=0.
+$$
+
+For a real quadratic $aw^2+bw+c$ with $a>0$, its roots have strictly negative real parts precisely when $b>0$ and $c>0$. Indeed, for two real roots their sum is $-b/a$ and product $c/a$; for a complex-conjugate pair the real part is $-b/(2a)$ and the product is the squared modulus. The case $\lambda=-1$ is a boundary root and is excluded by strict stability. Here stability also forces the transformed leading coefficient to be positive: if $\lambda_1,\lambda_2$ lie in the unit disk, then
+
+$$
+a=p(-1)=(1+\lambda_1)(1+\lambda_2)>0,\qquad
+ c=p(1)=(1-\lambda_1)(1-\lambda_2)>0,
+$$
+
+where for a complex-conjugate pair the products are squared moduli. Moreover $b/2=1-\lambda_1\lambda_2>0$. Conversely, these inequalities guarantee that both $w$ roots have negative real parts and hence both $\lambda$ roots lie inside the unit disk. We have therefore proved the exact conditions
+
+$$
+\boxed{1+\phi_1-\phi_2>0,\qquad1+\phi_2>0,\qquad1-\phi_1-\phi_2>0.}
+$$
+
+The first and third imply $\phi_2-1<\phi_1<1-\phi_2$, or $|\phi_1|<1-\phi_2$. With $\phi_2>-1$, this becomes
+
+$$
+\boxed{-1<\phi_2<1-|\phi_1|.}
+$$
+
+Its open parameter region is a triangle with vertices $(-2,-1)$, $(2,-1)$ and $(0,1)$; the boundaries are excluded.
+
+∎
+
+::: {.semantic-box .qf-example #ex-ch17-ar2-complex-roots}
+
+**Example 17.3.2 — Stable AR(2) with an individual coefficient above one.**
+
+For $\phi_1=1.2$ and $\phi_2=-0.5$, the polynomial is $\Phi(z)=1-1.2z+0.5z^2$. The quadratic formula gives
+
+$$
+z=\frac{1.2\pm\sqrt{1.44-2}}{1}=1.2\pm0.7483i\quad\text{(approximately)}.
+$$
+
+Both roots have modulus $\sqrt2>1$. Thus the model is causal and stationary even though $\phi_1>1$. Its ACF satisfies $\rho(h)=1.2\rho(h-1)-0.5\rho(h-2)$ for $h\ge2$, producing damped oscillation. Its finite-order PACF cutoff is established in Section [17.6](#sec-ts-model-identification).
+
+:::
+
+<span id="fig-ch17-ar2-stability"></span>
+
+![](figures/figure_17.3_ar2_stability.png){fig-alt="Figure 17.3 — ar2 stability"}
+
+**Figure 17.3.** Causal stability region of an AR(2). Dashed boundaries are excluded.
+
+The Yule–Walker equations give
+
+$$
+\rho(1)=\frac{\phi_1}{1-\phi_2},\qquad
+ \rho(h)=\phi_1\rho(h-1)+\phi_2\rho(h-2),\quad h\ge2.
+$$
+
+Seeking a geometric solution $\rho(h)=\lambda^h$ leads to the same quadratic $\lambda^2-\phi_1\lambda-\phi_2=0$. For distinct conjugate roots $\lambda_{1,2}=re^{\pm i\omega}$ with $0<r<1$, the real solution is
+
+$$
+\boxed{\rho(h)=r^h\{A\cos(h\omega)+B\sin(h\omega)\},}
+$$
+
+where $A$ and $B$ are fixed by $\rho(0)=1$ and $\rho(1)$. The factor $r^h$ controls decay; the trigonometric functions produce oscillation. With $(\phi_1,\phi_2)=(1.2,-0.5)$, the companion eigenvalues are $0.6\pm i\sqrt{0.14}$, with modulus $\sqrt{0.5}$. We obtain $\rho(1)=0.8$, $\rho(2)=0.46$, $\rho(3)=0.152$, $\rho(4)=-0.0476$ and
+
+$$
+\rho(h)=(\sqrt{0.5})^h\left[\cos(h\omega)+\frac{0.2}{\sqrt{0.14}}\sin(h\omega)\right],
+ \qquad \cos\omega=\frac{0.6}{\sqrt{0.5}}.
+$$
+
+For a causal AR(2), the optimal linear predictor already uses $Y_{t-1},Y_{t-2}$; innovations are orthogonal to earlier observations. Consequently the population PACF vanishes for $h>2$, while $\alpha(2)=\phi_2$, even when the ACF has a long oscillatory tail.
+
+The same companion matrix $F$ also gives forecasts. With state $S_t=(Y_t,Y_{t-1})^\top$ and information through time $T$,
+
+$$
+\mathbb{E}[S_{T+h}\mid\mathcal F_T]=F^hS_T,
+$$
+
+assuming the innovations are independent of past information and have zero mean. When $\rho(F)<1$, $F^h\to0$, so forecasts of the centred process return to zero and forecasts of $X_t$ return to its stationary mean.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.3.3 — Individual coefficient bounds do not imply stability.**
+
+For $(\phi_1,\phi_2)=(0.8,0.3)$, both coefficient magnitudes are below one, but $\phi_2=0.3>1-|0.8|=0.2$. One companion eigenvalue is approximately $1.0782$, so the forward recursion is not causally stable. Individual coefficient bounds cannot replace the root criterion.
+
+:::
+
+## 17.4 Combined autoregressive moving-average models {#sec-ts-arma}
+
+AR and MA models isolate two mechanisms of dependence. Combining the filters lets us separate short-run shock effects from longer-run persistence.
+
+### 17.4.1 ARMA models and polynomial restrictions
+
+::: {.semantic-box .qf-definition #def-ch17-arma}
+
+**Definition 17.4.1 — Autoregressive moving-average model.**
+
+An ARMA($p,q$) model for $Y_t=X_t-\mu$ is
+
+<span id="eq-ts-arma-def"></span>
+
+$$
+\Phi(L)Y_t=\Theta(L)\varepsilon_t,\qquad
+ \Phi(L)=1-\sum_{j=1}^{p}\phi_jL^j,\quad
+ \Theta(L)=1+\sum_{j=1}^{q}\theta_jL^j.\tag{17.28}
+$$
+
+Assume the polynomials have no common zeros; otherwise identical factors can cancel and the nominal pair $(p,q)$ overstates the effective model order. Two independent conditions are important:
+
+-  **Causality:** $\Phi(z)\ne0$ for $|z|\le1$, so observations have a stable one-sided expansion in current and past shocks.
+
+-  **Invertibility:** $\Theta(z)\ne0$ for $|z|\le1$, so shocks have a stable one-sided expansion in current and past observations.
+
+:::
+
+The two conditions are separate: the AR polynomial is the denominator of the forward transfer function, and the MA polynomial is the denominator of the reverse transfer function. Figure [17.4](#fig-ch17-filter-directions) illustrates the two directions. With no common zeros and nondegenerate driving noise, the root criteria govern stable causal filters in their respective directions. Pure MA models have $\Phi=1$ and are automatically causal; pure AR models have $\Theta=1$ and are automatically invertible. The usual identifiable ARMA specification imposes both conditions.
+
+<span id="fig-ch17-filter-directions"></span>
+
+![](figures/figure_17.4_filter_directions.png){fig-alt="Figure 17.4 — filter directions"}
+
+**Figure 17.4.** Forward and reverse ARMA filters. Causality and invertibility require stable one-sided expansions of the corresponding transfer functions.
+
+### 17.4.2 Infinite-order MA and AR representations
+
+The AR($p$) transfer function $\Psi(z)=1/\Phi(z)$ from Theorem [17.3.2](#thm-ch17-ar-root) extends to ARMA by including the MA polynomial in the numerator. If $\Phi$ has no zeros on or inside the unit circle, the rational transfer function
+
+<span id="eq-ts-arma-ma-infty"></span>
+
+$$
+\Psi(z)=\frac{\Theta(z)}{\Phi(z)}
+ =\sum_{j=0}^{\infty}\psi_jz^j\tag{17.29}
+$$
+
+has an absolutely summable series, giving $Y_t=\sum_{j\ge0}\psi_j\varepsilon_{t-j}$, often denoted an MA($\infty$) representation. Equating coefficients in $\Phi(z)\Psi(z)=\Theta(z)$, with $\theta_j=0$ for $j>q$, yields
+
+<span id="eq-ts-arma-psi"></span>
+
+$$
+\boxed{\psi_0=1,\qquad
+ \psi_j=\theta_j+\sum_{k=1}^{\min(p,j)}\phi_k\psi_{j-k},\quad j\ge1.}\tag{17.30}
+$$
+
+If $\Theta$ has no zeros in the closed unit disk, the reverse rational function
+
+$$
+\pi(z)=\frac{\Phi(z)}{\Theta(z)}
+ =\sum_{j=0}^{\infty}\pi_jz^j.
+$$
+
+Both transfer functions have constant coefficient one: $\psi_0=\pi_0=1$, since $\Phi(0)=\Theta(0)=1$. The reverse filter is $\varepsilon_t=\sum_{j\ge0}\pi_jY_{t-j}$. Separating its zeroth term gives
+
+<span id="eq-ts-arma-ar-infty"></span>
+
+$$
+\boxed{\varepsilon_t=Y_t+\sum_{j=1}^{\infty}\pi_jY_{t-j}.}\tag{17.31}
+$$
+
+Rearranging yields the AR($\infty$) representation $Y_t=\sum_{j\ge1}a_jY_{t-j}+\varepsilon_t$, where $a_j=-\pi_j$. For example, $1/(1+0.5z)=1-0.5z+0.25z^2-\cdots$, so the first two autoregressive coefficients of this invertible MA(1) are $a_1=0.5$ and $a_2=-0.25$.
+
+### 17.4.3 Covariance and the spectral representation
+
+With $Y_t=\sum_{j\ge0}\psi_j\varepsilon_{t-j}$ and independent centred shocks,
+
+<span id="eq-ts-arma-autocovariance"></span>
+
+$$
+\boxed{\gamma(h)=\sigma^2\sum_{j=0}^{\infty}\psi_j\psi_{j+|h|},
+ \qquad h\in\mathbb Z.}\tag{17.32}
+$$
+
+The covariance sequence also admits a frequency-domain description. By absolute summability of the causal filter, $\sum_h|\gamma(h)|\le\sigma^2(\sum_j|\psi_j|)^2<\infty$.
+
+::: {.semantic-box .qf-definition #def-ch17-spectral-density}
+
+**Definition 17.4.2 — Spectral density.**
+
+For a weakly stationary real process with absolutely summable autocovariances, define
+
+$$
+f(\omega)=\frac{1}{2\pi}\sum_{h\in\mathbb Z}\gamma(h)e^{-ih\omega},\qquad -\pi\le\omega\le\pi.
+$$
+
+:::
+
+Absolute summability permits termwise integration. Orthogonality of the complex exponentials, $\int_{-\pi}^{\pi}e^{i(h-k)\omega}\,d\omega=2\pi\mathbf1_{\{h=k\}}$, gives the inverse relation
+
+$$
+\gamma(h)=\int_{-\pi}^{\pi}e^{ih\omega}f(\omega)\,d\omega,
+ \qquad \gamma(0)=\int_{-\pi}^{\pi}f(\omega)\,d\omega.
+$$
+
+The density describes the allocation of variance across angular frequencies (radians per observation). Frequencies near zero correspond to slow variation, while frequencies near $\pm\pi$ correspond to rapid alternation.
+
+::: {.semantic-box .qf-result #res-ch17-spectrum}
+
+**Proposition 17.4.3 — Spectral density of a causal linear filter.**
+
+For $Y_t=\sum_{j\ge0}\psi_j\varepsilon_{t-j}$ with real absolutely summable coefficients and centred uncorrelated noise of variance $\sigma^2$, the spectral density is $f(\omega)=\frac{\sigma^2}{2\pi}|\Psi(e^{-i\omega})|^2$. In particular, for a causally stable ARMA model,
+
+<span id="eq-ts-arma-spectrum"></span>
+
+$$
+f(\omega)=\frac{\sigma^2}{2\pi}
+ \frac{|\Theta(e^{-i\omega})|^2}{|\Phi(e^{-i\omega})|^2},
+ \qquad -\pi\le\omega\le\pi.\tag{17.33}
+$$
+
+:::
+
+**Proof.** 
+Extend $\psi_j=0$ for $j<0$. Equation [(17.32)](#eq-ts-arma-autocovariance) gives $\gamma(h)=\sigma^2\sum_{j\in\mathbb Z}\psi_j\psi_{j+h}$ by covariance symmetry. Since
+
+$$
+\sum_{h\in\mathbb Z}\sum_{j\in\mathbb Z}|\psi_j\psi_{j+h}|
+ =\left(\sum_{j\ge0}|\psi_j|\right)^2<\infty,
+$$
+
+we may rearrange the double sum. Substituting $k=j+h$ gives
+
+$$
+\begin{aligned}
+ f(\omega)&=\frac{\sigma^2}{2\pi}\sum_h\sum_j\psi_j\psi_{j+h}e^{-ih\omega}\\
+ &=\frac{\sigma^2}{2\pi}\sum_j\sum_k\psi_j\psi_ke^{-i(k-j)\omega}\\
+ &=\frac{\sigma^2}{2\pi}\left(\sum_j\psi_je^{ij\omega}\right)
+ \left(\sum_k\psi_ke^{-ik\omega}\right)\\
+ &=\frac{\sigma^2}{2\pi}|\Psi(e^{-i\omega})|^2.
+\end{aligned}
+$$
+
+The two factors are complex conjugates because the coefficients are real. Substitution of [(17.29)](#eq-ts-arma-ma-infty) gives [(17.33)](#eq-ts-arma-spectrum).
+
+∎
+
+::: {.semantic-box .qf-example #ex-ch17-spectrum}
+
+**Example 17.4.1 — White-noise and AR(1) spectra.**
+
+For white noise, $\gamma(h)=\sigma^2\mathbf1_{\{h=0\}}$, so $f(\omega)=\sigma^2/(2\pi)$ is constant. For a causal AR(1), $\Phi(z)=1-\phi z$ and $\Theta(z)=1$, so
+
+$$
+\begin{aligned}
+ |1-\phi e^{-i\omega}|^2&=(1-\phi e^{-i\omega})(1-\phi e^{i\omega})\\
+ &=1+\phi^2-2\phi\cos\omega,\\
+ f(\omega)&=\frac{\sigma^2}{2\pi(1+\phi^2-2\phi\cos\omega)}.
+ \end{aligned}
+$$
+
+Positive $\phi$ concentrates variance around zero frequency; negative $\phi$ concentrates variance around $\pm\pi$. This is the frequency-domain counterpart of persistent and alternating ACF patterns in Chapter 16. Figure [17.5](#fig-ch17-ar1-spectrum) compares these cases.
+
+:::
+
+<span id="fig-ch17-ar1-spectrum"></span>
+
+![](figures/figure_17.5_ar1_spectrum.png){fig-alt="Figure 17.5 — ar1 spectrum"}
+
+**Figure 17.5.** AR(1) spectral densities with innovation variance $\sigma^2=1$. The flat spectrum is white noise.
+
+The spectrum and autocovariance function encode the same second-order information. For Gaussian processes, these together with the mean determine all finite-dimensional distributions. Reflected MA roots can preserve the spectrum, as in [(17.14)](#eq-ts-ma1-reflection); cancellation also prevents identification of a nonminimal parameterisation.
+
+### 17.4.4 Autocovariances of an ARMA(1,1)
+
+::: {.semantic-box .qf-example}
+
+**Example 17.4.2 — Autocovariances of an ARMA(1,1).**
+
+Derive the impulse responses and autocovariances of the causal, invertible ARMA(1,1) model.
+
+:::
+
+Let
+
+<span id="eq-ts-arma11"></span>
+
+$$
+Y_t=\phi Y_{t-1}+\varepsilon_t+\theta\varepsilon_{t-1},
+ \qquad |\phi|<1,\quad|\theta|<1.\tag{17.34}
+$$
+
+Its transfer function is
+
+$$
+\frac{1+\theta z}{1-\phi z}
+ =(1+\theta z)\sum_{j=0}^{\infty}\phi^jz^j
+ =1+\sum_{j=1}^{\infty}\phi^{j-1}(\phi+\theta)z^j.
+$$
+
+Therefore $\psi_0=1$ and $\psi_j=(\phi+\theta)\phi^{j-1}$ for $j\ge1$. Substitution into [(17.32)](#eq-ts-arma-autocovariance) gives
+
+<span id="eq-ts-arma11-gamma0"></span>
+
+<span id="eq-ts-arma11-gamma1"></span>
+
+$$
+\begin{align}\gamma(0)
+ &=\sigma^2\left[1+\sum_{j=1}^{\infty}(\phi+\theta)^2\phi^{2(j-1)}\right]
+ =\boxed{\sigma^2\frac{1+\theta^2+2\phi\theta}{1-\phi^2}},
+ \tag{17.35}\\
+ \gamma(1)
+ &=\sigma^2\left[(\phi+\theta)
+   +\sum_{j=1}^{\infty}(\phi+\theta)^2\phi^{2j-1}\right]
+ =\boxed{\sigma^2\frac{(\phi+\theta)(1+\phi\theta)}{1-\phi^2}}.\tag{17.36}\end{align}
+$$
+
+For $h\ge1$, the remaining overlap has the same geometric factor, giving
+
+<span id="eq-ts-arma11-tail"></span>
+
+$$
+\boxed{\gamma(h)=\phi^{h-1}\gamma(1),\qquad
+ \rho(h)=\phi^{h-1}\rho(1)\quad(h\ge1).}\tag{17.37}
+$$
+
+Unlike an AR(1), the first autocorrelation need not equal $\phi$: the MA coefficient changes $\rho(1)$, while $\phi$ governs the subsequent tail.
+
+::: {.semantic-box .qf-example #ex-ch17-arma11-acf}
+
+**Example 17.4.3 — Autocorrelations of an ARMA(1,1).**
+
+For $\phi=0.6$ and $\theta=0.3$, the autocorrelation formulas give
+
+$$
+\rho(1)=\frac{(0.6+0.3)(1+0.6\cdot0.3)}
+ {1+0.3^2+2\cdot0.6\cdot0.3}
+ =\frac{1.062}{1.45}\approx0.7324,
+ \qquad\rho(2)\approx0.4394.
+$$
+
+The ACF therefore behaves differently from the AR(1) with $\phi=0.6$, whose first two autocorrelations are $0.6$ and $0.36$.
+
+:::
+
+### 17.4.5 Exact cancellation and model order
+
+If in [(17.34)](#eq-ts-arma11) we set $\theta=-\phi$, then
+
+$$
+(1-\phi L)Y_t=(1-\phi L)\varepsilon_t.
+$$
+
+Under the causal stationary solution, the common factor cancels and $Y_t=\varepsilon_t$ is white noise. Formally calling this ARMA(1,1) is redundant: it is really ARMA(0,0). This is an example of why a minimal ARMA parameterisation assumes the AR and MA polynomials are coprime. More generally, exact cancellation destroys parameter identifiability, while near-cancellation can make numerical estimation unstable.
+
+A causal ARMA model is an MA($\infty$) filter with coefficients obtained recursively from $\Theta(z)/\Phi(z)$. An invertible ARMA model also has an AR($\infty$) filter. The autocovariance can be read from the impulse responses, and neither the ACF nor PACF generally has a finite cutoff unless the model reduces to a pure AR/MA or exhibits cancellation.
+
+### 17.4.6 A complete ARMA(1,1) forecasting calculation
+
+For the causal, invertible model
+
+$$
+Y_t=\phi Y_{t-1}+\varepsilon_t+\theta\varepsilon_{t-1},
+ \qquad |\phi|<1,\quad|\theta|<1,
+$$
+
+invertibility makes $\varepsilon_T$ measurable with respect to the observed history $\mathcal F_T^Y$. Here $\mathcal F_T^Y=\sigma(Y_T,Y_{T-1},\ldots)$. The next innovation is independent of this history and has mean zero. Therefore
+
+$$
+\boxed{\widehat Y_{T+1\mid T}=\mathbb{E}[Y_{T+1}\mid\mathcal F_T^Y]
+ =\phi Y_T+\theta\varepsilon_T.}
+$$
+
+At two steps, future innovations average to zero and we substitute the one-step prediction into the recursion. By induction,
+
+$$
+\boxed{\widehat Y_{T+h\mid T}=\phi^hY_T+\phi^{h-1}\theta\varepsilon_T,\qquad h\ge1.}
+$$
+
+Add the stationary mean $\mu$ for the original uncentred series. This formula assumes an infinite observed history; with finite data, $\varepsilon_T$ must be estimated and initialisation matters.
+
+For $Y_t=\sum_{j\ge0}\psi_j\varepsilon_{t-j}$, only the $h$ most recent future shocks are unpredictable at forecast horizon $h$. Their contribution gives the forecast-error variance
+
+$$
+\operatorname{Var}(Y_{T+h}-\widehat Y_{T+h\mid T}\mid\mathcal F_T^Y)
+ =\sigma^2\sum_{j=0}^{h-1}\psi_j^2.
+$$
+
+For ARMA(1,1), $\psi_0=1$ and $\psi_j=(\phi+\theta)\phi^{j-1}$ for $j\ge1$. Hence
+
+$$
+\boxed{\operatorname{Var}(e_{T+h\mid T})=\sigma^2\left[1+(\phi+\theta)^2
+ \frac{1-\phi^{2(h-1)}}{1-\phi^2}\right].}
+$$
+
+For $h=1$ this is $\sigma^2$; as $h\to\infty$ it tends to the stationary variance $\sigma^2(1+\theta^2+2\phi\theta)/(1-\phi^2)$.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.4.4 — Effect of a negative MA coefficient.**
+
+Consider $(\phi,\theta,\sigma^2)=(0.6,-0.3,1)$, in contrast to the preceding example with $\theta=+0.3$. For this choice
+
+$$
+\gamma(0)=\frac{1+0.09-0.36}{1-0.36}=\frac{0.73}{0.64},\qquad
+ \gamma(1)=\frac{(0.6-0.3)(1-0.18)}{0.64}=\frac{0.246}{0.64},
+$$
+
+so $\rho(1)=0.246/0.73\approx0.3370$ and $\rho(h)=0.6^{h-1}\rho(1)$ for $h\ge1$. In contrast, choosing $\theta=+0.3$ gives $\rho(1)\approx0.7324$. The signs change the short-lag response and thus the entire ACF scale, even though both ACFs subsequently decay at the same AR rate.
+
+:::
+
+For a general causal ARMA($p,q$), multiply
+$Y_t=\sum_{i=1}^p\phi_iY_{t-i}+\sum_{j=0}^q\theta_j\varepsilon_{t-j}$
+by $Y_{t-h}$ and take expectations. If $h>q$, the past observation $Y_{t-h}$ is orthogonal to each explicit innovation $\varepsilon_{t-j}$, since $j\le q<h$. Therefore
+
+$$
+\boxed{\gamma(h)=\sum_{i=1}^p\phi_i\gamma(h-i),\qquad h>q.}
+$$
+
+The moving-average part determines the initial autocovariances; the autoregressive part governs how the long-lag tail propagates.
+
+## 17.5 Integrated processes and ARIMA models {#sec-ts-arima}
+
+Stationary ARMA models describe a stable mean and covariance. Integrated models instead allow persistent changes in the level while retaining a stationary model for differences.
+
+### 17.5.1 Differencing as a lag-polynomial operation
+
+Define the first difference of a time series as
+
+$$
+\Delta X_t=X_t-X_{t-1}=(1-L)X_t.
+$$
+
+Repeated differencing is $\Delta^dX_t=(1-L)^dX_t$; for example,
+
+<span id="eq-ts-second-difference"></span>
+
+$$
+\Delta^2X_t=X_t-2X_{t-1}+X_{t-2}.\tag{17.38}
+$$
+
+::: {.semantic-box .qf-definition #def-ch17-arima}
+
+**Definition 17.5.1 — Integrated autoregressive moving-average model.**
+
+An ARIMA($p,d,q$) model is one whose $d$th difference has a stationary ARMA($p,q$) representation:
+
+<span id="eq-ts-arima"></span>
+
+$$
+\Phi(L)(1-L)^dX_t=c+\Theta(L)\varepsilon_t,\tag{17.39}
+$$
+
+with suitable conventions for deterministic terms and initial values. The *integrated order* $I(d)$ means that $\Delta^d X_t$ is $I(0)$, normally understood as stationary with short-memory structure, whereas fewer differences do not produce such an $I(0)$ process.
+
+:::
+
+Here $I(d)$ denotes the order of integration.
+
+### 17.5.2 Unit roots and the random walk
+
+Consider
+
+<span id="eq-ts-random-walk-drift"></span>
+
+$$
+X_t=X_{t-1}+c+\varepsilon_t,
+ \quad \mathbb{E}\varepsilon_t=0,\quad\operatorname{Var}(\varepsilon_t)=\sigma^2.\tag{17.40}
+$$
+
+The AR polynomial $1-L$ vanishes at $z=1$, hence the name *unit root*. First differencing gives
+
+$$
+\Delta X_t=c+\varepsilon_t,
+$$
+
+which is stationary. From fixed $X_0$, the level is
+
+<span id="eq-ts-rw-moments"></span>
+
+$$
+X_t=X_0+ct+\sum_{j=1}^{t}\varepsilon_j,
+ \qquad\mathbb{E}[X_t\mid X_0]=X_0+ct,
+ \qquad\operatorname{Var}(X_t\mid X_0)=t\sigma^2.\tag{17.41}
+$$
+
+The variance grows with the forecasting horizon; in particular, the level cannot be weakly stationary. If $c=0$, a time-$t$ forecast $h$ steps ahead is $\widehat X_{t+h|t}=X_t$ and its error variance is $h\sigma^2$. This linear uncertainty growth distinguishes a random walk from a stable mean-reverting AR(1).
+
+The presence of a unit root need not look like a linear trend in a particular realised path. The random-walk stochastic component can wander upward or downward for long periods. Conversely, an apparent trend in observed data does not by itself establish a unit root.
+
+### 17.5.3 Stochastic trend versus deterministic trend
+
+Compare two processes:
+
+$$
+\begin{aligned}\text{Trend-stationary:}\quad &X_t=a+bt+U_t,
+ \qquad U_t\text{ stationary};\\
+ \text{Difference-stationary:}\quad &X_t=X_{t-1}+c+\varepsilon_t.\end{aligned}
+$$
+
+In the first model, subtracting the known deterministic trend leaves the stationary $U_t$. If $U_t$ is a stable AR(1), a transient shock fades at a geometric rate. In the second model, a unit innovation changes all later conditional forecasts of the level by the same amount: shocks have *permanent level effects*. Subtracting a fitted straight line does not remove the accumulated random-walk shocks.
+
+Both models may produce upward-sloping plots. Their uncertainty and forecast implications are different. This distinction is central to the unit-root and stationarity tests postponed to Section 17.8.
+
+### 17.5.4 Consequences of over-differencing
+
+Differencing is not harmless. Suppose $X_t=\varepsilon_t$ is already white noise, but we take differences anyway:
+
+$$
+Y_t=\Delta X_t=\varepsilon_t-\varepsilon_{t-1}.
+$$
+
+Then $Y_t$ is an MA(1) with coefficient $\theta=-1$. Its autocorrelation is
+
+<span id="eq-ts-overdifference"></span>
+
+$$
+\rho_Y(1)=-\frac12,\qquad\rho_Y(h)=0\quad(|h|\ge2).\tag{17.42}
+$$
+
+The new model lies on the *noninvertible boundary* and introduces an artificial negative lag-one correlation. Thus an unnecessarily large $d$ can destroy useful low-frequency information and create troublesome estimation behaviour. Over-differencing a trend-stationary series may similarly add spurious moving-average structure.
+
+### 17.5.5 ARIMA(1,1,0) level forecasts
+
+::: {.semantic-box .qf-example}
+
+**Example 17.5.1 — ARIMA(1,1,0) level forecasts.**
+
+Derive the multi-step level forecast when the increments follow a stationary AR(1).
+
+:::
+
+Let
+
+<span id="eq-ts-arima110"></span>
+
+$$
+\Delta X_t=\phi\Delta X_{t-1}+\varepsilon_t,
+ \qquad |\phi|<1.\tag{17.43}
+$$
+
+Here the *increments* form a stationary AR(1), with
+
+$$
+\operatorname{Var}(\Delta X_t)=\frac{\sigma^2}{1-\phi^2},
+ \qquad\operatorname{Corr}(\Delta X_t,\Delta X_{t-h})=\phi^{|h|}.
+$$
+
+But the level $X_t$ is generally nonstationary because its increments accumulate. Conditional forecasts for the increments decay geometrically:
+
+$$
+\mathbb{E}[\Delta X_{t+j}\mid\mathcal F_t]=\phi^j\Delta X_t,
+$$
+
+where $\mathcal F_t$ contains the observed past under the usual invertible causal model. Summing the future increments gives the level forecast
+
+<span id="eq-ts-arima110-forecast"></span>
+
+$$
+\boxed{\mathbb{E}[X_{t+h}\mid\mathcal F_t]
+ =X_t+\sum_{j=1}^{h}\phi^j\Delta X_t
+ =X_t+\phi\frac{1-\phi^h}{1-\phi}\Delta X_t.}\tag{17.44}
+$$
+
+For $h\to\infty$, the forecast converges to $X_t+\phi\Delta X_t/(1-\phi)$ rather than reverting to a fixed unconditional mean of $X_t$.
+
+If patterns repeat every $s$ periods, the seasonal difference is
+$\Delta_sX_t=X_t-X_{t-s}=(1-L^s)X_t$. Seasonal ARIMA models may combine ordinary and seasonal differences. This is useful for data with genuine seasonal unit roots, but ordinary seasonality in the *mean* need not require seasonal differencing: fixed calendar indicators or deterministic seasonal terms can be preferable. Similarly, a logarithmic transformation addresses scale and multiplicative growth, not automatically stationarity.
+
+::: {.semantic-box .qf-warning}
+
+**Practical interpretation.** One should not infer an integration order from a plot or a slowly decaying sample ACF alone. Inspect the economic meaning of levels and differences, structural breaks, possible deterministic trends, and the effect of each transformation on forecasting. Formal unit-root and stationarity tests bring additional assumptions rather than automatic certainty.
+
+:::
+
+::: {.semantic-box .qf-example}
+
+**Example 17.5.2 — Deterministic and stochastic trends.**
+
+Take $X_t^{(A)}=a+bt+U_t$ with $U_t$ IID centred noise of variance $\sigma^2$, and $X_t^{(B)}=X_{t-1}^{(B)}+b+\varepsilon_t$, with fixed $X_0^{(B)}=a$ and $\varepsilon_t$ IID centred noise of the same variance. Their means agree: $\mathbb{E} X_t^{(A)}=\mathbb{E} X_t^{(B)}=a+bt$. Nevertheless,
+
+$$
+\operatorname{Var}(X_t^{(A)})=\sigma^2,\qquad
+ \operatorname{Var}(X_t^{(B)})=t\sigma^2.
+$$
+
+Neither original series is weakly stationary if $b\ne0$, since its mean depends on time. Subtracting $a+bt$ leaves stationary noise for Model A but a nonstationary accumulated random walk for Model B. On the other hand, differencing Model A unnecessarily gives
+
+$$
+\Delta X_t^{(A)}=b+U_t-U_{t-1},
+$$
+
+an MA(1) with coefficient $-1$, autocorrelation $-1/2$ at lag one, and an MA root on the unit circle. This is the mechanism of over-differencing; negative lag-one ACF alone, however, is not proof of over-differencing.
+
+:::
+
+::: {.semantic-box .qf-example}
+
+**Example 17.5.3 — Permanent level effects of a shock.**
+
+For
+
+$$
+X_t=X_{t-1}+0.7(X_{t-1}-X_{t-2})+\varepsilon_t,
+ \qquad\operatorname{Var}(\varepsilon_t)=1,
+$$
+
+let $W_t=\Delta X_t$. Then $W_t=0.7W_{t-1}+\varepsilon_t$, a causal stationary AR(1) if initialised in its stationary distribution, and
+
+$$
+\operatorname{Var}(W_t)=\frac1{1-0.7^2}=\frac{100}{51}\approx1.961.
+$$
+
+The level is ARIMA(1,1,0). A unit innovation has effect $0.7^k$ on increments after $k$ further periods but cumulative level effect
+
+$$
+1+0.7+\cdots+0.7^k=\frac{1-0.7^{k+1}}{1-0.7}
+ \longrightarrow\frac{10}{3}.
+$$
+
+Thus the increments mean-revert but the shock permanently shifts the level.
+
+:::
+
+## 17.6 Identifying linear models with ACF and PACF {#sec-ts-model-identification}
+
+With the population signatures now established, we examine what they can and cannot tell us about an observed finite trajectory.
+
+### 17.6.1 The theoretical signatures and their limits
+
+The ACF and PACF defined in Chapter 16 summarise marginal and partial linear dependence. Table [17.1](#tab-ts-acf-pacf) collects their population patterns; Proposition [17.6.1](#res-ch17-cutoffs) establishes the exact cutoffs.
+
+<span id="tab-ts-acf-pacf"></span>
+
+**Table 17.1.** Population ACF and PACF signatures
+
+| **Process** | **ACF** | **PACF** |
+| --- | --- | --- |
+| White noise | Zero at positive lags | Zero at positive lags |
+| AR($p$) | Tails off | Cuts off after $p$ |
+| MA($q$) | Cuts off after $q$ | Tails off |
+| ARMA($p,q$) | Generally tails off | Generally tails off |
+| Nonstationary levels | Not applicable | Not applicable |
+
+The signatures assume nondegenerate, minimal, causal and invertible representations where relevant. Tails may be oscillatory. Cutoffs are exact population properties, not exact zeros of sample estimates.
+
+### 17.6.2 Partial autocorrelation and model identification
+
+Proposition [16.7.3](chapter-16.qmd#res-ch16-pacf-regression) identifies the PACF with the final population regression coefficient under nonsingularity; the following calculation applies that result.
+For a weakly stationary process with nonsingular lag covariance, write the best linear predictor as
+
+$$
+\widehat X_t^{(h)}-\mu
+ =\sum_{j=1}^{h}a_{h,j}(X_{t-j}-\mu),
+ \qquad\alpha_h=a_{h,h}.
+$$
+
+For $h=1$, $\alpha_1=\rho(1)$. At lag two, solving the $2\times2$ population normal equations gives
+
+<span id="eq-ts-pacf-lag2"></span>
+
+$$
+\boxed{\alpha_2=\frac{\rho(2)-\rho(1)^2}{1-\rho(1)^2}.}\tag{17.45}
+$$
+
+For AR(1), $\rho(2)=\rho(1)^2$, so $\alpha_2=0$. For the ARMA(1,1) example $\phi=0.6$, $\theta=0.3$ from Section [17.4](#sec-ts-arma), $\rho(1)\approx0.7324$ and $\rho(2)\approx0.4394$, so $\alpha_2\approx-0.209$: the second partial autocorrelation need not vanish even though the ACF declines geometrically after lag one.
+
+Higher-order PACFs can be obtained from the Toeplitz covariance system or the Durbin–Levinson recursion, which updates prediction coefficients across orders.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.6.1 — Lag-two PACF of an MA(1).**
+
+For the invertible MA(1) with $\theta=0.5$ identified using [(17.15)](#eq-ts-ma1-rho-quadratic), $\rho(1)=0.4$ and $\rho(2)=0$. Equation [(17.45)](#eq-ts-pacf-lag2) gives
+
+$$
+\alpha_2=\frac{-0.4^2}{1-0.4^2}=-\frac{4}{21}\approx-0.1905.
+$$
+
+Thus “ACF cuts off after lag one” does *not* imply that the PACF also cuts off. A nonzero PACF at lag two is entirely compatible with an MA(1).
+
+:::
+
+### 17.6.3 A practical identification workflow
+
+The following procedure uses the population signatures to construct candidate models:
+
+1.  **Define the series and information set.** Decide whether the target is a log price, price change, log return, volume, spread or another variable, and preserve chronological ordering.
+
+2.  **Assess transformations and stationarity.** Look for deterministic trends, changing variance, seasonal patterns, level shifts and unit-root behaviour. Do not mechanically difference every persistent series.
+
+3.  **Inspect ACF and PACF together.** Use their broad shapes to propose a *small set of candidate* $(p,d,q)$ models rather than treating spike counts as exact model orders.
+
+4.  **Fit and diagnose the candidates.** Check AR and MA roots, plausible coefficients, approximate residual whiteness and sensitivity to the chosen time window.
+
+5.  **Evaluate out of sample.** Compare chronological forecasts against simple baselines, respecting label maturity and any trading implementation delay.
+
+The last two steps are developed more fully in Sections 17.7–17.9 and Chapter 18. Even a perfectly fitted in-sample ACF does not establish a useful trading signal, since prediction costs, structural change and estimation uncertainty can outweigh weak serial dependence.
+
+Near-cancelling AR/MA factors, structural breaks, nonlinear dependence and conditional heteroskedasticity can obscure the population signatures. The sampling uncertainty of ACF estimates is discussed below.
+
+::: {.semantic-box .qf-warning}
+
+**Identification is not proof.**
+A sample ACF/PACF offers *model clues*, not a unique reconstruction of the data-generating mechanism. Equality of second-order structure does not generally imply equality of full distributions. Under Gaussianity it does, but even then one must address parameterisation conventions such as MA invertibility and exact polynomial cancellations.
+
+:::
+
+::: {.semantic-box .qf-example}
+
+**Example 17.6.2 — Three theoretical dependence patterns.**
+
+Consider the following stylised theoretical patterns:
+
+-  **Pattern A:** $\rho(1)=0.7$, $\rho(2)=0.49$, $\rho(3)=0.343$, and the PACF is zero after lag one. This is consistent with a causal AR(1) with $\phi=0.7$.
+
+-  **Pattern B:** $\rho(1)=0.4$, $\rho(h)=0$ for $h\ge2$, while $\alpha_2\approx-0.1905$. This is consistent with an invertible MA(1) with $\theta=0.5$.
+
+-  **Pattern C:** $\rho(1)\approx0.7324$, $\rho(2)\approx0.4394$, $\rho(3)\approx0.2636$, and the PACF does not cut off at lag one. An ARMA(1,1) with $(\phi,\theta)=(0.6,0.3)$ is one candidate.
+
+These are population patterns chosen to illustrate the theory, not empirical data. Real samples require estimation, uncertainty assessment and a check against competing explanations.
+
+:::
+
+### 17.6.4 Theoretical ACF and PACF cutoffs
+
+::: {.semantic-box .qf-result #res-ch17-cutoffs}
+
+**Proposition 17.6.1 — Autoregressive and moving-average cutoffs.**
+
+For a causal AR($p$) with positive innovation variance and innovations orthogonal to past observations, $\alpha(h)=0$ for $h>p$. For a finite MA($q$) with positive innovation variance and uncorrelated shocks, $\rho(h)=0$ for $h>q$.
+
+:::
+
+**Proof.** 
+For a causal AR($p$), the best linear forecast from the entire past is $\sum_{j=1}^p\phi_jY_{t-j}$, and its residual $\varepsilon_t$ is orthogonal to past observations. When the PACF lag $h$ exceeds $p$, the intermediate-lag projection includes every AR predictor, leaving precisely this orthogonal innovation. The residual of the other endpoint is a linear combination of past observations, so its covariance with the innovation is zero. Corollary [16.7.6](chapter-16.qmd#res-ch16-yw-pd) guarantees positive residual variances; hence $\alpha(h)=0$ for $h>p$.
+
+The MA assertion follows directly from Proposition [17.1.3](#res-ch17-ma-cutoff): the two finite filters involve disjoint shock indices when $h>q$, so their covariance vanishes.
+
+∎
+
+::: {.semantic-box .qf-example #ex-ch17-ma2-cutoff}
+
+**Example 17.6.3 — Autocorrelation cutoff of an MA(2).**
+
+Let $Y_t=\varepsilon_t+0.5\varepsilon_{t-1}+0.2\varepsilon_{t-2}$, with centred, uncorrelated shocks of unit variance. By Proposition [17.1.3](#res-ch17-ma-cutoff),
+
+$$
+\begin{aligned}
+ \gamma(0)&=1+0.5^2+0.2^2=1.29,\\
+ \gamma(1)&=0.5+0.5(0.2)=0.6,\\
+ \gamma(2)&=0.2,\qquad \gamma(h)=0\quad(h\ge3).
+\end{aligned}
+$$
+
+Dividing by $\gamma(0)$ gives $\rho(1)=0.6/1.29\approx0.4651$, $\rho(2)=0.2/1.29\approx0.1550$ and $\rho(h)=0$ for $h\ge3$. Observations separated by more than two periods share no shocks. The ACF therefore cuts off exactly after lag two, although the PACF generally does not.
+
+:::
+
+If $T$ observations are available, the sample ACF is $\widehat\rho(h)=\widehat\gamma(h)/\widehat\gamma(0)$. By Theorem [16.8.3](chapter-16.qmd#thm-ch16-acf-clt), under an IID null and its stated moment assumptions, for any fixed positive lag,
+
+$$
+\sqrt{T}\,\widehat\rho(h)\xrightarrow{d}N(0,1),
+$$
+
+which motivates approximate pointwise 95% reference lines $\pm1.96/\sqrt{T}$. At $T=400$ these are approximately $\pm0.098$. They are not simultaneous intervals across every plotted lag; one should expect occasional apparent spikes by chance. Estimating model parameters also changes the asymptotic distribution of residual autocorrelations.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.6.4 — Identifying a model from its population ACF.**
+
+Suppose the *population* ACF is
+
+$$
+\rho(1)=0.350,\qquad\rho(2)=0.210,\qquad
+ \rho(3)=0.126,\qquad\rho(4)=0.0756,
+$$
+
+and continues with the same geometric ratio. Since $\rho(h)/\rho(h-1)=0.6$ for $h\ge2$,
+
+$$
+\rho(h)=0.35(0.6)^{h-1}\quad (h\ge1).
+$$
+
+An MA(1) is excluded because $\rho(2)\ne0$. A pure AR(1) is excluded because it would require $\rho(2)=\rho(1)^2=0.1225$, not $0.210$. A minimal ARMA(1,1) is a natural candidate because its ACF has exactly the form $\rho(h)=\phi^{h-1}\rho(1)$; take $\phi=0.6$.
+
+The ARMA(1,1) lag-one formula then imposes
+
+$$
+0.35=\frac{(0.6+\theta)(1+0.6\theta)}{1+\theta^2+1.2\theta}
+ \quad\Longleftrightarrow\quad 0.25\theta^2+0.94\theta+0.25=0.
+$$
+
+The roots are approximately $\theta=-0.2880$ and $\theta=-3.4720$; causal invertibility selects $\theta\approx-0.2880$. The lag-two PACF is
+
+$$
+\alpha(2)=\frac{0.210-0.350^2}{1-0.350^2}\approx0.0997\ne0,
+$$
+
+consistent with the mixed model and inconsistent with the AR(1) PACF cutoff. This identifies ARMA(1,1) *among the three proposed candidates*, not uniquely among all conceivable stochastic processes. The innovation variance cannot be recovered from the ACF alone.
+
+:::
+
+## 17.7 Estimating AR, MA and ARMA parameters {#sec-ts-estimation}
+
+The preceding sections treated autoregressive and moving-average coefficients as known. In applications only $X_1,\ldots,X_T$ are observed, and we estimate the unknown mean, AR and MA coefficients, and innovation variance. Here $T$ counts observed *time points*: $500$ daily closes and $500$ one-minute readings both have $T=500$, albeit over different elapsed times.
+
+For the centred causal ARMA($p,q$), write
+
+$$
+\Phi(L)Y_t=\Theta(L)\varepsilon_t,\quad Y_t=X_t-\mu,
+ \qquad \operatorname{Var}(\varepsilon_t)=\sigma^2.
+$$
+
+We develop three methods: matching sample moments (Yule–Walker), minimising forecast errors (conditional least squares), and maximising a specified probability likelihood (maximum likelihood). Their finite-sample estimates need not coincide, even on the same data.
+
+### 17.7.1 Yule–Walker estimation for AR(1)
+
+For an AR(1), $Y_t=\phi Y_{t-1}+\varepsilon_t$, causality makes $\varepsilon_t$ orthogonal to $Y_{t-1}$. Multiply by $Y_{t-1}$ and take expectations:
+
+$$
+\gamma(1)=\phi\gamma(0),\qquad
+ \boxed{\phi=\frac{\gamma(1)}{\gamma(0)}=\rho(1).}
+$$
+
+Define sample autocovariances using the sample mean $\bar X=T^{-1}\sum_{t=1}^T X_t$ by
+
+$$
+\widehat\gamma(h)=\frac1T\sum_{t=h+1}^T
+ (X_t-\bar X)(X_{t-h}-\bar X),\qquad h\ge0.
+$$
+
+Replacing population moments by empirical counterparts yields
+
+$$
+\boxed{\widehat\phi_{\mathrm{YW}}=\frac{\widehat\gamma(1)}{\widehat\gamma(0)}.}
+$$
+
+Since $\gamma(0)=\sigma^2/(1-\phi^2)$ under a causal AR(1), the innovation-variance estimate is
+
+$$
+\boxed{\widehat\sigma_{\mathrm{YW}}^2=\widehat\gamma(0)(1-\widehat\phi_{\mathrm{YW}}^2).}
+$$
+
+::: {.semantic-box .qf-example}
+
+**Example 17.7.1 — Yule–Walker estimation for AR(1).**
+
+If $\widehat\gamma(0)=4$ and $\widehat\gamma(1)=3$, then $\widehat\phi=3/4$ and $\widehat\sigma^2=4(1-9/16)=7/4$. The fact that $|\widehat\phi|<1$ does *not* prove that the true data-generating process is stationary: this is an estimate subject to sampling uncertainty, and even the AR(1) specification may be wrong.
+
+:::
+
+### 17.7.2 General AR($p$): the Toeplitz moment system
+
+For centred AR($p$), the population Yule–Walker identities derived in Section [17.3](#sec-ts-arp) give
+
+$$
+\gamma(h)=\sum_{j=1}^{p}\phi_j\gamma(h-j),\qquad h\ge1.
+$$
+
+The first $p$ equations comprise the Toeplitz system $\Gamma_p\boldsymbol\phi=\boldsymbol\gamma_{1:p}$, where the notation $1\!:\!p$ means *indices one through $p$ inclusive*:
+
+$$
+\boldsymbol\gamma_{1:p}=
+ \begin{pmatrix}\gamma(1)\\\gamma(2)\\\vdots\\\gamma(p)\end{pmatrix},\quad
+ \Gamma_p=\begin{pmatrix}
+ \gamma(0)&\gamma(1)&\cdots&\gamma(p-1)\\
+ \gamma(1)&\gamma(0)&\cdots&\gamma(p-2)\\
+ \vdots&\vdots&\ddots&\vdots\\
+ \gamma(p-1)&\gamma(p-2)&\cdots&\gamma(0)
+ \end{pmatrix}.
+$$
+
+Whenever the estimated moment matrix is nonsingular, the Yule–Walker estimator solves
+
+$$
+\boxed{\widehat\Gamma_p\widehat{\boldsymbol\phi}_{\mathrm{YW}}
+ =\widehat{\boldsymbol\gamma}_{1:p}.}
+$$
+
+In numerical work we solve the linear equations rather than explicitly form an inverse. The lag-zero Yule–Walker identity is $\gamma(0)=\sum_{j=1}^p\phi_j\gamma(j)+\sigma^2$, so
+
+$$
+\boxed{\widehat\sigma^2_{\mathrm{YW}}
+ =\widehat\gamma(0)-\widehat{\boldsymbol\phi}_{\mathrm{YW}}^\top
+ \widehat{\boldsymbol\gamma}_{1:p}
+ =\widehat\gamma(0)-\sum_{j=1}^{p}\widehat\phi_j\widehat\gamma(j).}
+$$
+
+This is a scalar inner product between the estimated coefficient and autocovariance vectors. As in Proposition [16.7.5](chapter-16.qmd#res-ch16-yw), singularity obstructs unique identification; the common-denominator sample covariance matrix is positive semidefinite, but finite-sample nonsingularity must still be checked.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.7.2 — Yule–Walker estimation for AR(2).**
+
+Given $\widehat\rho(1)=0.4$, $\widehat\rho(2)=0.25$, solve
+
+$$
+\begin{pmatrix}1&0.4\\0.4&1\end{pmatrix}
+ \begin{pmatrix}\widehat\phi_1\\\widehat\phi_2\end{pmatrix}
+ =\begin{pmatrix}0.4\\0.25\end{pmatrix}.
+$$
+
+The result is $\widehat\phi_1=5/14\approx0.3571$ and $\widehat\phi_2=3/28\approx0.1071$, illustrating why higher-order AR coefficients are not simply the corresponding raw autocorrelations.
+
+:::
+
+### 17.7.3 Conditional least squares: prediction-error minimisation
+
+For a centred AR(1) with known mean, define the prediction error $e_t(\phi)=Y_t-\phi Y_{t-1}$. Conditional least squares (CLS) minimises
+
+$$
+S_T(\phi)=\sum_{t=2}^T(Y_t-\phi Y_{t-1})^2.
+$$
+
+Differentiation gives
+
+$$
+\frac{dS_T}{d\phi}=-2\sum_{t=2}^T Y_{t-1}(Y_t-\phi Y_{t-1}),
+$$
+
+so, provided the denominator is positive,
+
+$$
+\boxed{\widehat\phi_{\mathrm{CLS}}
+ =\frac{\sum_{t=2}^T Y_{t-1}Y_t}{\sum_{t=2}^T Y_{t-1}^2}.}
+$$
+
+This is ordinary least squares (OLS) through the origin for centred observations. With an unknown mean, fit the intercept form $X_t=c+\phi X_{t-1}+\varepsilon_t$ jointly, then infer $\mu=c/(1-\phi)$ when appropriate.
+
+For AR($p$), estimate $c$ and $\phi_1,\ldots,\phi_p$ by minimising
+
+$$
+\boxed{\sum_{t=p+1}^T\left(X_t-c-\sum_{j=1}^p\phi_jX_{t-j}\right)^2.}
+$$
+
+This is a multiple regression on lagged observations. Yule–Walker and CLS are different finite-sample objectives: even for AR(1), the Yule–Walker variance denominator includes all $T$ centred observations, while CLS uses only the available lagged regressors. The methods are consistent under standard correct-specification and stationarity assumptions, but need not yield identical estimates on the same sample.
+
+### 17.7.4 Conditional Gaussian maximum likelihood {#sec-ch17-gaussian-likelihood}
+
+::: {.semantic-box .qf-result #res-ch17-cls-mle}
+
+**Proposition 17.7.1 — Conditional Gaussian AR(1) likelihood.**
+
+For a causal centred AR(1) with known mean and IID $N(0,\sigma^2)$ innovations, conditional on $Y_1$, the conditional Gaussian MLE of $\phi$ coincides with conditional least squares under the same parameter constraints. If the minimiser exists and its residual sum of squares is positive,
+
+$$
+\widehat\sigma^2=\frac{\sum_{t=2}^T(Y_t-\widehat\phi Y_{t-1})^2}{T-1}.
+$$
+
+:::
+
+**Proof.** 
+Now assume Gaussian AR(1) innovations $\varepsilon_t\overset{\mathrm{iid}}\sim N(0,\sigma^2)$. Conditional on the observed history through $t-1$,
+
+$$
+Y_t\mid Y_{t-1}\sim N(\phi Y_{t-1},\sigma^2).
+$$
+
+Conditioning on the observed $Y_1$ leaves $T-1$ Gaussian conditional densities; their product gives the conditional likelihood. Their log-likelihood is
+
+$$
+\boxed{\ell_c(\phi,\sigma^2)
+ =-\frac{T-1}{2}\log(2\pi\sigma^2)
+ -\frac1{2\sigma^2}\sum_{t=2}^T(Y_t-\phi Y_{t-1})^2.}
+$$
+
+For a fixed variance, maximising the likelihood in $\phi$ is exactly minimising the sum of squared prediction errors; therefore the conditional Gaussian MLE of $\phi$ equals CLS under matching initial conditions and parameter constraints.
+
+Write $v=\sigma^2$ and $\operatorname{SSE}(\phi)=\sum_{t=2}^T(Y_t-\phi Y_{t-1})^2$. Ignoring constants,
+
+$$
+\ell_c(v)=-\frac{T-1}{2}\log v-\frac{\operatorname{SSE}}{2v}.
+$$
+
+Differentiating with respect to $v$ and setting the result to zero yields
+
+$$
+-\frac{T-1}{2v}+\frac{\operatorname{SSE}}{2v^2}=0
+ \quad\Longleftrightarrow\quad v=\frac{\operatorname{SSE}}{T-1}.
+$$
+
+When $\operatorname{SSE}>0$, the derivative is positive below this critical point and negative above it, giving the unique global maximum in $v>0$. The second derivative there is $-(T-1)/(2v^2)<0$. Thus
+
+$$
+\boxed{\widehat\sigma^2_{\mathrm{conditional\ MLE}}
+ =\frac{1}{T-1}\sum_{t=2}^T(Y_t-\widehat\phi Y_{t-1})^2.}
+$$
+
+∎
+
+The $T-1$ denominator counts conditional observations, *not* an OLS degrees-of-freedom correction. An unbiased regression residual estimator often uses a smaller denominator, whereas maximum likelihood does not automatically apply that correction.
+
+Conditional likelihood ignores the density of the initial observation by conditioning on it. For a stationary Gaussian centred AR(1), $Y_1\sim N(0,\sigma^2/(1-\phi^2))$, so exact likelihood also includes the initial density:
+
+$$
+\begin{aligned}
+ \ell_{\mathrm{exact}}(\phi,\sigma^2)
+ ={}&-\frac T2\log(2\pi\sigma^2)+\frac12\log(1-\phi^2)\\
+ &-\frac{(1-\phi^2)Y_1^2+\sum_{t=2}^T(Y_t-\phi Y_{t-1})^2}{2\sigma^2}.
+ \end{aligned}
+$$
+
+Because these extra terms depend on $\phi$, the finite-sample exact MLE generally differs from the conditional MLE. Their asymptotic difference is often negligible under fixed, correctly specified stationary models, but not at or near a unit-root boundary without further analysis.
+
+### 17.7.5 MA and ARMA parameter estimation: recursive innovations
+
+For an invertible MA(1),
+
+$$
+Y_t=\varepsilon_t+\theta\varepsilon_{t-1},\qquad
+ \varepsilon_t=Y_t-\theta\varepsilon_{t-1}.
+$$
+
+For a candidate $\theta$, choose an initial estimate $\widehat\varepsilon_0=0$, compute innovations recursively, and minimize $\sum_t\widehat\varepsilon_t(\theta)^2$. For the correct coefficient, the initialisation discrepancy obeys
+
+$$
+\widehat\varepsilon_t-\varepsilon_t
+ =(-\theta)^t(\widehat\varepsilon_0-\varepsilon_0).
+$$
+
+Hence invertibility $|\theta|<1$ also makes the initialisation error decay. For ARMA(1,1), the corresponding recursion is
+
+$$
+\boxed{\widehat\varepsilon_t=Y_t-\phi Y_{t-1}-\theta\widehat\varepsilon_{t-1}.}
+$$
+
+The conditional sum of squares is generally nonlinear in the ARMA coefficients, requiring numerical optimisation. Exact Gaussian likelihood further accounts for the initial unobserved state or its stationary distribution; it may be evaluated using innovations or state-space algorithms.
+
+MA(1) can also be estimated by matching the lag-one ACF to $\rho(1)=\theta/(1+\theta^2)$; this produces a quadratic with reciprocal roots. In a finite sample, however, the empirical $|\widehat\rho(1)|$ can exceed $1/2$ through sampling variation, in which case the moment equation has no real solution. The invertibility constraint selects the canonical root when both roots exist.
+
+### 17.7.6 Parameter uncertainty and estimated stability
+
+For a stationary causal AR(1), substituting the true model into the CLS estimator gives
+
+$$
+\widehat\phi-\phi
+ =\frac{\sum_{t=2}^T Y_{t-1}\varepsilon_t}{\sum_{t=2}^T Y_{t-1}^2}.
+$$
+
+The denominator divided by $T$ converges to $\gamma(0)=\sigma^2/(1-\phi^2)$; under suitable moment conditions, the numerator satisfies a martingale central limit theorem. Slutsky's theorem yields
+
+$$
+\boxed{\sqrt T(\widehat\phi-\phi)\xrightarrow{d}N(0,1-\phi^2).}
+$$
+
+An approximate standard error is $\sqrt{(1-\widehat\phi^2)/T}$. For $T=500$, $\widehat\phi=0.75$, it is approximately $0.0296$, giving the illustrative conventional 95% interval $[0.692,0.808]$. But this approximation presupposes the stationary AR(1) asymptotic regime and cannot be used unchanged to test $\phi=1$. That is the topic of Section [17.8](#sec-ts-unitroot-tests).
+
+For ARIMA($p,d,q$), first transform $W_t=(1-L)^dX_t$ and estimate an ARMA($p,q$) model for the resulting differences. Model-based level forecasts follow by reversing the differences using the latest observations. Differencing must be justified: Section [17.5](#sec-ts-arima) showed that excessive differencing can create an MA root on the unit circle and artificial negative autocorrelation.
+
+Finally, estimated coefficients are meaningful only relative to the assumed model. Inspect fitted innovation ACFs and residual structure, assess parameter and specification sensitivity, and compare chronological out-of-sample forecasts against reasonable baselines. Predictive validity is a separate question from good in-sample fit.
+
+Yule–Walker estimates AR parameters from moment identities; CLS fits one-step errors; Gaussian conditional MLE coincides with CLS for the same pure-AR conditional specification. Exact likelihood and ARMA estimation require additional initial-state and hidden-innovation treatment. Estimation uncertainty and model validation remain essential.
+
+## 17.8 Unit-root testing: Dickey–Fuller and augmented Dickey–Fuller {#sec-ts-unitroot-tests}
+
+In Section [17.7](#sec-ts-estimation) we estimated AR coefficients under stationarity. But a high fitted value such as $\widehat\phi=0.97$ could represent a genuinely stationary, extremely persistent process or a unit root with lasting shocks. The distinction changes both forecasting and the sampling distributions of estimators. We therefore require formal hypothesis tests, with carefully specified deterministic terms and serial-dependence assumptions.
+
+### 17.8.1 The unit-root hypothesis
+
+For an AR(1) model $X_t=\phi X_{t-1}+\varepsilon_t$, the AR lag polynomial is $\Phi(z)=1-\phi z$. When $\phi=1$ its root is $z=1$ and the model is the random walk
+
+$$
+X_t=X_0+\sum_{j=1}^{t}\varepsilon_j,\qquad
+ \operatorname{Var}(X_t\mid X_0)=t\sigma^2.
+$$
+
+We test a unit-root null $H_0:\phi=1$ against a stationary, mean-reverting alternative, usually $H_1:\phi<1$ within a parameter range that excludes explosive or negative-unit-root alternatives.
+
+::: {.semantic-box .qf-definition #def-ch17-df}
+
+**Definition 17.8.1 — Dickey–Fuller test.**
+
+The *Dickey–Fuller (DF) test* tests for a unit root by estimating an autoregressive equation written in first differences. Subtract $X_{t-1}$ from $X_t=\phi X_{t-1}+\varepsilon_t$ and define $\gamma=\phi-1$:
+
+$$
+\Delta X_t=\gamma X_{t-1}+\varepsilon_t,\qquad
+ H_0:\gamma=0\ \text{versus}\ H_1:\gamma<0.
+$$
+
+Estimate the regression by OLS and compute the coefficient ratio
+
+$$
+\tau_{\mathrm{DF}}=\frac{\widehat\gamma}{\widehat{\operatorname{SE}}(\widehat\gamma)}.
+$$
+
+Its null distribution is the *Dickey–Fuller distribution*, not the ordinary Student $t$ distribution. An intercept and/or deterministic trend can be included when justified; these choices change the null distribution and critical values.
+
+:::
+
+The test coefficient $\widehat\gamma$ is not guessed: it is fitted from observed $X_{t-1}$ and $\Delta X_t$ values. With no intercept and observations $X_0,\ldots,X_T$,
+
+$$
+\widehat\gamma=\frac{\sum_{t=1}^T X_{t-1}\Delta X_t}{\sum_{t=1}^T X_{t-1}^2}.
+$$
+
+The phrase “the usual $t$-test is invalid” means that *usual Student $t$ or Gaussian critical values are invalid under the unit-root null*; the numerator divided by its standard error remains the actual DF test statistic.
+
+::: {.semantic-box .qf-definition #def-ch17-adf}
+
+**Definition 17.8.2 — Augmented Dickey–Fuller test.**
+
+The *Augmented Dickey–Fuller (ADF) test* extends the DF regression by including lagged first differences, with optional deterministic terms:
+
+$$
+\Delta X_t=a+bt+\gamma X_{t-1}
+ +\sum_{j=1}^{k}\delta_j\Delta X_{t-j}+u_t.
+$$
+
+The tested hypotheses remain $H_0:\gamma=0$ versus $H_1:\gamma<0$. Estimate all coefficients jointly by OLS, and calculate
+
+$$
+\tau_{\mathrm{ADF}}=\frac{\widehat\gamma}{\widehat{\operatorname{SE}}(\widehat\gamma)}.
+$$
+
+The lagged differences control for additional short-run autoregressive dependence so that the regression disturbances are adequately uncorrelated. The usual Dickey–Fuller family of *nonstandard* critical values applies under the relevant assumptions; the choice of no deterministic term, intercept, or intercept and trend matters.
+
+:::
+
+The basic DF test is the case $k=0$ under the same deterministic specification. Importantly, $\Delta X_t=(1-L)X_t$ is the *difference operator*; the symbols $\delta_j$ are ordinary regression coefficients, not difference operators.
+
+### 17.8.2 Derivation of augmented terms for AR(2) and AR(3)
+
+Start with an AR(2) in levels:
+
+$$
+X_t=\phi_1X_{t-1}+\phi_2X_{t-2}+\varepsilon_t.
+$$
+
+Subtract $X_{t-1}$ and substitute $X_{t-2}=X_{t-1}-\Delta X_{t-1}$:
+
+$$
+\Delta X_t=(\phi_1+\phi_2-1)X_{t-1}-\phi_2\Delta X_{t-1}+\varepsilon_t.
+$$
+
+Thus $\gamma=\phi_1+\phi_2-1$ and $\delta_1=-\phi_2$. The level AR polynomial has a unit root precisely when $\Phi(1)=1-\phi_1-\phi_2=0$, or $\gamma=0$. The extra difference term captures the AR(2) model's short-run dynamics.
+
+Similarly, AR(3), after using $X_{t-3}=X_{t-1}-\Delta X_{t-1}-\Delta X_{t-2}$, gives
+
+$$
+\Delta X_t=\underbrace{(\phi_1+\phi_2+\phi_3-1)}_{\gamma}X_{t-1}
+ -\underbrace{(\phi_2+\phi_3)}_{-\delta_1}\Delta X_{t-1}
+ -\underbrace{\phi_3}_{-\delta_2}\Delta X_{t-2}+\varepsilon_t.
+$$
+
+In the general fitted ADF equation, the unknown intercept, $\gamma$, and all $\delta_j$ are estimated *simultaneously* by multiple OLS on the current difference and the indicated regressors. The terms $\delta_j$ affect the estimate and standard error of $\gamma$ even though the final statistic contains only $\widehat\gamma$ and its standard error.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.8.1 — An integrated AR(1) in ADF form.**
+
+If
+
+$$
+(1-0.6L)(1-L)X_t=\varepsilon_t,
+$$
+
+then $\Delta X_t=0.6\Delta X_{t-1}+\varepsilon_t$. Its ADF representation has $\gamma=0$, $\delta_1=0.6$ and no other nonzero lag-difference coefficients. The *level* has a unit root, whereas its *changes* follow a stationary AR(1). This is exactly the kind of short-run dynamics that augmentation is designed to capture.
+
+:::
+
+The testing algorithm has two logically separate parts:
+
+1.  Estimate the regression by OLS and calculate $\tau=\widehat\gamma/\widehat{\operatorname{SE}}(\widehat\gamma)$.
+
+2.  Compare $\tau$ against a critical value from the correct Dickey–Fuller null distribution for the selected deterministic specification (or use an appropriately calibrated ADF $p$-value). Reject $H_0$ if $\tau$ is sufficiently negative.
+
+The Brownian-motion theory below is the *derivation of the critical-value distribution*; it does not replace the computed coefficient ratio. In practice software supplies suitable values, so we do not need to compute a Brownian path integral for each empirical test.
+
+### 17.8.3 Nonstandard asymptotics under a unit root
+
+For a causal stationary AR(1), we used a $\sqrt T$-normal approximation to $\widehat\phi$. Under $H_0:\phi=1$, however, $X_{t-1}$ is an accumulated sum of innovations and has variance increasing with $t$. In the simplest no-intercept DF regression, with $X_0=0$,
+
+$$
+\widehat\gamma=\frac{\sum_{t=1}^T X_{t-1}\varepsilon_t}{\sum_{t=1}^T X_{t-1}^2}.
+$$
+
+Use $X_t=X_{t-1}+\varepsilon_t$ to obtain
+
+$$
+2X_{t-1}\varepsilon_t=X_t^2-X_{t-1}^2-\varepsilon_t^2.
+$$
+
+Summing telescopes:
+
+$$
+\boxed{\sum_{t=1}^T X_{t-1}\varepsilon_t
+ =\frac12\left(X_T^2-\sum_{t=1}^T\varepsilon_t^2\right).}
+$$
+
+The numerator is of stochastic order $T$, while the denominator is of order $T^2$. Therefore $\widehat\gamma=O_p(T^{-1})$, unlike the familiar stationary $T^{-1/2}$ estimation scale. Its standardised limit is not normal. This occurs already with $k=0$; the extra lagged difference regressors are *not* the fundamental cause of the unusual distribution.
+
+### 17.8.4 Functional convergence and the integral limit
+
+Let $W(r)$ denote standard Brownian motion on $[0,1]$, written $B_t$ in Chapter 15. By definition $W(0)=0$, its increments are independent, $W(t)-W(s)\sim N(0,t-s)$ for $t>s$, and it has almost surely continuous sample paths.
+
+Under $H_0$ and $X_0=0$, define the scaled *random function*
+
+$$
+U_T(r)=\frac{X_{\lfloor Tr\rfloor}}{\sigma\sqrt T},\qquad 0\le r\le1.
+$$
+
+The variable $r$ is the fraction of the observed sample horizon, not an individual date. For example, $r=0.4$ uses the first $\lfloor0.4T\rfloor$ increments. Donsker's invariance principle (Theorem [15.3.4](../unit-03/chapter-15.qmd#thm-ch15-donsker)) states that under IID, mean-zero, finite-variance innovations,
+
+$$
+\boxed{U_T\Rightarrow W.}
+$$
+
+The convergence symbol $\Rightarrow$ means *convergence in distribution of random functions*, rather than almost-sure pointwise convergence. For step functions one uses the Skorokhod $J_1$ topology on $D([0,1])$; after linear interpolation one can equivalently work with convergence in distribution in $C([0,1])$ with its uniform-norm topology, because the limit is continuous. Formally, bounded continuous functionals $F$ satisfy $\mathbb{E} F(U_T)\to\mathbb{E} F(W)$ in the appropriate function space.
+
+The scaled sum of squared regressors is exactly a pathwise Riemann integral of the step function $U_T$:
+
+$$
+\begin{aligned}
+ \int_0^1 U_T(r)^2\,dr
+ &=\sum_{t=1}^T\int_{(t-1)/T}^{t/T}\frac{X_{t-1}^2}{T\sigma^2}\,dr\\
+ &=\frac1{T^2\sigma^2}\sum_{t=1}^T X_{t-1}^2.
+ \end{aligned}
+$$
+
+The functional $F(x)=\int_0^1x(r)^2\,dr$ is continuous under uniform convergence and at continuous limiting paths under $J_1$ convergence. The continuous mapping theorem therefore yields
+
+$$
+\boxed{\frac{1}{T^2\sigma^2}\sum_{t=1}^T X_{t-1}^2
+ \xrightarrow{d}\int_0^1W(r)^2\,dr.}
+$$
+
+**Pathwise integration.** For each outcome $\omega$, the function $r\mapsto W(r,\omega)^2$ is continuous and can be integrated in the ordinary Riemann or Lebesgue sense. Its value varies between Brownian sample paths, so it is a random variable. It is *not* an It\^o integral: the differential is $dr$ rather than $dW(r)$. As a useful check, Tonelli's theorem gives
+
+$$
+\mathbb{E}\left[\int_0^1W(r)^2dr\right]
+ =\int_0^1\mathbb{E}[W(r)^2]dr=\int_0^1r\,dr=\frac12.
+$$
+
+### 17.8.5 Dickey–Fuller limiting distribution
+
+::: {.semantic-box .qf-result #thm-ch17-df-limit}
+
+**Theorem 17.8.3 — Dickey–Fuller null limit without deterministic terms.**
+
+Let $X_t=X_{t-1}+\varepsilon_t$, $X_0=0$, with IID centred innovations of finite variance $\sigma^2>0$. Estimate the no-intercept regression $\Delta X_t=\gamma X_{t-1}+u_t$, and let $W$ denote standard Brownian motion on $[0,1]$. Then
+
+$$
+\begin{aligned}
+T\widehat\gamma&\xrightarrow{d}\frac{W(1)^2-1}{2\int_0^1 W(r)^2\,dr},\\
+\tau_{\mathrm{DF}}&\xrightarrow{d}\frac{W(1)^2-1}{2\sqrt{\int_0^1 W(r)^2\,dr}}.
+\end{aligned}
+$$
+
+:::
+
+**Proof.** 
+Since $X_T/(\sigma\sqrt T)\xrightarrow{d}W(1)$ and $T^{-1}\sigma^{-2}\sum_t\varepsilon_t^2\xrightarrow{p}1$, the telescoping identity gives
+
+$$
+\frac1{T\sigma^2}\sum_{t=1}^T X_{t-1}\varepsilon_t
+ \xrightarrow{d}\frac12(W(1)^2-1).
+$$
+
+Both Brownian quantities are continuous functionals of the same random path at continuous limits. The endpoint evaluation and integral are continuous at the continuous limiting paths, so the continuous mapping theorem gives joint convergence of these two quantities. The law of large numbers and Slutsky's theorem allow the additional sample innovation variance to be included in that joint convergence. The denominator is strictly positive almost surely (for example, $W(1)\ne0$ almost surely and paths are continuous). Combining the joint limits,
+
+$$
+\boxed{T(\widehat\phi-1)
+ \xrightarrow{d}\frac{W(1)^2-1}{2\int_0^1W(r)^2\,dr}.}
+$$
+
+For the no-intercept DF regression, the residual sum of squares is $\sum_t\varepsilon_t^2-(\sum_t X_{t-1}\varepsilon_t)^2/\sum_t X_{t-1}^2$. The second term is $O_p(1)$ by the preceding joint limits, so division by $T$ (or $T-1$) and the law of large numbers give consistency for $\sigma^2$. The conventional no-intercept regression standard error is $\widehat\sigma/(\sum_t X_{t-1}^2)^{1/2}$. Consequently $\tau_{\mathrm{DF}}=(\sum_t X_{t-1}\varepsilon_t)/(\widehat\sigma (\sum_t X_{t-1}^2)^{1/2})$. Combining the joint limits and variance consistency by Slutsky gives the nonstandard limit
+
+$$
+\boxed{\tau_{\mathrm{DF}}
+ \xrightarrow{d}\frac{\tfrac12(W(1)^2-1)}{
+ \sqrt{\int_0^1W(r)^2\,dr}}.}
+$$
+
+∎
+
+Through It\^o's formula, developed in Chapter 21, the numerator also equals $\int_0^1W(r)\,dW(r)$, but the telescoping argument above derives the result without needing stochastic-integration theory. This particular displayed functional applies to the basic *no-intercept, no-trend* model. Adding an intercept or time trend changes the projection and therefore the null limit.
+
+### 17.8.6 Deterministic components and critical values
+
+Three standard test regressions are $\Delta X_t=\gamma X_{t-1}+u_t$ (none), $\Delta X_t=a+\gamma X_{t-1}+u_t$ (intercept), and $\Delta X_t=a+bt+\gamma X_{t-1}+u_t$ (intercept and trend), optionally augmented by lagged differences. Their different nuisance deterministic terms produce different null distributions. Representative asymptotic 5% critical values are:
+
+<span id="tab-ch17-df-critical"></span>
+
+**Table 17.2.** Representative asymptotic Dickey–Fuller critical values
+
+| **Deterministic specification** | **Approximate 5% DF cutoff** |
+| --- | --- |
+| No intercept or trend | $-1.95$ |
+| Intercept | $-2.86$ |
+| Intercept and trend | $-3.41$ |
+
+These are approximate asymptotic reference values, not universal finite-sample cutoffs. Selecting the deterministic specification is a modelling decision: for example, an unrestricted time trend in the *difference* equation may imply a quadratic trend in the level under the unit-root null.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.8.2 — An ADF decision with an intercept.**
+
+Suppose $300$ daily observations are fitted using
+
+$$
+\Delta X_t=a+\gamma X_{t-1}+\delta_1\Delta X_{t-1}
+ +\delta_2\Delta X_{t-2}+u_t
+$$
+
+with $\widehat\gamma=-0.035$, $\widehat{\operatorname{SE}}(\widehat\gamma)=0.014$, $\widehat\delta_1=0.45$ and $\widehat\delta_2=-0.10$. The statistic is
+
+$$
+\tau_{\mathrm{ADF}}=-0.035/0.014=-2.5.
+$$
+
+Against the intercept-case 5% critical value $-2.86$, $-2.5$ is *not* sufficiently negative, so we *fail to reject* the unit-root null. This does not prove that a unit root exists. The $\delta_j$ coefficients control lagged changes and affect the estimated $\gamma$ and its uncertainty; they are not the test target.
+
+:::
+
+### 17.8.7 Interpretation, errors and statistical power
+
+If $H_0$ is true but rejected, we commit a *Type I error* (false rejection); a 5% nominal test targets a 5% probability of this error under its valid null assumptions. The mnemonic “one in twenty” concerns the *expected* number of false rejections among twenty true null tests, not a guaranteed count or a false-negative probability. A *Type II error* occurs when a false unit-root null is not rejected; its probability depends on power under the particular stationary alternative.
+
+Failure to reject $H_0$ does not establish a unit root; rejection provides evidence against the unit root under the test assumptions but does not automatically establish an entirely correctly specified stationary model. Near-unit-root alternatives (e.g. $\phi=0.98$), short samples, changing means, deterministic trends, structural breaks, and lag-selection problems can all impair discrimination. For a fixed stationary AR(1) with $\phi=0.98$, the impulse-response half-life is $\log(1/2)/\log(0.98)\approx34.3$ periods, making its sample path look persistent even without a true unit root.
+
+An ADF regression with too few lagged differences may leave serially correlated disturbances, invalidating calibration. Too many lags waste degrees of freedom and reduce power. Information criteria and residual diagnostics can help select a workable lag order subject to assumptions on sample size and disturbance behaviour. As a complementary diagnostic, the KPSS test uses a stationarity null rather than a unit-root null, but no combination of tests uniquely identifies the true data-generating mechanism.
+
+Nonstationary price levels can exhibit spurious regression relationships even when their stochastic innovations are unrelated. Yet blindly differencing every persistent series can erase economically meaningful long-run information and create the over-differencing effects discussed in Section [17.5](#sec-ts-arima). Two individually integrated processes may even have a stationary linear combination (cointegration), which needs a separate analysis. A robust workflow considers economic meaning, deterministic structure, potential unit roots and breaks, residual checks and strictly chronological out-of-sample forecasting.
+
+DF and ADF use the same coefficient $t$-ratio as ordinary regression but *not* the ordinary Student $t$ critical values under the unit-root null. ADF adds lagged differences for short-run dependence; it is not a test of the $\delta_j$ coefficients. Brownian-motion asymptotics explain the special null distribution; the practical test uses that distribution through calibrated critical values or $p$-values. Neither rejection nor non-rejection alone proves a complete time-series model.
+
+## 17.9 Model selection and forecast diagnostics {#sec-ch17-model-selection}
+
+**The question.** Having estimated several plausible ARMA models, which one should we retain? A model can fit historical covariances, yet have redundant parameters, autocorrelated errors, or disappointing future forecasts. We therefore distinguish *likelihood fit*, *complexity*, *diagnostics*, and *out-of-sample predictive performance*.
+
+Suppose $M_1$ is AR(1) and $M_2$ is AR(2), with comparable data and likelihood conventions. AR(1) is nested in AR(2) by setting $\phi_2=0$. Thus
+
+$$
+\sup_{\eta_2}\ell_2(\eta_2)\geq\sup_{\eta_1}\ell_1(\eta_1).
+$$
+
+A larger nested model cannot lose on training log-likelihood alone, even if the extra parameter only fits noise. This is the familiar estimation-variance cost of greater flexibility.
+
+::: {.semantic-box .qf-definition #def-ch17-aic}
+
+**Definition 17.9.1 — Akaike information criterion.**
+
+With maximised log-likelihood $\widehat\ell$ and $k$ freely estimated parameters,
+
+$$
+\mathrm{AIC}=-2\widehat\ell+2k.
+$$
+
+Among comparably fitted candidate models, select the smaller value. The penalty adjusts the optimism of using training data to evaluate its own fitted likelihood.
+
+:::
+
+The connection is to Kullback–Leibler discrepancy:
+
+$$
+D_{\mathrm{KL}}(g\Vert f_\eta)=\mathbb{E}_g\!\left[\log\frac{g(X)}{f_\eta(X)}\right].
+$$
+
+Since $\mathbb{E}_g[\log g(X)]$ is model-independent, minimising the discrepancy amounts to maximising expected log predictive density. Under standard regularity and specification conditions, a first-order correction for fitting $k$ parameters leads to the $2k$ AIC penalty. This is *not* a universal identity for arbitrarily misspecified models.
+
+For $N$ comparable conditionally independent Gaussian prediction errors with residual sum of squares $\mathrm{SSE}$, the profiled variance is $\widehat\sigma^2=\mathrm{SSE}/N$. Substitution into the Gaussian log-likelihood yields
+
+$$
+\boxed{\mathrm{AIC}=N\log(\mathrm{SSE}/N)+2k+C_N,}
+$$
+
+where $C_N$ is common to candidates under the same likelihood convention. Use the full exact likelihood when initial-state or covariance terms matter; do not blindly substitute this simplified expression for every ARMA likelihood.
+
+::: {.semantic-box .qf-definition #def-ch17-bic}
+
+**Definition 17.9.2 — Bayesian information criterion.**
+
+For $T$ comparable observations,
+
+$$
+\mathrm{BIC}=-2\widehat\ell+k\log T.
+$$
+
+Again, smaller is preferred.
+
+:::
+
+BIC is a Laplace-approximation criterion for Bayesian model evidence. In a regular $k$-parameter model, integrating the likelihood against a sufficiently regular prior gives
+
+$$
+\log p(X_{1:T}\mid M)=\widehat\ell-\frac{k}{2}\log T+O_p(1).
+$$
+
+Thus its model-complexity penalty grows with sample size. For $T>e^2$, it exceeds the AIC penalty per extra parameter. AIC and BIC can rationally prefer different models because their objectives differ: predictive log-score versus approximate evidence/model identification under stronger assumptions.
+
+**Parameter counting.** An AR(1) with unknown intercept (or mean), autoregressive coefficient and Gaussian innovation variance has $k=3$. An ARMA(1,1) with unknown intercept, AR and MA coefficients, and variance has $k=4$. If the mean is known to be zero, the counts are one smaller. Any additional estimated trend terms also count.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.9.1 — AIC and BIC model comparison.**
+
+Using $T=500$ comparable observations, suppose AR(1) has $\widehat\ell_A=-680$, $k_A=3$, while ARMA(1,1) has $\widehat\ell_B=-676$, $k_B=4$. Then
+
+$$
+\begin{aligned}
+\mathrm{AIC}_A&=-2(-680)+2(3)=1366,&
+\mathrm{AIC}_B&=-2(-676)+2(4)=1360,\\
+\mathrm{BIC}_A&=1360+3\log500\approx1378.64,&
+\mathrm{BIC}_B&=1352+4\log500\approx1376.86.
+\end{aligned}
+$$
+
+Both criteria prefer ARMA(1,1). Note the crucial sign: $-2(-680)=+1360$, not $-1360$.
+
+:::
+
+A small-sample refinement often used with specific likelihood conventions is $\mathrm{AICc}=\mathrm{AIC}+2k(k+1)/(T-k-1)$. Its applicability depends on the model and definition of effective sample size.
+
+::: {.semantic-box .qf-warning}
+
+**Comparability.** Information criteria must use compatible likelihoods and the same data (or carefully matched likelihood conventions). If one conditional AR fit drops two observations while another drops five, blindly comparing reported log-likelihoods confounds model differences with sample differences. For differing differencing orders, conditioning, and transformations, check the likelihood basis before comparing AIC/BIC.
+
+:::
+
+### 17.9.1 Residual checks and the Ljung–Box statistic {#sec-ch17-residual-checks}
+
+For a fitted ARMA model, estimated innovations are reconstructed recursively. For example,
+
+$$
+\widehat\varepsilon_t=Y_t-\widehat\phi Y_{t-1}-\widehat\theta\widehat\varepsilon_{t-1}
+$$
+
+for ARMA(1,1). If the fitted dynamics capture relevant linear serial dependence, the estimated innovations should have little remaining autocorrelation. However, lack of correlation does not imply independence or Gaussianity.
+
+::: {.semantic-box .qf-definition #def-ch17-lb}
+
+**Definition 17.9.3 — Ljung–Box residual diagnostic.**
+
+For residual sample autocorrelations $\widehat\rho_\varepsilon(h)$ up to lag $H$, the statistic is
+
+$$
+Q_{\mathrm{LB}}=T(T+2)\sum_{h=1}^{H}\frac{\widehat\rho_\varepsilon(h)^2}{T-h}.
+$$
+
+Large *positive* values provide evidence against the null of no residual autocorrelation at those lags. For raw IID observations under Proposition [16.8.5](chapter-16.qmd#res-ch16-ljungbox-null), $Q_{\mathrm{LB}}$ converges in distribution to $\chi_H^2$ for fixed $H$. Uncorrelated but dependent observations need not have this reference law. For residuals from a fitted regular ARMA($p,q$), a common adjustment uses $\chi_{H-p-q}^2$ when $H>p+q$.
+
+:::
+
+For example, residual p-values $0.18$ and $0.63$ both exceed $0.05$, so neither test rejects at 5%. This does not establish IID innovations. In financial data it is also useful to inspect the ACF of *squared* residuals: mean uncorrelatedness can coexist with volatility clustering.
+
+### 17.9.2 Forecast objectives and loss functions {#sec-ch17-forecast-loss}
+
+At a forecast origin $T$, let $\mathcal F_T$ denote the information currently available. For any $\mathcal F_T$-measurable candidate forecast $a$,
+
+$$
+\begin{aligned}
+\mathbb{E}[(X_{T+h}-a)^2\mid\mathcal F_T]
+&=\operatorname{Var}(X_{T+h}\mid\mathcal F_T)\\
+&\quad+\bigl(\mathbb{E}[X_{T+h}\mid\mathcal F_T]-a\bigr)^2.
+\end{aligned}
+$$
+
+Thus the conditional expectation is the optimal squared-error forecast. Under absolute-error loss, a conditional median is optimal. The chosen loss function therefore encodes the intended decision problem.
+
+For realised forecast errors $e_i=x_i-\widehat x_i$ on $N$ genuinely unseen forecast occasions, define
+
+$$
+\mathrm{ME}=N^{-1}\sum_i e_i,\quad
+\mathrm{MAE}=N^{-1}\sum_i|e_i|,\quad
+\mathrm{RMSE}=\sqrt{N^{-1}\sum_i e_i^2}.
+$$
+
+RMSE is particularly sensitive to large errors; use a benchmark appropriate to the target (e.g. zero predicted return, a historical-mean predictor, or a random-walk price forecast).
+
+### 17.9.3 Chronological validation and practical usefulness {#sec-ch17-chronological-evaluation}
+
+Random train–test splits may expose future information to a time-series model. Instead, train on past data and test on subsequent periods. In an *expanding window*, the estimation sample grows; in a *rolling window*, only the most recent fixed number of observations is retained. Multi-step forecasts must be evaluated at the correct origin and horizon. Data release times, reporting revisions, asynchronous feeds, and any feature construction must also respect the information actually available at prediction time.
+
+A model that wins on AIC can still lose on held-out RMSE, because parameter estimation, structural breaks, changing conditional distributions and small samples matter. Likewise, better statistical forecasts do not necessarily create profitable trading signals after transaction costs, position limits and execution risk.
+
+Model identification uses ACF/PACF; estimation uses moments, least squares or likelihood; information criteria trade in-sample fit against complexity; residual checks identify missed dependence; and chronological forecasts evaluate actual predictive performance. Each answers a distinct question. No single statistic establishes a useful trading model.
+
+## 17.10 Seasonality: deterministic cycles, Fourier regression and seasonal ARIMA {#sec-ch17-seasonality}
+
+We have modelled linear dependence, invertibility, unit roots and forecasting. Real series can also exhibit *calendar-linked patterns*. For example, a monthly series may repeat approximately every twelve months, and an atmospheric weekly series may have a pronounced annual cycle. The following framework is new to this chapter; it is introduced *before* the applied CO$_2$ case study.
+
+### 17.10.1 Trend, seasonality and stochastic oscillation
+
+A *trend* describes systematic long-run movement, which may be deterministic or stochastic. *Seasonality* is a systematic pattern associated with a known period or calendar position. More general *cyclical behaviour* can oscillate without precisely repeating every calendar year. A causal AR(2) with complex characteristic roots (Section [17.3](#sec-ts-arp)) can have a damped oscillating ACF, yet it need not be seasonal. None of these observations proves the statistical mechanism: a plot is a diagnostic, not a test.
+
+::: {.semantic-box .qf-definition #def-ch17-seasonal-mean}
+
+**Definition 17.10.1 — Deterministic seasonal mean.**
+
+A series admits a deterministic-seasonal-mean representation if
+
+$$
+X_t=m_t+U_t,\qquad \mathbb{E} U_t=0,
+$$
+
+where $m_t$ is a specified periodic deterministic function and $U_t$ is a stochastic remainder. If $m_{t+s}=m_t$ for integer $s$, the mean repeats after $s$ periods. For a calendar year sampled weekly, the effective annual period need not be an integer.
+
+:::
+
+This additive decomposition is appropriate when seasonal fluctuations have roughly constant absolute scale. For multiplicative seasonal effects, a log transformation may make an additive model more plausible. A periodic mean makes $X_t$ generally nonstationary in the ordinary weak-stationarity sense, even if $U_t$ is stationary: $\mathbb{E} X_t=m_t$ varies with $t$.
+
+### 17.10.2 Deriving Fourier seasonal regression
+
+Start with one periodic function of amplitude $A$, period $P$ and phase $\varphi$:
+
+$$
+m_t=\mu+A\sin(2\pi t/P+\varphi).
+$$
+
+The addition identity $\sin(x+\varphi)=\sin x\cos\varphi+\cos x\sin\varphi$ produces
+
+$$
+m_t=\mu+a_1\sin(2\pi t/P)+b_1\cos(2\pi t/P),
+\quad a_1=A\cos\varphi,\quad b_1=A\sin\varphi.
+$$
+
+Thus the period can be fixed from the calendar and the amplitude/phase recovered from the *linear* coefficients: $A=(a_1^2+b_1^2)^{1/2}$ and $\varphi=\operatorname{atan2}(b_1,a_1)$. A single sinusoid may not capture asymmetric rises and falls. Add harmonics:
+
+<span id="eq-ch17-fourier"></span>
+
+$$
+\boxed{m_t=\mu+\sum_{j=1}^{K}\left[a_j\sin\!\left(\frac{2\pi jt}{P}\right)+b_j\cos\!\left(\frac{2\pi jt}{P}\right)\right].}\tag{17.46}
+$$
+
+$j=1$ describes an annual cycle for annual period $P$, $j=2$ a semiannual component, and so forth. $K$ is a *hyperparameter*: choosing $K=2$ or $K=4$ is an empirical modelling decision, not a universal theorem. More harmonics increase flexibility and parameter uncertainty; compare them using training-only validation, diagnostics and complexity penalties. With weekly observations and a tropical-year approximation, $P=365.2425/7\approx52.18$ weeks.
+
+### 17.10.3 Estimation with correlated seasonal errors
+
+At times $t=1,\ldots,T$, collect a design row
+
+$$
+f_t^\top=\bigl(1,\sin(2\pi t/P),\cos(2\pi t/P),\ldots,\sin(2\pi Kt/P),\cos(2\pi Kt/P)\bigr).
+$$
+
+Writing $Y=F\beta+U$ with $\beta=(\mu,a_1,b_1,\ldots,a_K,b_K)^\top$, Ordinary least squares gives
+
+$$
+\widehat\beta_{\rm OLS}=(F^\top F)^{-1}F^\top Y
+$$
+
+when $F$ has full column rank. But serially correlated remainders have $\operatorname{Cov}(U)=\Sigma$. If $\Sigma$ were known and positive definite and $F$ had full column rank, the GLS estimator (also the Gaussian MLE of $\beta$ for known $\Sigma$) would be
+
+$$
+\boxed{\widehat\beta_{\rm GLS}=(F^\top\Sigma^{-1}F)^{-1}F^\top\Sigma^{-1}Y.}
+$$
+
+If $U_t$ follows ARMA($p,q$), $\Sigma$ depends on its unknown ARMA coefficients and innovation variance. We may estimate *all* Fourier and ARMA coefficients jointly by maximising the Gaussian likelihood. The regression describes the periodic conditional mean, while ARMA captures autocorrelation in deviations around that mean. The coefficient estimates depend on the precise time origin used in the sine and cosine terms; the fitted periodic curve does not change if the phase is reparameterized consistently.
+
+### 17.10.4 Stochastic seasonality and the multiplicative SARIMA family
+
+Fourier terms describe a deterministic seasonal *mean*; seasonal autoregression instead describes stochastic dependence between observations separated by a fixed seasonal lag. Let $s\in\mathbb N$ be the seasonal period (for monthly annual data, $s=12$). Define $L^sX_t=X_{t-s}$.
+
+**Step 1: begin with separate ordinary and seasonal filters.** An ordinary AR(1) is $(1-\phi L)X_t=\varepsilon_t$, whereas a seasonal AR(1) is $(1-\Phi L^s)X_t=\varepsilon_t$. A *multiplicative* seasonal AR model assumes that the two filters act in succession:
+
+$$
+(1-\phi L)(1-\Phi L^s)X_t=\varepsilon_t.
+$$
+
+This is a modelling restriction, not a mathematical necessity forced by seasonal observations. Expand the factors carefully:
+
+$$
+(1-\phi L)(1-\Phi L^s)=1-\phi L-\Phi L^s+\phi\Phi L^{s+1}.
+$$
+
+Consequently,
+
+<span id="eq-ch17-sarima-crosslag"></span>
+
+$$
+\boxed{X_t=\phi X_{t-1}+\Phi X_{t-s}-\phi\Phi X_{t-s-1}+\varepsilon_t.}\tag{17.47}
+$$
+
+The resulting cross-lag $s+1$ is *not* independently parameterised: its coefficient is $-\phi\Phi$. For a monthly model this includes lags 1, 12 and 13. An unrestricted AR with the same three lags would allow three freely chosen coefficients and would be a different statistical model.
+
+**Step 2: multiply the innovation filters as well.** An ordinary MA(1) has innovation polynomial $1+\theta L$; its seasonal counterpart is $1+\Theta L^s$. Their product is
+
+$$
+(1+\theta L)(1+\Theta L^s)\varepsilon_t
+=\varepsilon_t+\theta\varepsilon_{t-1}+\Theta\varepsilon_{t-s}+\theta\Theta\varepsilon_{t-s-1}.
+$$
+
+Thus seasonal and nonseasonal innovation effects can interact at cross-lags, with a coefficient constraint analogous to the AR example.
+
+**Step 3: introduce both kinds of differencing.** Ordinary differencing is $(1-L)X_t=X_t-X_{t-1}$; seasonal differencing is $(1-L^s)X_t=X_t-X_{t-s}$. Applying one of each yields
+
+$$
+(1-L)(1-L^s)X_t=X_t-X_{t-1}-X_{t-s}+X_{t-s-1}.
+$$
+
+The integers $d$ and $D$ count the respective repeated differences. They should be chosen on evidence, not added automatically: over-differencing can introduce unnecessary dependence and forecast instability.
+
+**Step 4: generalize the lag polynomials.** With usual sign conventions define
+
+$$
+\begin{aligned}\phi_p(L)&=1-\phi_1L-\cdots-\phi_pL^p,
+&\theta_q(L)&=1+\theta_1L+\cdots+\theta_qL^q,\\
+\Phi_P(L^s)&=1-\Phi_1L^s-\cdots-\Phi_PL^{Ps},
+&\Theta_Q(L^s)&=1+\Theta_1L^s+\cdots+\Theta_QL^{Qs}.\end{aligned}
+$$
+
+::: {.semantic-box .qf-definition #def-ch17-sarima}
+
+**Definition 17.10.2 — Multiplicative seasonal ARIMA.**
+
+After differencing, assume the transformed series satisfies the product of the ordinary and seasonal AR and MA filters. This defines the *multiplicative seasonal ARIMA* family:
+
+<span id="eq-ch17-sarima"></span>
+
+$$
+\Phi_P(L^s)\phi_p(L)(1-L)^d(1-L^s)^D X_t
+=\Theta_Q(L^s)\theta_q(L)\varepsilon_t.\tag{17.48}
+$$
+
+We denote this model by SARIMA$(p,d,q)\times(P,D,Q)_s$. The uppercase orders count seasonal AR, differencing and MA factors; lowercase orders count their ordinary counterparts. All factors commute because they are polynomials in the same lag operator. The displayed expression is written for a zero-mean transformed model; intercept, drift or deterministic regressors require an appropriate additional specification.
+
+:::
+
+::: {.semantic-box .qf-example}
+
+**Example 17.10.1 — Multiplicative seasonal cross-lags.**
+
+The compact operator equation
+
+$$
+(1-\phi L)(1-\Phi L^{12})X_t
+=(1+\theta L)(1+\Theta L^{12})\varepsilon_t
+$$
+
+means
+
+$$
+\begin{aligned}X_t-\phi X_{t-1}-\Phi X_{t-12}+\phi\Phi X_{t-13}
+={}&\varepsilon_t+\theta\varepsilon_{t-1}\\
+&+\Theta\varepsilon_{t-12}+\theta\Theta\varepsilon_{t-13}.\end{aligned}
+$$
+
+The seasonal cross-lags and their multiplicative coefficient constraints are explicit.
+
+:::
+
+This seasonal model is *not* the model used for the CO$_2$ study below: there, calendar-linked dependence enters through deterministic Fourier regressors while an ordinary ARMA model describes the remainder. A seasonal unit root is distinct from a deterministic annual mean. For weekly calendar seasons, a Fourier period near $365.2425/7\approx52.18$ weeks can represent the calendar cycle more faithfully than forcing all recurrences to exactly 52 observations. We introduce SARIMA here to explain model construction; Chapter 18 will treat forecasting and forecast uncertainty more deeply.
+
+::: {.semantic-box .qf-warning}
+
+**Avoid mistaking autocorrelation for deterministic seasonality.** Damped AR(2) oscillations need not have a calendar phase; Fourier regression may describe a periodic mean even when the innovations are independent; and seasonal AR terms represent stochastic dependence from one season to the next. Plot and diagnose both the raw series and fitted residuals before attributing a mechanism.
+
+:::
+
+## 17.11 An end-to-end research procedure for time-series data {#sec-ch17-end-to-end}
+
+This is the practical bridge from Chapters 16–17 to subsequent forecasting material. Each worked study below follows *all eight stages*, rather than merely reporting a winning model.
+
+<span id="fig-ch17-workflow"></span>
+
+![](figures/figure_17.6_workflow.png){fig-alt="Figure 17.6 — workflow"}
+
+**Figure 17.6.** Eight-stage research procedure shared by both case studies. Model revision uses evidence from training diagnostics; a truly untouched test must not guide selection.
+
+### 17.11.1 Research tools and interpretation
+
+Let $Z_t$ denote the level, $Y_t$ the transformed target, $e_i=y_i-\widehat y_i$, and $N$ the number of test forecasts. Unless stated otherwise, estimation and model diagnostics use the *training* observations; forecast losses use the chronological evaluation observations.
+
+<span id="tab-ch17-research-tools"></span>
+
+**Table 17.3.** Research tools and the questions they answer
+
+| **Method** | **Defining calculation** | **Question answered** |
+| --- | --- | --- |
+| Log change | $g_t=100[\log Z_t-\log Z_{t-1}]$ | Measure log growth; additive across periods |
+| ACF | $\widehat\rho(h)=\widehat\gamma(h)/\widehat\gamma(0)$ | Measure lag-$h$ correlation |
+| PACF | Last slope in the lag-$h$ autoregression | Isolate partial linear dependence |
+| ADF | $\tau=\widehat\gamma/\widehat{\operatorname{SE}}(\widehat\gamma)$ | Test for a unit root (left tail) |
+| MLE | $\widehat\eta=\arg\max_\eta\ell(\eta)$ | Estimate model parameters |
+| AIC | $-2\widehat\ell+2k$ | Compare fit and complexity |
+| BIC | $-2\widehat\ell+k\log T$ | Compare fit with a stronger large-sample penalty |
+| Ljung–Box | $Q=T(T+2)\sum_{h=1}^H\widehat\rho_e(h)^2/(T-h)$ | Test joint autocorrelation through $H$ |
+| RMSE | $[N^{-1}\sum_i e_i^2]^{1/2}$ | Squared-error forecast accuracy |
+| MAE | $N^{-1}\sum_i\|e_i\|$ | Absolute-error forecast accuracy |
+
+The ADF's p-value comes from the appropriate nonstandard Dickey–Fuller null law for the chosen deterministic components. The Ljung–Box p-value is the *upper tail* $\Pr(\chi^2_{H-p-q}\ge Q_{\rm obs})$ for the usual fitted ARMA adjustment when applicable. A failure to reject never proves the null. Smaller AIC/BIC values are preferred for comparable likelihoods and sample sizes, with consistent parameter counting. A model can pass residual checks yet forecast poorly, or forecast well while remaining misspecified.
+
+In both examples we fix a training cutoff, fit parameters *only* on historical observations before it, and compute a one-step-ahead prediction each period. The newly observed test outcome updates the information set for the next prediction, but does not refit the parameters. Thus it is *recursive-origin prediction with fixed parameter estimates*, not expanding-window re-estimation. Forecast errors and numerical loss must use test observations only. A truly untouched final test must also be excluded from any iterative selection of transformations, seasonal harmonics and model orders. This distinction will be developed further in Chapter 18.
+
+## 17.12 Case study I: US quarterly real GDP growth {#sec-ch17-gdp-case}
+
+[Download Chapter 17 scripts, historical data and results (ZIP)](case-studies/chapter-17-reproducibility.zip).
+
+::: {.semantic-box .qf-example #ex-ch17-gdp-lab}
+
+**Example 17.12.1 — Quarterly real GDP growth.**
+
+Using the archived quarterly GDP series, investigate whether past growth improves one-quarter-ahead forecasts over the historical mean. Follow the research procedure of Section [17.11](#sec-ch17-end-to-end); report the data vintage, transformations, training fit, diagnostics and historical forecast losses.
+
+:::
+
+The investigation applies the estimation methods of Section [17.7](#sec-ts-estimation), the unit-root and identification results of Sections [17.8](#sec-ts-unitroot-tests) and [17.6](#sec-ts-model-identification), and the model-comparison framework of Section [17.9](#sec-ch17-model-selection). In particular, the training/evaluation distinction and selection optimism were established in Sections [6.1.2](../unit-02/chapter-06.qmd#sec-train-validation-test) and [6.4.1](../unit-02/chapter-06.qmd#sec-jensen-selection). Appendix [D](../appendices/appendix-d.qmd#app-ch17-data) gives the original observations and identifies the executable lab and accompanying files.
+
+### 17.12.1 Data, target and chronological split
+
+**Stage 1: research question, assumptions and original observations.**
+**Research question:** Can short-run linear dependence improve prediction of the *next quarter's real GDP growth* compared with predicting its historical mean? The source is the historical $\texttt{statsmodels.datasets.macrodata}$ real-GDP series, derived from U.S. macroeconomic sources including FRED. It contains 203 quarterly GDP levels from 1959 Q1 to 2009 Q3, in billions of chained 2005 U.S. dollars at seasonally adjusted annual rates. The complete 203-value snapshot is in Appendix [D.1](../appendices/appendix-d.qmd#sec-app-d-gdp); Appendix [D.3](../appendices/appendix-d.qmd#sec-app-d-reproduce) identifies the original script, raw CSVs and figure-generation files. Values reflect a retrospectively compiled historical vintage, *not* historical release-time revisions.
+
+The initial working assumptions are: observed GDP is positive, the chosen target may have a roughly stable short-run mean over the training period, and a small ARMA model may describe some of its linear dependence. None is assumed true a priori. The original level plot is strongly upward trending, and the level's variability is not well described by a single constant mean.
+
+<span id="fig-ch17-gdp-levels-growth"></span>
+
+![](figures/figure_17.7_gdp_levels_growth.png){fig-alt="Figure 17.7 — gdp levels growth"}
+
+**Figure 17.7.** Initial data inspection: real GDP levels (top) and subsequent quarter-to-quarter log growth (bottom). Dashed line marks the 2000 testing split. The trend in levels motivates transforming the prediction target.
+
+**Stage 2: choose a target and derive the transformation.**
+For $G_t>0$, the ordinary percentage change and log change are
+
+$$
+r_t=100\left(\frac{G_t}{G_{t-1}}-1\right),\qquad
+\boxed{g_t=100\log\left(\frac{G_t}{G_{t-1}}\right)=100(\log G_t-\log G_{t-1}).}
+$$
+
+For small $x$, $\log(1+x)=x-\tfrac12x^2+O(x^3)$, so $g_t\approx r_t$. Log changes add across quarters: $\sum_{j=1}^h g_{t+j}=100\log(G_{t+h}/G_t)$. A unit-root log level $\log G_t=\log G_{t-1}+\mu+\varepsilon_t$ yields stationary differences $g_t=100(\mu+\varepsilon_t)$ when the innovations are stationary. This is a *motivation*, not a proof that observed GDP log growth is stationary. Because the input GDP is seasonally adjusted, no additional quarterly seasonal Fourier terms were used in this baseline. $g_t$ is non-annualised quarter-on-quarter log growth; a continuously compounded annualised rate would be $4g_t$.
+
+**Stage 3: count observations and split chronologically.**
+Differencing produces $202$ growth observations (1959 Q2–2009 Q3). We use $163$ growth observations through 1999 Q4 for estimation and hold out $39$ (2000 Q1–2009 Q3) for evaluation. Compare models on the same training observations. Thirty-nine evaluation quarters are a small sample for distinguishing close forecasts; the global financial crisis appears in the test interval, and GDP data have historical revisions. Both effects limit statistical certainty.
+
+### 17.12.2 Stationarity evidence and candidate models
+
+**Stage 4: ADF, ACF/PACF and candidate family.**
+Using Definition [17.8.2](#def-ch17-adf), the ADF regression is $\Delta Y_t=a+bt+\gamma Y_{t-1}+\sum_{j=1}^k\delta_j\Delta Y_{t-j}+u_t$, with $H_0:\gamma=0$. For log GDP levels use a constant and trend; for growth use a constant. The lag order was chosen using AIC (Definition [17.9.1](#def-ch17-aic)) within the ADF procedure on training observations only:
+
+<span id="tab-ch17-gdp-adf"></span>
+
+**Table 17.4.** Training ADF results for GDP levels and growth
+
+| **Series** | **DF $t$-ratio** | **$p$-value** | **Lags** | **$5\%$ critical** |
+| --- | --- | --- | --- | --- |
+| Log real GDP | $-2.7838$ | $0.20295$ | $2$ | $-3.4381$ |
+| Quarterly log growth | $-6.5981$ | $6.84\times10^{-9}$ | $1$ | $-2.8797$ |
+
+We fail to reject a unit root in the level under the trend specification, but reject a unit root in its growth rate. These are *test-dependent evidence*, not proofs of integration order.
+
+Using the sample ACF and PACF of Sections [16.8](chapter-16.qmd#sec-ts-sampleacf) and [16.7](chapter-16.qmd#sec-ts-pacf), the training growth ACF starts $\widehat\rho(1)=0.260$ and $\widehat\rho(2)=0.191$; PACF starts $\widehat\alpha(1)\approx0.261$, $\widehat\alpha(2)\approx0.134$. Correlations decay rather than displaying an obvious seasonal lag pattern. The vector redraw uses adjusted Yule–Walker PACF and the common-denominator ACF; the archived original plot uses the unadjusted Yule–Walker PACF (`ywm`). These conventions need not give identical finite-sample plots. We therefore propose mean-only, AR(1), AR(2), MA(1), MA(2) and ARMA(1,1), rather than assuming a particular order in advance.
+
+<span id="fig-ch17-gdp-train-acf-pacf"></span>
+
+![](figures/figure_17.8_gdp_train_acf_pacf.png){fig-alt="Figure 17.8 — gdp train acf pacf"}
+
+**Figure 17.8.** GDP-growth training ACF/PACF, computed without using test data. The dashed lines are illustrative pointwise IID reference bands, not simultaneous confidence intervals. Bars outside them suggest potentially informative lags but do not identify a unique true model.
+
+### 17.12.3 Estimation and residual diagnostics
+
+**Stage 5: parameter fitting and a worked likelihood calculation.**
+All models use comparable Gaussian ARIMA($p,0,q$) likelihoods with freely estimated stationary means and innovation variances. For AR(2),
+
+$$
+g_t-\mu=\phi_1(g_{t-1}-\mu)+\phi_2(g_{t-2}-\mu)+\varepsilon_t,
+ \qquad \varepsilon_t\sim N(0,\sigma^2).
+$$
+
+The estimated parameters are
+
+$$
+\boxed{\widehat\mu=0.868162,\ \widehat\phi_1=0.228756,\ \widehat\phi_2=0.131765,\ \widehat\sigma^2=0.739771.}
+$$
+
+Hence $\widehat c=\widehat\mu(1-\widehat\phi_1-\widehat\phi_2)\approx0.5552$, and the equivalent fitted uncentred equation is $g_t=0.5552+0.2288g_{t-1}+0.1318g_{t-2}+\widehat\varepsilon_t$. We maximize the likelihood jointly for $(\mu,\phi_1,\phi_2,\sigma^2)$; unlike the conditional OLS example of Section [17.7](#sec-ts-estimation), the numerical routine also accounts for its initialisation convention. Applying Definitions [17.9.1](#def-ch17-aic) and [17.9.2](#def-ch17-bic) with $\widehat\ell=-206.7760$, $k=4$ freely estimated parameters and $T=163$ training observations gives
+
+$$
+\mathrm{AIC}=-2(-206.7760)+2(4)=421.5520,\qquad
+\mathrm{BIC}=-2(-206.7760)+4\log163=433.9270.
+$$
+
+The AR(2) estimated coefficients satisfy the causal stationarity conditions of Theorem [17.3.4](#thm-ch17-ar2-triangle); the optimiser enforced the corresponding admissible parameter region. A fit inside this region does not prove that the underlying data-generating mechanism is exactly stationary AR(2).
+
+**Stage 6: model comparison and residual checks.**
+For each fitted model, reconstruct the one-step innovation residuals and apply the Ljung–Box test (Definition [16.8.4](chapter-16.qmd#def-ch16-ljung-box) and Section [17.9.1](#sec-ch17-residual-checks)). With $H=8$,
+
+$$
+Q_{\rm LB}=T(T+2)\sum_{h=1}^{8}\frac{\widehat\rho_\varepsilon(h)^2}{T-h};\qquad
+p=\Pr\bigl(\chi^2_{8-p-q}\ge Q_{\rm LB}\bigr)
+$$
+
+with the usual ARMA degrees-of-freedom approximation. An AR(2) gives $Q_{\rm LB}=3.4338$, $p=0.7528$, so no residual autocorrelation is detected at 5% through the tested lags. This says *neither* that the model is true *nor* that the residuals are IID.
+
+<span id="tab-ch17-gdp-comparison"></span>
+
+**Table 17.5.** GDP model comparison: training fit, diagnostics and historical forecast loss
+
+| **Model** | **AIC** | **BIC** | **LB $p_8$** | **Test RMSE** | **Test MAE** |
+| --- | --- | --- | --- | --- | --- |
+| Mean-only | 431.97 | 438.16 | 0.0028 | 0.804 | 0.566 |
+| AR(1) | 422.32 | **431.60** | 0.4790 | 0.708 | 0.503 |
+| AR(2) | **421.55** | 433.93 | 0.7528 | **0.677** | 0.498 |
+| MA(1) | 425.15 | 434.43 | 0.1887 | 0.741 | 0.515 |
+| MA(2) | 422.43 | 434.81 | 0.6531 | 0.691 | 0.501 |
+| ARMA(1,1) | 422.22 | 434.60 | 0.6373 | 0.685 | **0.498** |
+
+AIC prefers AR(2); BIC prefers AR(1). The two prefer different complexity penalties, not different arithmetic. Here ARMA(1,1) has a negligibly smaller *unrounded* MAE than AR(2).
+
+### 17.12.4 Forecast evaluation and limitations
+
+**Stage 7: one-step forecasts, benchmark and performance.**
+At time $t$, AR(2)'s one-step fitted forecast is
+
+$$
+\widehat g_{t+1\mid t}=\widehat\mu+\widehat\phi_1(g_t-\widehat\mu)+\widehat\phi_2(g_{t-1}-\widehat\mu).
+$$
+
+Using the loss functions of Section [17.9.2](#sec-ch17-forecast-loss), evaluate $e_t=g_t-\widehat g_{t\mid t-1}$ on evaluation observations only, with $\mathrm{RMSE}=\sqrt{N^{-1}\sum e_t^2}$ and $\mathrm{MAE}=N^{-1}\sum|e_t|$. After each test outcome is revealed, incorporate it into the next one-step prediction *without re-estimating coefficients*. The mean-only model is the simple benchmark. Its RMSE is $0.80360$; AR(2)'s is $0.67737$, a $15.7\%$ lower test RMSE. Both error metrics use percentage points of nonannualized quarterly log growth.
+
+<span id="fig-ch17-gdp-test-forecasts"></span>
+
+![](figures/figure_17.9_gdp_test_forecasts.png){fig-alt="Figure 17.9 — gdp test forecasts"}
+
+**Figure 17.9.** Quarterly GDP growth: actual held-out observations and recursive one-step predictions with fixed pre-2000 estimates. Model differences are especially difficult to judge from only 39 test quarters.
+
+**Stage 8: conclusion, uncertainty and research next steps.**
+AR(2) is a defensible *provisional* choice when the objective is one-quarter-ahead squared-error forecasting. It has the lowest test RMSE, reasonable residual diagnostics and best AIC among this candidate set. But its RMSE of $0.677$ versus ARMA(1,1)'s $0.685$ is a small difference, and BIC favours the simpler AR(1). The evaluation period has been inspected in choosing the provisional model; it is not an untouched final holdout. We have *not* discovered the true GDP process. A next study would use multiple chronological folds, data vintages available at each historic forecast origin, and more careful inference on forecast-loss differences (Chapter 18). These limitations qualify the interpretation of the observed forecast ranking.
+
+## 17.13 Case study II: weekly Mauna Loa CO$_2$ changes {#sec-ch17-co2-case}
+
+[Download Chapter 17 scripts, historical data and results (ZIP)](case-studies/chapter-17-reproducibility.zip).
+
+::: {.semantic-box .qf-example #ex-ch17-co2-lab}
+
+**Example 17.13.1 — Weekly Mauna Loa CO$_2$ changes.**
+
+Using the archived weekly Mauna Loa series, investigate whether past changes and calendar position improve one-week-ahead forecasts. Start with nonseasonal candidates, diagnose the omitted dependence, and then revise the model. Retain the missing-data assumptions and distinguish retrospective evaluation from an untouched holdout.
+
+:::
+
+This study follows Section [17.11](#sec-ch17-end-to-end) and extends the first investigation by applying the seasonal models of Section [17.10](#sec-ch17-seasonality). Estimation, information criteria, residual diagnostics and chronological forecast evaluation retain the meanings established in Sections [17.7](#sec-ts-estimation) and [17.9](#sec-ch17-model-selection).
+
+### 17.13.1 Data, target and chronological split
+
+**Stage 1: define the question, inspect provenance and the raw plot.**
+The bundled $\texttt{statsmodels.datasets.co2}$ sample has 2,284 weekly records, 1958-03-29 through 2001-12-29, drawn from historical Mauna Loa atmospheric CO$_2$ measurements. Values are in parts per million (ppm). It includes *59 missing measured values*; all 2,284 original weekly entries are preserved in Appendix [D.2](../appendices/appendix-d.qmd#sec-app-d-co2). The original script and associated numerical outputs are listed in Appendix [D.3](../appendices/appendix-d.qmd#sec-app-d-reproduce).
+
+**Question:** Can we predict the next week's CO$_2$ *change* from past observations and seasonal position? The raw levels rise persistently, and visual inspection reveals calendar-linked fluctuations. Before calculating any model parameters, these features warn us that a simple constant-mean ARMA on the levels is implausible.
+
+<span id="fig-ch17-co2-levels-changes"></span>
+
+![](figures/figure_17.10_co2_levels_changes.png){fig-alt="Figure 17.10 — co2 levels changes"}
+
+**Figure 17.10.** Initial CO$_2$ exploratory plots: original concentration series (missing values unfilled; top), and the differences after causal forward fill (bottom). Vertical line marks the start of the 1994 test period.
+
+**Stage 2: choose target and document missing-data assumptions.**
+Set $C_t$ to concentration in ppm and $Y_t=C_t-C_{t-1}$, measured in ppm per week. We chose an *absolute change* rather than a percentage log change because a change of, say, $0.4$ ppm has immediate physical meaning. A first difference removes an additive random-walk trend under appropriate assumptions but does not necessarily remove deterministic seasonal patterns.
+
+To ensure a complete equally spaced series for this exploratory lab, every missing $C_t$ was replaced with the most recent available measurement (*causal forward fill*). This rule never uses a future measurement, but creates artificial zero changes at missing weeks and can alter short-run autocorrelation.  The fitted numbers are conditional on this preprocessing; a more rigorous study would use missing-data-aware state-space likelihoods or conduct sensitivity checks. The original missing values are retained as missing in the appendix.
+
+**Stage 3: separate estimation from evaluation.**
+Of 2,284 raw weekly levels, first differencing leaves 2,283 changes. The training sample contains $1,865$ changes through 1993-12-25 and the chronological test contains $418$ changes from 1994-01-01 to 2001-12-29. The fitted parameter values are estimated only on the training observations. Importantly, this is a *retrospective illustrative evaluation*: because the post-1993 test outcomes have already been inspected during development of these notes, the final period is not an untouched holdout for model selection. Subsequent formal claims would need a new holdout or training-only nested chronological validation.
+
+### 17.13.2 Stationarity evidence and initial candidates
+
+**Stage 4: ADF, seasonal ACF and a first candidate set.**
+Apply the ADF test of Definition [17.8.2](#def-ch17-adf), using the statistic $\tau=\widehat\gamma/\widehat{\operatorname{SE}}(\widehat\gamma)$ in the regression
+
+$$
+\Delta X_t=a+bt+\gamma X_{t-1}+\sum_{j=1}^{k}\delta_j\Delta X_{t-j}+u_t.
+$$
+
+**ADF lag specification.** The fixed illustrative lag count $k=12$ is not an estimated optimum. It controls the first twelve weeks of differenced short-run dependence and, importantly, permits a sensitivity comparison with the *same lag count* across intercept-only and intercept-plus-trend regressions. In a formal investigation we would compare lag choices by training-only information criteria, residual diagnostics and sensitivity analyses. Twelve weeks does *not* cover the annual CO$_2$ cycle of roughly 52 weeks. Below, all three ADF tests use $k=12$ on training observations only:
+
+<span id="tab-ch17-co2-adf"></span>
+
+**Table 17.6.** Training ADF results for weekly CO$_2$
+
+| **Series and deterministic terms** | **ADF $\tau$** | **$p$-value** | **5% critical** |
+| --- | --- | --- | --- |
+| Levels, constant | $-1.0014$ | $0.7528$ | $-2.8631$ |
+| Levels, constant and trend | $-9.2463$ | $1.01\times10^{-13}$ | $-3.4129$ |
+| Changes, constant | $-13.3311$ | $6.18\times10^{-25}$ | $-2.8631$ |
+
+Changing deterministic terms changes both the regression and the appropriate null distribution; adding a trend does *not* mechanically force a more negative statistic. These different conclusions emphasise the danger of choosing a trend specification blindly in a visibly seasonal series. Neither null rejection certifies complete stationarity, nor does a failure to reject certify a unit root.
+
+<span id="fig-ch17-co2-train-acf-pacf"></span>
+
+![](figures/figure_17.11_co2_train_acf_pacf.png){fig-alt="Figure 17.11 — co2 train acf pacf"}
+
+**Figure 17.11.** Training ACF/PACF of CO$_2$ changes. Dashed markers around lags 52 and 104 in the ACF show approximate annual recurrences: ordinary short-lag ARMA need not remove these. Horizontal dashed lines are illustrative IID reference bands.
+
+The initial *nonseasonal* candidates are mean-only, AR(1), AR(2), MA(1), MA(2), and ARMA(1,1). These reflect Chapter 17 model definitions and avoid excluding pure MA models arbitrarily.
+
+### 17.13.3 Initial estimation and residual diagnostics
+
+**Stage 5: estimate all candidates by Gaussian likelihood.**
+Fit each candidate $\Phi(L)(Y_t-\mu)=\Theta(L)\varepsilon_t$, estimating $\mu$, all AR/MA coefficients and $\sigma^2$ jointly by maximum likelihood on the same $1,865$ training observations. Causal and invertible parameter regions are enforced. The recovered original script allows 130 optimiser iterations for the CO$_2$ fits; the later vector-figure reproduction allows 300. Both record convergence status. Example: ARMA(1,1) estimates the four-dimensional vector $\eta=(\mu,\phi,\theta,\sigma^2)$; mean-only estimates just $(\mu,\sigma^2)$. Compare the compatible Gaussian likelihoods using Definitions [17.9.1](#def-ch17-aic) and [17.9.2](#def-ch17-bic), with $T=1865$ and $k$ counting every freely estimated parameter.
+
+**Stage 6: diagnostics reveal omitted dependence.**
+
+<span id="tab-ch17-co2-baseline"></span>
+
+**Table 17.7.** Initial nonseasonal CO$_2$ models
+
+| **Nonseasonal model** | **AIC** | **BIC** | **LB $p_{12}$** | **Test RMSE** | **Test MAE** |
+| --- | --- | --- | --- | --- | --- |
+| Mean-only | 2657.60 | 2668.66 | $1.63\cdot10^{-102}$ | 0.509 | 0.403 |
+| AR(1) | 2648.58 | 2665.17 | $1.66\cdot10^{-76}$ | 0.506 | 0.400 |
+| AR(2) | 2601.13 | 2623.26 | $1.00\cdot10^{-46}$ | 0.500 | 0.395 |
+| MA(1) | 2651.09 | 2667.69 | $1.36\cdot10^{-82}$ | 0.506 | 0.400 |
+| MA(2) | 2622.50 | 2644.63 | $6.76\cdot10^{-67}$ | 0.504 | 0.400 |
+| ARMA(1,1) | **2503.40** | **2525.53** | $4.96\cdot10^{-26}$ | **0.484** | **0.383** |
+
+All six models reject the residual Ljung–Box null at 12 lags (Section [17.9.1](#sec-ch17-residual-checks)). **This $H=12$ is not the ADF lag count $k=12$.** In Ljung–Box, $H$ specifies the *number of residual autocorrelations jointly checked*; here, 12 represents a practical short-run diagnostic horizon (roughly three months of weekly data), not twelve additional regression predictors. The statistic is
+
+$$
+Q_H=T(T+2)\sum_{h=1}^H\frac{\widehat\rho_{\varepsilon}(h)^2}{T-h}.
+$$
+
+For fitted ARMA$(p,q)$ residuals, a commonly used approximate reference is $\chi^2_{H-p-q}$ when the corresponding assumptions hold. The ARMA(1,1) statistic, for example, is $Q_{12}=144.5291$, with $\chi^2_{10}$ reference, giving $p\approx4.96\times10^{-26}$. The *null* states that residual autocorrelations through the chosen lags are zero. Rejection indicates remaining detectable linear dependence; it does *not* mean the estimation algorithm failed or that meaningful forecasting is impossible. It motivates a structural revision. Because an annual cycle is roughly 52 weeks, we also test $H=52$ and inspect the ACF around 52 and 104 weeks after adding seasonality. Neither $H=12$ nor $H=52$ is an automatically optimal diagnostic horizon.
+
+### 17.13.4 Seasonal model revision and evaluation
+
+**Stage 7a: add Fourier seasonality and refit the stochastic remainder.**
+Use equation [(17.46)](#eq-ch17-fourier) with $P=365.2425/7$ weeks. Set the phase convention $t=1$ on the *first weekly difference*, 1958-04-05. Fit
+
+<span id="eq-ch17-co2-seasonal"></span>
+
+$$
+Y_t=m_t+U_t,\qquad
+(1-\phi_1L-\cdots-\phi_pL^p)U_t=(1+\theta_1L+\cdots+\theta_qL^q)\varepsilon_t.\tag{17.49}
+$$
+
+The $\{a_j,b_j\}$ determine annual/semiannual/higher deterministic mean cycles; the $\phi$'s and $\theta$'s describe remaining serial dependence. They are estimated *jointly*, not sequentially from arbitrary fit lines.
+
+**Joint seasonal and ARMA likelihood.** For $K=2$ and ARMA(1,1), let
+
+$$
+\begin{split}
+f_t^\top&=\bigl(1,\sin(2\pi t/P),\cos(2\pi t/P),\sin(4\pi t/P),\cos(4\pi t/P)\bigr),\\
+\beta&=(\mu,a_1,b_1,a_2,b_2)^\top,\qquad m_t=f_t^\top\beta.
+\end{split}
+$$
+
+Stack the observations into $Y=(Y_1,\ldots,Y_T)^\top$ and the Fourier design into a matrix $F$ with rows $f_t^\top$. The complete model is $Y=F\beta+U$, where $U$ is a *correlated* Gaussian ARMA remainder and $\Sigma=\operatorname{Cov}(U)$ is determined by $(\phi,\theta,\sigma^2)$.
+
+With a known covariance $\Sigma$, estimating $\beta$ would be a generalised least-squares problem,
+
+$$
+\widehat\beta(\Sigma)=(F^\top\Sigma^{-1}F)^{-1}F^\top\Sigma^{-1}Y.
+$$
+
+But $\Sigma$ is *unknown*. Accordingly, the model is estimated as one joint Gaussian likelihood problem with eight parameters
+
+$$
+\boxed{\eta=(\mu,a_1,b_1,a_2,b_2,\phi,\theta,\sigma^2).}
+$$
+
+Under the exact Gaussian formulation for the stationary remainder, its log-likelihood, up to constants, is
+
+<span id="eq-ch17-fourier-arma-likelihood"></span>
+
+$$
+\ell(\eta)=-\frac{T}{2}\log(2\pi)
+-\frac12\log|\Sigma(\phi,\theta,\sigma^2)|
+-\frac12(Y-F\beta)^\top\Sigma^{-1}(Y-F\beta).\tag{17.50}
+$$
+
+The fitting software maximises this objective numerically (using a state-space/Kalman-filter evaluation of the Gaussian likelihood), while respecting the chosen causal and invertible parameter region. All five seasonal-mean coefficients, both ARMA coefficients and the innovation variance can change during optimisation. In particular, the conditional innovation recursion illustrates their interaction:
+
+$$
+\varepsilon_t=(Y_t-m_t)-\phi(Y_{t-1}-m_{t-1})-\theta\varepsilon_{t-1},
+$$
+
+with initialisation handled by the likelihood algorithm. Adjusting a seasonal coefficient changes $m_t$ and therefore the remainder $U_t=Y_t-m_t$; adjusting $\phi$ or $\theta$ changes the covariance weighting and the inferred innovations. This is why the two components should not be considered unrelated regressions.
+
+**Two-stage estimation.** An alternative is first to estimate $\beta$ by ordinary least squares, compute $\widehat U_t=Y_t-f_t^\top\widehat\beta$, and then to fit ARMA to those remainders. Such a procedure is sometimes useful as an initialisation or approximation, but it is generally *not* the same as joint maximum likelihood: OLS ignores serial correlation when estimating the seasonal coefficients, and it does not revise them in response to the ARMA covariance. An iterative feasible-GLS approach is another alternative. **The values below come from joint Gaussian maximum likelihood using only the 1,865 training changes.**
+
+For $K=2$ with ARMA(1,1), we obtain $\widehat\mu=0.02309$, $(\widehat a_1,\widehat b_1)=(-0.28533,0.16416)$, $(\widehat a_2,\widehat b_2)=(0.17068,0.05402)$, $\widehat\phi=0.37724$, $\widehat\theta=-0.81797$, and $\widehat\sigma^2=0.14048$ (8 free parameters). Thus
+
+$$
+\begin{aligned}
+\widehat m_t={}&0.02309-0.28533\sin(2\pi t/P)+0.16416\cos(2\pi t/P)\\
+&+0.17068\sin(4\pi t/P)+0.05402\cos(4\pi t/P).
+\end{aligned}
+$$
+
+The first two weekly CO$_2$ levels were $316.1$ and $317.3$ ppm, so $Y_1=1.2$ ppm. With $t=1$ and $P=365.2425/7$, inserting the estimated coefficients gives $\widehat m_1\approx0.24496$ ppm, and hence $\widehat U_1=Y_1-\widehat m_1\approx0.95504$ ppm. This remainder is *not* the innovation $\widehat\varepsilon_1$: the ARMA filter additionally accounts for preceding latent shocks and initialisation. The entire training history, not just this first observation, determines the eight fitted coefficients.
+
+The sign of any Fourier coefficient depends on the chosen time origin; this explicit convention makes the numbers reproducible.
+
+The richer $K=4$ Fourier plus ARMA(2,2) model requires a convergence check. The archived original output reports convergence with a 130-iteration limit. In the later reproduction, increasing the limit to 300 recovered the reported fit. A successful convergence flag is not a certificate of a global maximum. It has 14 fitted parameters: mean (1), four sine/cosine pairs (8), AR coefficients (2), MA coefficients (2), and innovation variance (1). Its stochastic component is
+
+$$
+\boxed{(1+0.46673L-0.16592L^2)U_t
+=(1+0.01653L-0.59487L^2)\varepsilon_t.}
+$$
+
+The accompanying executable script and parameter CSV give the complete fitted Fourier coefficients; this displayed equation makes the negative fitted first AR coefficient and the sign convention transparent.
+
+<span id="fig-ch17-co2-seasonal-mean"></span>
+
+![](figures/figure_17.12_co2_seasonal_mean.png){fig-alt="Figure 17.12 — co2 seasonal mean"}
+
+**Figure 17.12.** CO$_2$ weekly changes in representative training years (1986–1989), together with the estimated Fourier $K=4$ deterministic seasonal mean. Random short-run deviations remain, so the Fourier curve is not the complete forecast.
+
+**Stage 7b: re-evaluate AIC, residuals and true one-step errors.**
+
+<span id="tab-ch17-co2-revised"></span>
+
+**Table 17.8.** CO$_2$ model revision with Fourier regressors
+
+| **Model** | **AIC** | **BIC** | **LB $p_{12}$** | **LB $p_{52}$** | **Test RMSE** |
+| --- | --- | --- | --- | --- | --- |
+| ARMA(1,1) | 2503.40 | 2525.53 | $<10^{-20}$ | $<10^{-20}$ | 0.4840 |
+| Fourier $K=1$ + ARMA(1,1) | 2113.05 | 2146.23 | $<10^{-20}$ | $<10^{-20}$ | 0.4386 |
+| Fourier $K=2$ + ARMA(1,1) | 1648.81 | 1693.06 | 0.00177 | 0.01736 | 0.3828 |
+| Fourier $K=4$ + ARMA(1,1) | 1616.69 | **1683.06** | 0.01102 | 0.06098 | 0.3758 |
+| Fourier $K=4$ + ARMA(2,2) | **1606.44** | 1683.87 | **0.30930** | **0.23954** | **0.3739** |
+
+For $K=4$ ARMA(2,2), $Q_{12}=9.4049$ ($\chi^2_8$ reference) and $Q_{52}=54.5511$ ($\chi^2_{48}$ reference). Neither residual test rejects at 5% with this convention. This is *not proof* of IID errors, and the 52-lag result should be interpreted alongside the plotted ACF, possible missing-data artifacts and other diagnostic checks. In this enlarged candidate set, AIC prefers $K=4$ ARMA(2,2), whereas BIC narrowly prefers the simpler $K=4$ ARMA(1,1); their difference is much smaller than the benefit from modelling annual seasonality.
+
+<span id="fig-ch17-co2-residual-acf-comparison"></span>
+
+![](figures/figure_17.13_co2_residual_acf_comparison.png){fig-alt="Figure 17.13 — co2 residual acf comparison"}
+
+**Figure 17.13.** Residual autocorrelation before (ARMA(1,1), left) and after (Fourier $K=4$ + ARMA(2,2), right) incorporating annual structure and richer short-run dynamics. The common vertical scale permits comparison; the illustrative IID reference bands are not exact residual confidence intervals.
+
+Using the forecast loss of Section [17.9.2](#sec-ch17-forecast-loss), the nonseasonal ARMA(1,1) has evaluation RMSE $0.48399$ ppm/week; the $K=4$ ARMA(2,2) has $0.37394$ ppm/week, roughly $22.7\%$ lower. This is an *observed* difference in a historically examined period, not a proven generalisation advantage. A short excerpt of 1994–1996 test forecasts makes the comparison visible:
+
+<span id="fig-ch17-co2-test-forecasts-excerpt"></span>
+
+![](figures/figure_17.14_co2_test_forecasts_excerpt.png){fig-alt="Figure 17.14 — co2 test forecasts excerpt"}
+
+**Figure 17.14.** Actual and one-step predicted CO$_2$ changes, first three testing years. The same original training fit is used throughout; newly revealed weekly observations update the filtering state.
+
+### 17.13.5 Interpretation and limitations
+
+**Stage 8: scientific conclusion, sensitivity and forward research.**
+The first six CO$_2$ models are too restrictive: they leave substantial residual serial correlation. Seasonal regressors capture an important omitted periodic mean, and additional ARMA terms reduce residual dependence further. A richer model can therefore be *both* statistically more adequate and more useful for one-step forecasting, even if the original simple models were optimized correctly. Yet a good 12- and 52-lag diagnostic cannot certify correct specification; the artificial zeros from forward filling, possible trend changes, residual conditional heteroscedasticity, and dependence at other lags remain concerns. A more rigorous follow-up would fit a missing-data-aware state-space representation, compare Fourier $K$ on rolling training-only folds, inspect prediction intervals and squared-residual autocorrelations, and evaluate on genuinely future measurements.
+
+## 17.14 Comparative interpretation and research limitations {#sec-ch17-synthesis-lab}
+
+<span id="tab-ch17-case-comparison"></span>
+
+**Table 17.9.** Comparison of the two empirical studies
+
+| **Research dimension** | **U.S. GDP growth** | **Weekly CO$_2$ changes** |
+| --- | --- | --- |
+| Data size | 202 differences; 163 train, 39 test | 2,283 differences; 1,865 train, 418 test |
+| Main complication | Trending level and a short testing window | Trend, annual periodicity and 59 missing level observations |
+| Transformation | $100\Delta\log G_t$; quarterly percent | $\Delta C_t$; ppm/week |
+| Initial candidates | AR, MA, ARMA; historical mean benchmark | Same nonseasonal family |
+| New diagnostic insight | Several simple models are plausible | Nonseasonal residual Ljung–Box rejects strongly |
+| Revised model choice | AR(2) provisional under RMSE; AR(1) BIC | Fourier seasonality plus ARMA errors reduces missed structure |
+| Main caveat | Historical revisions, crisis and only 39 test quarters | Forward fill, calendar modelling and retrospective selection |
+
+**Research conclusion.** Likelihood, information criteria, residual diagnostics and historical forecast loss answer different questions. None alone establishes the true data-generating mechanism or a profitable trading strategy.
+
+::: {.semantic-box .qf-example}
+
+**Example 17.14.1 — When diagnostics and forecasting disagree.**
+
+An ARMA model achieves low training AIC and a promising test RMSE, but the residual Ljung–Box test at $H=52$ yields $p=10^{-8}$. Must we discard all its forecasts? *No.* The test rejects the null that the first 52 residual autocorrelations vanish. The current model leaves detectable linear dependence unmodelled, perhaps because seasonality was omitted. But it may still outperform a benchmark on the historical test period. We should inspect residual ACF near seasonal lags, propose a justified modification, select it using training-only data, and evaluate it on genuinely subsequent observations. Neither a rejected residual diagnostic nor a favourable historical RMSE alone settles future predictive usefulness.
+
+:::
+
+<span id="sec-ch17-final-synthesis"></span>
+
+**Summary of model families and research tools.**
+The central object is a *linear stochastic filter* driven by innovations. The model families and research tools are summarised below.
+
+<span id="tab-ch17-model-families"></span>
+
+**Table 17.10.** Linear time-series model families and restrictions
+
+| **Family** | **Representation and mechanism** | **Key restriction or question** |
+| --- | --- | --- |
+| MA($q$) | $Y_t=\Theta_q(L)\varepsilon_t$; finite shock effects | Stationary for finite-variance IID noise; invertibility requires roots of $\Theta_q(z)$ outside the unit circle |
+| AR($p$) | $\Phi_p(L)Y_t=\varepsilon_t$; dependence on previous values | Causal stationary solution if roots of $\Phi_p(z)$ lie outside the unit circle |
+| ARMA($p,q$) | $\Phi_p(L)Y_t=\Theta_q(L)\varepsilon_t$ | Causality, invertibility, and cancellation-free identification; conditional forecasting |
+| ARIMA($p,d,q$) | $\Phi_p(L)(1-L)^dX_t=\Theta_q(L)\varepsilon_t$ | Differencing removes specified stochastic unit roots; avoid over-differencing |
+| Seasonal models | Periodic mean $m_t$ plus ARMA errors, or multiplicative seasonal ARIMA | Calendar-linked mean versus stochastic seasonal dependence; choose $K$ or $s$ carefully |
+
+Here $Y_t$ denotes a centred or transformed series. Causality represents observations using past and present innovations; invertibility recovers innovations from observed history.
+
+-  **Identification and estimation (Sections [17.6](#sec-ts-model-identification)–[17.7](#sec-ts-estimation)).** Use the ACF/PACF to propose orders; Yule–Walker matches autocovariances, conditional least squares minimises residual squares, and Gaussian maximum likelihood fits a probability model.
+
+-  **Unit roots (Section [17.8](#sec-ts-unitroot-tests)).** In $\Delta X_t=a+bt+\gamma X_{t-1}+\sum_j\delta_j\Delta X_{t-j}+u_t$, test $H_0:\gamma=0$ using the nonstandard Dickey–Fuller distribution. Nonrejection does not prove a unit root.
+
+-  **Selection and diagnostics (Section [17.9](#sec-ch17-model-selection)).** $\mathrm{AIC}=-2\widehat\ell+2k$ and $\mathrm{BIC}=-2\widehat\ell+k\log T$ compare compatible likelihoods with complexity penalties. Count all estimated parameters. Ljung–Box tests joint residual autocorrelations; also inspect squared residuals and seasonal lags.
+
+-  **Validation.** Chronological RMSE/MAE assess held-out forecasts. Training AIC and residual whiteness cannot replace predictive evaluation, leakage checks or uncertainty assessment.
+
+Chapter 18 develops the next stage: multi-step forecast-error distributions, interval calibration and rigorous comparisons of dependent forecast losses.
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis.** Begin with a question and information set; examine provenance and plots; choose a transformation and chronological split; test plausible stationarity and dependence assumptions; specify a small number of interpretable candidates; estimate parameters; check causality, invertibility, fit and residuals; score genuinely held-out forecasts against a benchmark; revise only on evidence and re-test without leakage. **The best in-sample model, the best-diagnosed model, and the best forecasting model need not coincide.**
+
+:::

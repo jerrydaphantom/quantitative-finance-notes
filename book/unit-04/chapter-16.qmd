@@ -1,0 +1,1527 @@
+---
+title: "Chapter 16 — Foundations of Time-Series Analysis"
+number-sections: false
+---
+
+<span id="chap-time-series-foundations"></span>
+
+**Motivation.** Unit III studied stochastic processes as mathematical objects. We now use those foundations to learn from a single observed trajectory and forecast future observations. Temporal dependence changes both prediction and statistical inference: a long series need not contain as much independent information as its length suggests.
+
+**Scope.** We develop stationarity, autocovariance, innovations, lag operators and autoregressive models, then derive partial autocorrelation, Yule–Walker equations and sample ACF diagnostics. These foundations prepare us for the richer models of Chapter 17 and chronological evaluation in Chapter 18.
+
+| **Section** | **Topic and principal goals** |
+| --- | --- |
+| 16.1 | Time-series data and conditional forecasts. |
+| 16.2 | Strict and weak stationarity. |
+| 16.3 | Autocovariance and autocorrelation. |
+| 16.4 | White noise, innovations and differencing. |
+| 16.5 | Lag operators and stationary linear processes. |
+| 16.6 | AR(1): construction, moments and forecasts. |
+| 16.7 | Partial autocorrelation and Yule–Walker equations. |
+| 16.8 | Sample ACF, inference and ergodicity. |
+| 16.9 | Practical diagnostics and point-in-time validation. |
+
+: {tbl-colwidths="[15,85]"}
+
+**Notation and conventions.** Write $X_t$ for a random observation and $x_t$ for its realised value, $T$ for sample length and $h$ for a lag or forecast horizon. The filtration $\mathcal F_t$ describes available information; $L$ denotes the lag operator, $\Delta=1-L$, $\gamma$ the autocovariance, $\rho$ the ACF and $\alpha$ the PACF. In this unit $\phi$ denotes an autoregressive coefficient; characteristic functions retain the notation $\varphi_X$ of Appendix [C](../appendices/appendix-c.qmd#app-asymptotics). The Gaussian notation $N(\mu,v)$ uses variance $v$.
+
+## 16.1 Time-series data, dependence and forecasting {#sec-ts-intro}
+
+::: {.semantic-box .qf-definition #def-ch16-series}
+
+**Definition 16.1.1 — Time series.**
+
+A time series is a collection $(X_t)_{t\in\mathbb Z}$ of random variables indexed by observation time. One-sided index sets may also be used, for example for a random walk with a specified initial state.
+
+:::
+
+ A dataset $x_1,\ldots,x_T$ represents one realisation, not $T$ independent experiments by default. Financial examples include daily log returns, hourly order flow, intraday volatility estimates, and monthly inflation. Time ordering matters: dependence between $X_t$ and $X_{t-1}$ can invalidate the independent-observation variance formulas used in elementary regression.
+
+### 16.1.1 Trend, seasonality and serial dependence
+
+A deterministic trend appears when the mean varies with time, such as $X_t=at+\varepsilon_t$. Seasonality can induce a periodically changing mean or covariance structure, as in $X_t=a\sin(2\pi t/m)+\varepsilon_t$. Serial dependence can exist with constant mean and variance; a stationary AR(1) model will provide our first example. These features are conceptually distinct: removing a trend need not remove dependence or volatility clustering.
+
+### 16.1.2 Forecasting as conditional projection
+
+The conditional projection theorem (Theorem [14.1.9](../unit-03/chapter-14.qmd#res-ch14-projection)) gives the natural prediction target for a time series. We recall its argument in forecasting notation.
+
+::: {.semantic-box .qf-result #res-ch16-forecast}
+
+**Proposition 16.1.2 — Optimal squared-error forecast.**
+
+Let $\mathcal F_T=\sigma(X_s:s\le T)$ and suppose $X_{T+h}\in L^2$. Under squared-error loss, the optimal square-integrable $\mathcal F_T$-measurable forecast is, uniquely up to almost-sure equality,
+
+<span id="eq-ts-forecast-projection"></span>
+
+$$
+\widehat X_{T+h\mid T}=\mathbb{E}[X_{T+h}\mid\mathcal F_T].\tag{16.1}
+$$
+
+:::
+
+**Proof.** 
+Write $m=\mathbb{E}[X_{T+h}\mid\mathcal F_T]$ and let $g\in L^2(\mathcal F_T)$ be any candidate forecast. Expanding the square yields
+
+$$
+\begin{aligned}
+ \mathbb{E}[(X_{T+h}-g)^2]
+ &=\mathbb{E}[(X_{T+h}-m)^2]+\mathbb{E}[(m-g)^2]\\
+ &\qquad+2\mathbb{E}[(X_{T+h}-m)(m-g)].
+\end{aligned}
+$$
+
+The cross term vanishes: the pull-out and tower properties of conditional expectation give
+
+$$
+\mathbb{E}[(X_{T+h}-m)(m-g)]
+ =\mathbb{E}[(m-g)\mathbb{E}[X_{T+h}-m\mid\mathcal F_T]]=0.
+$$
+
+Hence the smallest risk is attained at $g=m$, uniquely up to almost-sure equality.
+
+∎
+
+The pull-out property and tower property used here were proved in Chapter [14](../unit-03/chapter-14.qmd#chap-martingales). *Optimality depends on the loss*: under absolute loss a conditional median, not necessarily the mean, is optimal.
+
+## 16.2 Strict and weak stationarity {#sec-ts-stationarity}
+
+Strict stationarity was introduced for discrete-time Markov chains in Definition [11.3.2](../unit-03/chapter-11.qmd#def-ch11-strictstationarity). Here it applies to arbitrary time series; a weaker moment-based condition will be sufficient for many linear models.
+
+### 16.2.1 Strict stationarity
+
+::: {.semantic-box .qf-definition #def-ch16-strict}
+
+**Definition 16.2.1 — Strict stationarity.**
+
+The process $(X_t)_{t\in\mathbb Z}$ is *strictly stationary* if for every $n\ge1$, every $t_1,\ldots,t_n\in\mathbb Z$, and every integer shift $h$,
+
+<span id="eq-ts-strict"></span>
+
+$$
+(X_{t_1},\ldots,X_{t_n})\overset d=(X_{t_1+h},\ldots,X_{t_n+h}).\tag{16.2}
+$$
+
+Thus *all* finite-dimensional distributions are invariant under a common shift of their time indices.
+
+:::
+
+An IID sequence is strictly stationary. Finite moments are *not* required. For example, IID standard Cauchy variables form a strictly stationary process despite having no ordinary expectation or variance.
+
+::: {.semantic-box .qf-example #ex-ch16-cauchy}
+
+**Example 16.2.1 — Strict stationarity without finite moments.**
+
+A standard Cauchy variable has density $f(x)=1/[\pi(1+x^2)]$. The positive part of its expectation diverges:
+
+$$
+\mathbb{E}[X^+]=\frac1\pi\int_0^\infty\frac{x}{1+x^2}\,dx
+ =\frac1{2\pi}\lim_{R\to\infty}\log(1+R^2)=\infty.
+$$
+
+By symmetry $\mathbb{E}[X^-]=\infty$, so $\mathbb{E} X$ is undefined; a symmetric principal-value integral of zero is not an expectation. Its second moment is also infinite:
+
+$$
+\mathbb{E}[X^2]=\frac2\pi\lim_{R\to\infty}\int_0^R\frac{x^2}{1+x^2}\,dx
+ =\frac2\pi\lim_{R\to\infty}(R-\arctan R)=\infty.
+$$
+
+Thus strict stationarity alone does not entail existence of the first two moments.
+
+:::
+
+### 16.2.2 Weak or covariance stationarity
+
+::: {.semantic-box .qf-definition #def-ch16-weak}
+
+**Definition 16.2.2 — Weak stationarity.**
+
+A process $(X_t)$ is *weakly stationary* if all $X_t\in L^2$, its mean $\mathbb{E} X_t=\mu$ is constant, and
+
+<span id="eq-ts-weak"></span>
+
+$$
+\operatorname{Cov}(X_t,X_s)=\gamma(t-s)\tag{16.3}
+$$
+
+for some function $\gamma:\mathbb Z\to\mathbb R$. In particular, $\operatorname{Var}(X_t)=\gamma(0)$ is constant.
+
+:::
+
+Weak stationarity does not imply temporal independence. It constrains only means and covariances.
+
+::: {.semantic-box .qf-result #res-ch16-strict-weak}
+
+**Proposition 16.2.3 — Strict stationarity with finite second moments.**
+
+Every strictly stationary process with finite second moments is weakly stationary.
+
+:::
+
+**Proof.** 
+If a strictly stationary process has finite second moments, then $X_t\overset d=X_0$ implies $\mathbb{E} X_t=\mu$ and constant variance. Joint stationarity also implies
+
+$$
+(X_t,X_s)\overset d=(X_{t-s},X_0),\qquad
+ \operatorname{Cov}(X_t,X_s)=\gamma(t-s),
+$$
+
+where $\gamma(h)=\operatorname{Cov}(X_h,X_0)$. Therefore the process is weakly stationary.
+
+∎
+
+::: {.semantic-box .qf-example #ex-ch16-weak-only}
+
+**Example 16.2.2 — Weak stationarity without strict stationarity.**
+
+Let the $X_t$ be independent and centred, with variance one at all times. At even indices take values $\pm1$ with probabilities $1/2$ each. At odd indices take values $\pm\sqrt2$ with probabilities $1/4$ each and $0$ with probability $1/2$. Then $\gamma(0)=1$ and $\gamma(h)=0$ for $h\ne0$, so the process is weakly stationary. Its one-dimensional distributions change with parity, however, so it is not strictly stationary.
+
+:::
+
+### 16.2.3 Gaussian processes and stationarity
+
+::: {.semantic-box .qf-result #thm-ch16-gaussian-stationarity}
+
+**Theorem 16.2.4 — Gaussian stationarity equivalence.**
+
+ A Gaussian process (one whose every finite-dimensional distribution is jointly Gaussian) is strictly stationary if and only if it is weakly stationary.
+
+:::
+
+**Proof.** 
+*Strict $\Rightarrow$ weak.* Gaussian random variables have finite moments, so the preceding strict-to-weak argument applies.
+
+*Weak $\Rightarrow$ strict.* For arbitrary $t_1,\ldots,t_n$ and shift $h$, consider the jointly Gaussian vectors
+
+$$
+U=(X_{t_1},\ldots,X_{t_n})^\top,\qquad
+ V=(X_{t_1+h},\ldots,X_{t_n+h})^\top.
+$$
+
+Both have mean $\mu\mathbf1$. Their $(i,j)$ covariance entries agree because
+
+$$
+\operatorname{Cov}(X_{t_i+h},X_{t_j+h})
+ =\gamma((t_i+h)-(t_j+h))=\gamma(t_i-t_j).
+$$
+
+Since the joint Gaussian law is determined by its mean and covariance matrix (including the possibly singular case), $U\overset d=V$. This holds for all finite time collections and shifts, proving strict stationarity.
+
+∎
+
+::: {.semantic-box .qf-example #ex-ch16-brownian}
+
+**Example 16.2.3 — Stationary increments are not stationary levels.**
+
+Standard Brownian motion satisfies $B_t\sim N(0,t)$, so its variance changes with $t$ and it is not stationary. Yet $B_{t+h}-B_t\sim N(0,h)$ independently of the time origin $t$: the *increments* are stationary. Its integer-time sampling is a nonstationary Gaussian random walk, while first differences are IID $N(0,1)$.
+
+:::
+
+## 16.3 Autocovariance, autocorrelation and positive definiteness {#sec-ts-acf}
+
+The moment-based stationarity condition gives a covariance that depends only on lag. This allows us to describe linear serial dependence with a single sequence.
+
+::: {.semantic-box .qf-definition #def-ch16-acf}
+
+**Definition 16.3.1 — Autocovariance and autocorrelation.**
+
+For weakly stationary $(X_t)$, define the *autocovariance* and *autocorrelation* functions:
+
+<span id="eq-ts-acf"></span>
+
+$$
+\gamma(h)=\operatorname{Cov}(X_t,X_{t-h}),\qquad
+ \rho(h)=\frac{\gamma(h)}{\gamma(0)}\tag{16.4}
+$$
+
+where the ACF is defined when $\gamma(0)>0$.
+
+:::
+
+Covariance symmetry and stationarity give $\gamma(-h)=\gamma(h)$, hence $\rho(-h)=\rho(h)$. Moreover, $\rho(0)=1$ and Cauchy–Schwarz gives $|\rho(h)|\le1$.
+
+### 16.3.1 Toeplitz covariance matrices and positive semidefiniteness
+
+Stationarity gives a particularly structured covariance matrix: pairs of observations separated by the same lag have the same covariance. This structure will be used in partial autocorrelation and the Yule–Walker equations.
+
+::: {.semantic-box .qf-definition #def-ch16-toeplitz}
+
+**Definition 16.3.2 — Toeplitz matrix.**
+
+A matrix $A\in\mathbb{R}^{m\times n}$ is Toeplitz if its entries are constant along each diagonal parallel to the main diagonal, that is, $A_{ij}=a_{i-j}$ for some sequence $(a_k)$. Opposite diagonals need not agree; a square Toeplitz matrix is symmetric precisely when $a_{-k}=a_k$ for every lag represented in the matrix.
+
+:::
+
+For consecutive observations of a real weakly stationary process, the entry $\operatorname{Cov}(X_i,X_j)=\gamma(i-j)$ depends only on the lag. Since $\gamma(-h)=\gamma(h)$, the resulting matrix is both Toeplitz and symmetric (Figure [16.1](#fig-ch16-toeplitz)). This is a second-moment property, not a claim of time reversibility of the entire process.
+
+<span id="fig-ch16-toeplitz"></span>
+
+![](figures/figure_16.1_toeplitz.png){fig-alt="Figure 16.1 — toeplitz"}
+
+**Figure 16.1.** Constant diagonals in a general Toeplitz matrix (left) and a stationary covariance matrix $\Gamma_4$ (right). The latter has matching opposite diagonals because $\gamma(-h)=\gamma(h)$.
+
+::: {.semantic-box .qf-result #res-ch16-psd}
+
+**Proposition 16.3.3 — Positive semidefiniteness of stationary covariance matrices.**
+
+Every finite Toeplitz matrix $\Gamma_n=(\gamma(i-j))_{i,j=1}^n$ arising from a weakly stationary process is positive semidefinite.
+
+:::
+
+**Proof.** 
+The covariance matrix for $X_1,\ldots,X_n$ is Toeplitz:
+
+$$
+\Gamma_n=\begin{pmatrix}
+ \gamma(0)&\gamma(1)&\cdots&\gamma(n-1)\\
+ \gamma(1)&\gamma(0)&\cdots&\gamma(n-2)\\
+ \vdots&\vdots&\ddots&\vdots\\
+ \gamma(n-1)&\gamma(n-2)&\cdots&\gamma(0)
+ \end{pmatrix}.
+$$
+
+For every $a\in\mathbb{R}^n$,
+
+$$
+a^\top\Gamma_na=\operatorname{Var}\left(\sum_{j=1}^n a_jX_j\right)\ge0.
+$$
+
+Thus every admissible stationary autocovariance sequence generates positive-semidefinite Toeplitz matrices. A sequence with each $|\rho(h)|\le1$ need not satisfy this stronger requirement.
+
+∎
+
+::: {.semantic-box .qf-example #ex-ch16-invalid-acf}
+
+**Example 16.3.1 — An inadmissible correlation sequence.**
+
+For example, $\rho(1)=0.9$ and $\rho(2)=-0.9$ produce the putative three-by-three correlation matrix
+
+$$
+R=\begin{pmatrix}1&0.9&-0.9\\0.9&1&0.9\\-0.9&0.9&1\end{pmatrix},\qquad
+ \det R=1-3(0.9)^2+2(0.9)^2(-0.9)=-2.888<0.
+$$
+
+It cannot be a covariance matrix, proving the proposed correlations are impossible.
+
+:::
+
+### 16.3.2 Zero ACF need not imply independence
+
+::: {.semantic-box .qf-example #ex-ch16-zero-acf}
+
+**Example 16.3.2 — Uncorrelated but dependent observations.**
+
+Let $\eta_t\overset{\mathrm{iid}}\sim N(0,1)$ and define $X_t=\eta_t\eta_{t-1}$. Independence gives $\mathbb{E} X_t=0$ and
+
+$$
+\operatorname{Var}(X_t)=\mathbb{E}[\eta_t^2]\mathbb{E}[\eta_{t-1}^2]=1.
+$$
+
+For lag one,
+
+$$
+\operatorname{Cov}(X_t,X_{t-1})=\mathbb{E}[\eta_t\eta_{t-1}^2\eta_{t-2}]=0.
+$$
+
+For $|h|\ge2$, the corresponding innovation sets are disjoint and independent, so $\gamma(h)=0$. Yet
+
+$$
+\mathbb{E}[X_t^2X_{t-1}^2]
+ =\mathbb{E}[\eta_t^2]\mathbb{E}[\eta_{t-1}^4]\mathbb{E}[\eta_{t-2}^2]=3
+ \ne\mathbb{E}[X_t^2]\mathbb{E}[X_{t-1}^2]=1.
+$$
+
+Thus neighbouring observations are *dependent*, even though all their nonzero-lag correlations vanish. This is a useful precursor to nonlinear dependence and conditional volatility models.
+
+:::
+
+## 16.4 White noise, martingale differences and integrated processes {#sec-ts-whitenoise}
+
+A zero ACF is weaker than independence. We now distinguish second-order noise assumptions from the conditional-mean restriction needed for forecasting.
+
+### 16.4.1 White noise and innovations
+
+::: {.semantic-box .qf-definition #def-ch16-wn}
+
+**Definition 16.4.1 — Weak white noise.**
+
+A weak white-noise process $\varepsilon_t\sim WN(0,\sigma^2)$ has zero mean, finite constant variance $\sigma^2>0$, and $\operatorname{Cov}(\varepsilon_t,\varepsilon_s)=0$ whenever $t\ne s$.
+
+:::
+
+Its ACF is one at lag zero and zero elsewhere. White noise is not necessarily IID; the product process $\eta_t\eta_{t-1}$ above is a counterexample. Jointly Gaussian white noise *is* independent across distinct times because zero covariance implies independence in a jointly Gaussian vector.
+
+::: {.semantic-box .qf-definition #def-ch16-innovation}
+
+**Definition 16.4.2 — Innovation.**
+
+For an integrable adapted process relative to a filtration $(\mathcal F_t)$, define the one-step-ahead innovation by
+
+<span id="eq-ts-innovation"></span>
+
+$$
+\varepsilon_t=X_t-\mathbb{E}[X_t\mid\mathcal F_{t-1}].\tag{16.5}
+$$
+
+It is the newly revealed, unpredictable part of $X_t$.
+
+:::
+
+By linearity and the fact that a measurable conditional expectation is unchanged by conditioning again,
+
+$$
+\mathbb{E}[\varepsilon_t\mid\mathcal F_{t-1}]=0.
+$$
+
+Thus the innovation is a martingale difference (assuming integrability). With finite second moments, martingale differences are temporally uncorrelated (Proposition [14.3.3](../unit-03/chapter-14.qmd#res-ch14-orthogonality)); they need not be independent or Gaussian. In a correctly specified causal AR(1) with independent centred driving noise, its driving $\varepsilon_t$ is exactly the one-step innovation.
+
+### 16.4.2 Random walks and differencing
+
+Take $X_0=0$ and $X_t=X_{t-1}+\varepsilon_t$ for $t\ge1$, where $\varepsilon_t$ are IID centred innovations with variance $\sigma^2>0$. Then
+
+$$
+X_t=\sum_{j=1}^t\varepsilon_j,\quad \mathbb{E} X_t=0,\quad
+ \operatorname{Var}(X_t)=t\sigma^2,\quad
+ \operatorname{Cov}(X_s,X_t)=\sigma^2\min(s,t).
+$$
+
+The growing variance proves nonstationarity, even though the changes are stationary. Define $LX_t=X_{t-1}$ and $\Delta X_t=(1-L)X_t=X_t-X_{t-1}$; then $\Delta X_t=\varepsilon_t$ is stationary.
+
+::: {.semantic-box .qf-definition #def-ch16-integrated}
+
+**Definition 16.4.3 — Integration order.**
+
+The symbol $I(d)$ is an *integration-order classification*, not a probability distribution. In the conventional ARIMA setting, an $I(d)$ process becomes an $I(0)$ (stationary short-memory) process after $d$ differences, whereas fewer differences do not suffice. Thus a standard random walk is $I(1)$, and its first difference is $I(0)$. We write “$X_t$ is $I(1)$”, not $X_t\sim I(1)$.
+
+:::
+
+<span id="fig-ch16-random-walk-variance"></span>
+
+![](figures/figure_16.2_random_walk_variance.png){fig-alt="Figure 16.2 — random walk variance"}
+
+**Figure 16.2.** Variance of random-walk levels versus their first differences, normalised by the innovation variance. The level variance grows linearly while differencing removes this stochastic trend.
+
+Figure [16.2](#fig-ch16-random-walk-variance) illustrates this contrast. For example, $(1-L)^2X_t=\varepsilon_t$ describes a standard $I(2)$ construction. Differencing is not a universal remedy for nonstationarity: structural breaks, trends, regime shifts and evolving variance require additional care. For financial prices, changes or log returns $r_t=\log P_t-\log P_{t-1}$ are often more interpretable than arbitrary transformed levels; a cointegrated spread is one reason *not* to difference reflexively.
+
+## 16.5 Lag operators and stationary linear processes {#sec-ts-lag}
+
+Lag notation converts recursions into filters. Before using formal polynomial inverses in Chapter 17, we establish when their infinite sums are legitimate random variables.
+
+### 16.5.1 Lag-polynomial notation
+
+::: {.semantic-box .qf-definition #def-ch16-lag}
+
+**Definition 16.5.1 — Lag operator.**
+
+The lag (backshift) operator acts on a sequence by $LX_t=X_{t-1}$; then $L^kX_t=X_{t-k}$ and $\Delta=1-L$.
+
+:::
+
+ A centred AR(1) equation becomes
+
+$$
+X_t=\phi X_{t-1}+\varepsilon_t
+ \quad\Longleftrightarrow\quad (1-\phi L)X_t=\varepsilon_t.
+$$
+
+Here $\phi$ is an ordinary scalar *autoregressive coefficient*, while $L$ is an operator acting on sequences. For the intercept model $X_t=c+\phi X_{t-1}+\varepsilon_t$, the corresponding operator equation is $(1-\phi L)X_t=c+\varepsilon_t$. The second difference obeys $(1-L)^2X_t=X_t-2X_{t-1}+X_{t-2}$.
+
+### 16.5.2 The geometric inverse
+
+::: {.semantic-box .qf-result #res-ch16-geometric}
+
+**Proposition 16.5.2 — Causal geometric filter.**
+
+For finite-variance white noise and $|\phi|<1$, $X_t=\sum_{j\ge0}\phi^j\varepsilon_{t-j}$ converges in $L^2$ and defines a causal weakly stationary solution of $(1-\phi L)X_t=\varepsilon_t$.
+
+:::
+
+**Proof.** 
+Formally, $(1-\phi L)^{-1}=\sum_{j=0}^\infty\phi^jL^j$. To justify its action on finite-variance white noise, define $S_t^{(m)}=\sum_{j=0}^m\phi^j\varepsilon_{t-j}$. For $n>m$, orthogonality of distinct white-noise innovations gives
+
+$$
+\mathbb{E}[(S_t^{(n)}-S_t^{(m)})^2]
+ =\sigma^2\sum_{j=m+1}^n\phi^{2j}\longrightarrow0.
+$$
+
+Therefore the sums converge in $L^2$ to the causal stationary solution
+
+<span id="eq-ts-ar1-ma-infty"></span>
+
+$$
+\boxed{X_t=\sum_{j=0}^\infty\phi^j\varepsilon_{t-j},\qquad |\phi|<1.}\tag{16.6}
+$$
+
+Completeness of $L^2$ gives the limit. Shifting the sum shows that $X_t-\phi X_{t-1}=\varepsilon_t$ in $L^2$; its covariance depends only on the lag, by the calculation for general linear filters immediately below.
+
+∎
+
+One does not literally apply a scalar convergence condition $|\phi L|<1$ without specifying the function space or the meaning of the inverse.
+
+### 16.5.3 General linear processes
+
+::: {.semantic-box .qf-definition #def-ch16-linear}
+
+**Definition 16.5.3 — Causal linear process.**
+
+Let
+
+$$
+X_t=\mu+\sum_{j=0}^\infty\psi_j\varepsilon_{t-j},
+ \qquad \sum_{j=0}^\infty\psi_j^2<\infty.
+$$
+
+where the driving sequence is finite-variance white noise. 
+
+:::
+
+::: {.semantic-box .qf-result #res-ch16-linear}
+
+**Proposition 16.5.4 — Moments of a stationary linear process.**
+
+The series converges in $L^2$ and the resulting process is weakly stationary. Its mean, variance and autocovariance are
+
+<span id="eq-ts-linear-acf"></span>
+
+$$
+\mathbb{E} X_t=\mu,\qquad
+ \gamma(0)=\sigma^2\sum_{j=0}^\infty\psi_j^2,\qquad
+ \gamma(h)=\sigma^2\sum_{j=0}^\infty\psi_j\psi_{j+h}\quad(h\ge0).\tag{16.7}
+$$
+
+:::
+
+**Proof.** 
+The squared $L^2$ distance between two partial sums is $\sigma^2$ times the corresponding tail sum of $\psi_j^2$, which tends to zero. Expectations and covariances pass to the limit by Cauchy–Schwarz and $L^2$ convergence. Expand the covariance of $\sum_j\psi_j\varepsilon_{t-j}$ and $\sum_k\psi_k\varepsilon_{t-h-k}$; only the matching innovation times $j=h+k$ survive. Cauchy–Schwarz ensures absolute convergence of the coefficient sum. Since the result depends on lag only, weak stationarity follows.
+
+∎
+
+This connects model coefficients to observable time dependence.
+
+## 16.6 The AR(1) model: stationarity, mean reversion and prediction {#sec-ts-ar1}
+
+The simplest autoregression makes the next observation depend linearly on the previous one. We distinguish constructing a stationary solution from calculating its moments under a stationarity assumption.
+
+### 16.6.1 Definition and stationary construction
+
+::: {.semantic-box .qf-definition #def-ch16-ar1}
+
+**Definition 16.6.1 — AR(1) model.**
+
+Consider
+
+<span id="eq-ts-ar1"></span>
+
+$$
+X_t=c+\phi X_{t-1}+\varepsilon_t,\qquad
+ \mathbb{E}\varepsilon_t=0,\quad\operatorname{Var}(\varepsilon_t)=\sigma^2>0,\tag{16.8}
+$$
+
+with a two-sided IID innovation sequence and $\phi\in\mathbb{R}$ a scalar parameter, using the natural past-innovation filtration for a causal solution.
+
+:::
+
+First *assume* a causal weakly stationary solution exists; its constant mean $\mu$ must satisfy $\mu=c+\phi\mu$. For $\phi\ne1$ this forces $\mu=c/(1-\phi)$. The calculation establishes a necessary formula, not existence by itself.
+
+::: {.semantic-box .qf-result #res-ch16-ar1-exist}
+
+**Proposition 16.6.2 — Stationary causal AR(1) solution.**
+
+For $|\phi|<1$, the AR(1) model has a strictly stationary causal solution $X_t=\mu+\sum_{j\ge0}\phi^j\varepsilon_{t-j}$, with $\mu=c/(1-\phi)$.
+
+:::
+
+**Proof.** 
+Construct the solution by
+
+$$
+\boxed{X_t=\mu+\sum_{j=0}^\infty\phi^j\varepsilon_{t-j},\qquad
+ \mu=\frac{c}{1-\phi}.}
+$$
+
+The sum converges in $L^2$ by the previous section; shifting its index proves $X_t-\mu=\phi(X_{t-1}-\mu)+\varepsilon_t$. The joint law is shift invariant because the driving innovations are IID and the coefficients do not depend on $t$. Each truncated finite-dimensional vector is shift-invariant in law; its $L^2$ limit has the same shift-invariance by convergence in distribution. Thus the constructed solution is strictly stationary. Uniqueness among finite-variance stationary solutions on the same innovation space follows by iterating the recursion backwards $m$ steps: the remainder $\phi^m(X_{t-m}-\mu)$ tends to zero in $L^2$.
+
+∎
+
+### 16.6.2 Stationary moments and dependence
+
+::: {.semantic-box .qf-result #res-ch16-ar1-moments}
+
+**Proposition 16.6.3 — AR(1) mean and variance.**
+
+For the stationary causal solution with $|\phi|<1$, $\mathbb{E} X_t=c/(1-\phi)$ and $\operatorname{Var}(X_t)=\sigma^2/(1-\phi^2)$.
+
+:::
+
+**Proof.** 
+With $Y_t=X_t-\mu$, the centred recursion reads $Y_t=\phi Y_{t-1}+\varepsilon_t$. Past-state independence of the current innovation gives
+
+$$
+\operatorname{Var}(Y_t)=\phi^2\operatorname{Var}(Y_{t-1})+\sigma^2.
+$$
+
+Under stationarity, $\gamma(0)=\phi^2\gamma(0)+\sigma^2$, so
+
+<span id="eq-ts-ar1-moments"></span>
+
+$$
+\boxed{\mathbb{E} X_t=\frac{c}{1-\phi},\qquad
+ \operatorname{Var}(X_t)=\frac{\sigma^2}{1-\phi^2}\quad (|\phi|<1).}\tag{16.9}
+$$
+
+∎
+
+::: {.semantic-box .qf-result #res-ch16-ar1-acf}
+
+**Proposition 16.6.4 — AR(1) autocovariance and ACF.**
+
+The stationary AR(1) autocorrelation is $\rho(h)=\phi^{|h|}$ and the autocovariance is $\gamma(h)=\gamma(0)\rho(h)$.
+
+:::
+
+**Proof.** 
+For $h\ge1$, the innovation is orthogonal to $Y_{t-h}$, so
+
+$$
+\begin{aligned}
+ \gamma(h)&=\operatorname{Cov}(\phi Y_{t-1}+\varepsilon_t,Y_{t-h})
+ =\phi\gamma(h-1).
+\end{aligned}
+$$
+
+Iteration and symmetry yield
+
+<span id="eq-ts-ar1-acf"></span>
+
+$$
+\boxed{\gamma(h)=\frac{\sigma^2\phi^{|h|}}{1-\phi^2},\qquad
+ \rho(h)=\phi^{|h|}.}\tag{16.10}
+$$
+
+∎
+
+For $\phi>0$, the ACF decays monotonically; for $\phi<0$, it alternates in sign. The process can mean-revert with a *negative* coefficient: the expected deviations overshoot and change sign rather than moving monotonically toward equilibrium.
+
+### 16.6.3 Mean reversion and initial conditions
+
+Iterating the recursion and taking conditional expectations (as shown in the multi-step forecast below) gives, for $h\ge0$,
+
+<span id="eq-ts-ar1-condmean"></span>
+
+$$
+\boxed{\mathbb{E}[X_{t+h}\mid\mathcal F_t]-\mu
+=\phi^h(X_t-\mu).}\tag{16.11}
+$$
+
+If $0<\phi<1$, the interpolated half-life of the expected deviation is $h_{1/2}=\log(1/2)/\log\phi$ periods. When $-1<\phi<0$, its *magnitude* decays at rate $|\phi|^h$ and its sign alternates.
+
+::: {.semantic-box .qf-example #ex-ch16-alternating}
+
+**Example 16.6.1 — Alternating mean reversion.**
+
+For $X_t=2-0.6X_{t-1}+\varepsilon_t$ with $\varepsilon_t\overset{\mathrm{iid}}\sim N(0,4)$, the stationary mean is $\mu=2/1.6=1.25$, the stationary variance is $4/(1-0.36)=6.25$, and
+
+$$
+\mathbb{E}[X_{t+h}-1.25\mid X_t]=(-0.6)^h(X_t-1.25).
+$$
+
+At two steps the expected deviation is $(-0.6)^2(X_t-1.25)=0.36(X_t-1.25)$: its sign is positive again, while its magnitude is smaller than the initial deviation.
+
+:::
+
+**Fixed initial state.** If $X_0=x_0$ is fixed, iterating the recursion yields
+
+$$
+X_t-\mu=\phi^t(x_0-\mu)+\sum_{j=0}^{t-1}\phi^j\varepsilon_{t-j}.
+$$
+
+Therefore
+
+$$
+\mathbb{E} X_t=\mu+\phi^t(x_0-\mu),\qquad
+ \operatorname{Var}(X_t)=\sigma^2\frac{1-\phi^{2t}}{1-\phi^2}.
+$$
+
+These generally depend on time, so fixed initialisation does not create exact stationarity. For $|\phi|<1$, both quantities converge to their stationary values. For Gaussian innovations, the marginal law converges to $N(\mu,\sigma^2/(1-\phi^2))$.
+
+### 16.6.4 What if $|\phi|\ge1$?
+
+If $\phi=1$ with zero drift, the recursion is a random walk and its variance grows linearly; $\phi=-1$ gives a unit-magnitude alternating recursion whose variance likewise grows linearly under nondegenerate independent innovations. If $|\phi|>1$, a fixed-initial-state forward recursion has
+
+$$
+\operatorname{Var}(X_t)=\sigma^2\sum_{j=0}^{t-1}\phi^{2j}
+ =\sigma^2\frac{\phi^{2t}-1}{\phi^2-1},
+$$
+
+which grows exponentially. There is no finite-variance causal stationary solution driven by independent innovations when $|\phi|\ge1$: the variance identity $\gamma(0)=\phi^2\gamma(0)+\sigma^2$ would force $(1-\phi^2)\gamma(0)=\sigma^2>0$, an impossibility.
+
+For mathematical completeness, a *noncausal* stationary solution does exist for $|\phi|>1$:
+
+$$
+X_t-\mu=-\sum_{j=1}^\infty\phi^{-j}\varepsilon_{t+j}.
+$$
+
+This depends on *future* innovations, so the process is not adapted to the filtration generated by past and present innovations, and those innovations do not have the usual one-step-ahead prediction-error interpretation. Causal and noncausal representations must therefore be distinguished.
+
+### 16.6.5 Multi-step forecasts and forecast uncertainty
+
+::: {.semantic-box .qf-result #res-ch16-ar1-forecast}
+
+**Proposition 16.6.5 — AR(1) multi-step forecast.**
+
+For the causal AR(1) model with $|\phi|<1$ and IID innovations, the $h$-step conditional mean is $\mu+\phi^h(X_T-\mu)$ and its conditional forecast-error variance is $\sigma^2\sum_{j=0}^{h-1}\phi^{2j}$, for $h\ge1$.
+
+:::
+
+**Proof.** 
+Iterating the centred recursion forward $h$ steps,
+
+$$
+X_{T+h}=\mu+\phi^h(X_T-\mu)
+ +\sum_{j=0}^{h-1}\phi^j\varepsilon_{T+h-j}.
+$$
+
+Future IID innovations have conditional mean zero given $\mathcal F_T$, so
+
+<span id="eq-ts-ar1-forecast"></span>
+
+$$
+\boxed{\widehat X_{T+h\mid T}
+ =\mathbb{E}[X_{T+h}\mid\mathcal F_T]
+ =\mu+\phi^h(X_T-\mu).}\tag{16.12}
+$$
+
+The $L^2$ projection argument in §[16.1](#sec-ts-intro) proves that this conditional mean uniquely minimises squared forecast error among all square-integrable forecasts using $\mathcal F_T$. It need not optimise absolute error or asymmetric trading objectives. The future innovations are mutually independent and independent of $\mathcal F_T$, so their conditional cross-covariances vanish. The conditional forecast-error variance is
+
+<span id="eq-ts-ar1-forecast-variance"></span>
+
+$$
+\boxed{\operatorname{Var}(X_{T+h}-\widehat X_{T+h\mid T}\mid\mathcal F_T)
+ =\sigma^2\sum_{j=0}^{h-1}\phi^{2j}
+ =\sigma^2\frac{1-\phi^{2h}}{1-\phi^2}.}\tag{16.13}
+$$
+
+∎
+
+It approaches the unconditional stationary variance as $h\to\infty$; the forecast itself approaches $\mu$. This is a model-conditional theoretical optimum assuming correct parameters, not a guarantee of out-of-sample performance.
+
+## 16.7 Partial autocorrelation and Yule–Walker equations {#sec-ts-pacf}
+
+### 16.7.1 Intervening observations and the meaning of partial correlation
+
+A stationary AR(1) process has $\rho(h)=\phi^{|h|}$ at every lag if $\phi\ne0$, even though its next observation depends directly on only the most recent state. For example, $X_{t-3}$ can be correlated with $X_t$ through the intervening observations $X_{t-2}$ and $X_{t-1}$. The ordinary ACF does not remove this indirect linear association.
+
+For a lag $h\ge2$, the *intervening observations* are precisely
+
+$$
+X_{t-1},X_{t-2},\ldots,X_{t-h+1}.
+$$
+
+They lie strictly between the two endpoints $X_t$ and $X_{t-h}$. To measure the remaining linear association between the endpoints, remove from *each* endpoint its best linear prediction using those *same* intervening variables, then correlate the resulting residuals.
+
+More formally, put $Y_t=X_t-\mu$, assume finite second moments, and write
+
+$$
+\mathcal L_h=\operatorname{span}\{Y_{t-1},\ldots,Y_{t-h+1}\}
+ \quad (h\ge2).
+$$
+
+The best linear predictor of $Y_t$ from $\mathcal L_h$ is the $L^2$-orthogonal projection $\Pi_{\mathcal L_h}Y_t$, i.e. the linear combination minimising mean squared error. Define
+
+$$
+R_t=Y_t-\Pi_{\mathcal L_h}Y_t,
+ \qquad
+ R_{t-h}=Y_{t-h}-\Pi_{\mathcal L_h}Y_{t-h}.
+$$
+
+::: {.semantic-box .qf-definition #def-ch16-pacf}
+
+**Definition 16.7.1 — Partial autocorrelation.**
+
+When both residual variances are positive, the partial autocorrelation function (PACF) is
+
+<span id="eq-ts-pacf-def"></span>
+
+$$
+\alpha(h)=\operatorname{Corr}(R_t,R_{t-h}),\quad h\ge2,\qquad
+ \alpha(1)=\rho(1).\tag{16.14}
+$$
+
+:::
+
+This is a *partial linear* association. A vanishing PACF need not imply conditional independence for non-Gaussian processes.
+
+### 16.7.2 Linear projection and the lag-two PACF
+
+The connection is exactly the least-squares orthogonality principle from Unit I. For centred square-integrable $U,V$ with $\operatorname{Var}(V)>0$, choose $a$ to minimize
+
+$$
+J(a)=\mathbb{E}[(U-aV)^2]
+ =\mathbb{E}[U^2]-2a\mathbb{E}[UV]+a^2\mathbb{E}[V^2].
+$$
+
+Differentiating yields
+
+$$
+J'(a)=-2\mathbb{E}[UV]+2a\mathbb{E}[V^2]=0,
+ \qquad
+ \boxed{a^*=\frac{\operatorname{Cov}(U,V)}{\operatorname{Var}(V)}.}
+$$
+
+The residual $R=U-a^*V$ satisfies
+
+$$
+\mathbb{E}[RV]=\mathbb{E}[UV]-a^*\mathbb{E}[V^2]=0.
+$$
+
+In the Hilbert space $L^2$, the inner product is $\langle U,V\rangle=\mathbb{E}[UV]$. Thus the residual is *orthogonal* to the predictor $V$. With several predictors, the best linear projection residual is orthogonal to *each* included predictor. This is the population counterpart of $X^\top(y-X\widehat\beta)=0$ in ordinary least squares.
+
+For a weakly stationary process, the coefficient in the best linear projection of $Y_t$ onto $Y_{t-1}$ is
+
+$$
+\frac{\operatorname{Cov}(Y_t,Y_{t-1})}{\operatorname{Var}(Y_{t-1})}
+ =\frac{\gamma(1)}{\gamma(0)}=\rho(1).
+$$
+
+By covariance symmetry and stationarity, projecting $Y_{t-2}$ onto $Y_{t-1}$ gives the same coefficient. *This is why both single-predictor projections in the next calculation have coefficient $\rho(1)$; it is not an unexplained assumption.*
+
+::: {.semantic-box .qf-result #res-ch16-pacf2}
+
+**Proposition 16.7.2 — Lag-two partial autocorrelation.**
+
+If $\gamma(0)>0$ and $|\rho(1)|<1$, then $\alpha(2)=(\rho(2)-\rho(1)^2)/(1-\rho(1)^2)$.
+
+:::
+
+**Proof.** 
+Let $\rho_1=\rho(1)$ and $\rho_2=\rho(2)$, and assume $\gamma(0)>0$ and $|\rho_1|<1$. No normalisation to variance one is necessary. Project both endpoints onto the intervening observation $Y_{t-1}$:
+
+$$
+R_t=Y_t-\rho_1Y_{t-1},\qquad
+ R_{t-2}=Y_{t-2}-\rho_1Y_{t-1}.
+$$
+
+Expanding the covariance by bilinearity and using $\gamma(-1)=\gamma(1)$ gives
+
+$$
+\begin{aligned}\operatorname{Cov}(R_t,R_{t-2})
+ &=\gamma(2)-\rho_1\gamma(1)-\rho_1\gamma(1)+\rho_1^2\gamma(0)\\
+ &=\gamma(0)(\rho_2-\rho_1^2).\end{aligned}
+$$
+
+Likewise,
+
+$$
+\operatorname{Var}(R_t)=\operatorname{Var}(R_{t-2})
+ =\gamma(0)(1-\rho_1^2).
+$$
+
+Therefore,
+
+<span id="eq-ts-pacf2"></span>
+
+$$
+\boxed{\alpha(2)=\frac{\rho(2)-\rho(1)^2}{1-\rho(1)^2}.}\tag{16.15}
+$$
+
+∎
+
+For a causal stationary AR(1), $\rho(1)=\phi$ and $\rho(2)=\phi^2$, so $\alpha(2)=0$.
+
+In fact, $Y_t=\phi Y_{t-1}+\varepsilon_t$, with $\varepsilon_t$ orthogonal to all past states. The linear projection of $Y_t$ onto *any* finite history containing $Y_{t-1}$ is already $\phi Y_{t-1}$. Additional older lags cannot improve this linear predictor. Thus
+
+<span id="eq-ts-ar1-pacf"></span>
+
+$$
+\boxed{\alpha(1)=\phi,\qquad \alpha(h)=0\quad(h\ge2).}\tag{16.16}
+$$
+
+The ACF of AR(1) decays geometrically; its PACF *cuts off* after lag one. Figure [16.3](#fig-ch16-acf-pacf) compares the two patterns.
+
+<span id="fig-ch16-acf-pacf"></span>
+
+![](figures/figure_16.3_acf_pacf.png){fig-alt="Figure 16.3 — acf pacf"}
+
+**Figure 16.3.** Population ACF and PACF of two stationary AR(1) models. The ACF decays geometrically (alternating for a negative coefficient), whereas the PACF vanishes beyond lag one.
+
+The lag-two calculation suggests a general connection between partial correlation and the coefficient of the final lag in a population regression. The coefficient equals a correlation here because stationarity makes the two endpoint residual variances equal.
+
+::: {.semantic-box .qf-result #res-ch16-pacf-regression}
+
+**Proposition 16.7.3 — PACF as a regression coefficient.**
+
+Let $Y_t=X_t-\mu$ be a centred weakly stationary process. For $h\ge1$, suppose the lag covariance matrix $\Gamma_h=(\gamma(i-j))_{i,j=1}^h$ is nonsingular (see Proposition [16.3.3](#res-ch16-psd)). In the population regression (best linear projection)
+
+$$
+Y_t=b_1Y_{t-1}+\cdots+b_hY_{t-h}+u_t,
+$$
+
+the last coefficient $b_h$ equals $\alpha(h)$.
+
+:::
+
+**Proof.** 
+For $h=1$, the scalar projection coefficient is $\gamma(1)/\gamma(0)=\alpha(1)$. For $h\ge2$, put
+
+$$
+W=(Y_{t-1},\ldots,Y_{t-h+1})^\top,
+ \qquad \mathcal L_h=\operatorname{span}\{Y_{t-1},\ldots,Y_{t-h+1}\}.
+$$
+
+The matrix $\Gamma_h$ is a covariance matrix, so nonsingularity makes it positive definite. Its principal submatrix $A=\mathbb{E}[WW^\top]$ is also positive definite. In particular, the residual $R_{t-h}$ has positive variance: otherwise $Y_{t-h}$ would be a linear combination of $W$ almost surely, contradicting positive definiteness of $\Gamma_h$.
+
+Apply the residual operator $I-\Pi_{\mathcal L_h}$ to the regression. The intervening regressors are annihilated, while $u_t$ is unchanged because it is orthogonal to every included regressor. Thus
+
+$$
+R_t=b_h R_{t-h}+u_t.
+$$
+
+Since $R_{t-h}$ is a linear combination of the included regressors, $\mathbb{E}[u_tR_{t-h}]=0$. Multiplying by $R_{t-h}$ and taking expectations yields
+
+$$
+b_h=\frac{\operatorname{Cov}(R_t,R_{t-h})}{\operatorname{Var}(R_{t-h})}.
+$$
+
+This is the population Frisch–Waugh–Lovell argument (Theorem [3.1.2](../unit-01/chapter-03.qmd#thm-ch3-fwl)). By Definition [16.7.1](#def-ch16-pacf), the correlation instead has denominator $\sqrt{\operatorname{Var}(R_t)\operatorname{Var}(R_{t-h})}$. We must therefore establish equality of the endpoint residual variances.
+
+Set $v=\mathbb{E}[WY_t]$. Weak stationarity gives
+
+$$
+A_{ij}=\gamma(i-j),\qquad
+ v=\begin{pmatrix}\gamma(1)\\\vdots\\\gamma(h-1)\end{pmatrix},\qquad
+ \mathbb{E}[WY_{t-h}]=\begin{pmatrix}\gamma(h-1)\\\vdots\\\gamma(1)\end{pmatrix}=Jv,
+$$
+
+where $J$ is the $(h-1)\times(h-1)$ reversal matrix, defined by $(Jx)_i=x_{h-i}$. For instance, when $h=4$,
+
+$$
+J=\begin{pmatrix}0&0&1\\0&1&0\\1&0&0\end{pmatrix},\qquad J^\top=J,\qquad J^2=I.
+$$
+
+By Definition [16.3.2](#def-ch16-toeplitz), $A$ is symmetric Toeplitz. Reversing both indices leaves the covariance matrix unchanged: $(JAJ)_{ij}=A_{h-i,h-j}=\gamma(j-i)=\gamma(i-j)$. Thus $JAJ=A$, and taking inverses gives $JA^{-1}J=A^{-1}$. Figure [16.4](#fig-ch16-pacf-reversal) illustrates the reversed covariance vectors.
+
+To find the best linear predictor of $Y_t$ from $W$, minimise
+
+$$
+\mathbb{E}[(Y_t-a^\top W)^2]=\gamma(0)-2a^\top v+a^\top Aa.
+$$
+
+The gradient is $-2v+2Aa$, so the unique minimiser is $a=A^{-1}v$. Substituting gives
+
+$$
+\begin{aligned}\operatorname{Var}(R_t)&=\gamma(0)-2v^\top A^{-1}v+v^\top A^{-1}AA^{-1}v\\
+ &=\gamma(0)-v^\top A^{-1}v.\end{aligned}
+$$
+
+The other endpoint has the same variance $\gamma(0)$ and the same regressor covariance matrix $A$, but covariance vector $Jv$. Its projection coefficient vector is $A^{-1}Jv$, and
+
+$$
+\begin{aligned}\operatorname{Var}(R_{t-h})&=\gamma(0)-(Jv)^\top A^{-1}(Jv)\\
+ &=\gamma(0)-v^\top JA^{-1}Jv\\
+ &=\gamma(0)-v^\top A^{-1}v=\operatorname{Var}(R_t).\end{aligned}
+$$
+
+Both residual variances are therefore positive and equal. Substitution into the partial-correlation definition proves $\alpha(h)=b_h$.
+
+∎
+
+<span id="fig-ch16-pacf-reversal"></span>
+
+![](figures/figure_16.4_pacf_reversal.png){fig-alt="Figure 16.4 — pacf reversal"}
+
+**Figure 16.4.** Reversal symmetry for lag four. With $W$ ordered from the most recent to the oldest intervening observation, the endpoint covariance vectors contain the same autocovariances in reverse order.
+
+::: {.semantic-box .qf-example #ex-ch16-pacf3}
+
+**Example 16.7.1 — Lag-three PACF of a stationary AR(1).**
+
+Let $\phi=0.6$ and normalise $\gamma(0)=1$. Then $\gamma(1)=0.6$, $\gamma(2)=0.36$ and $\gamma(3)=0.216$. With $W=(Y_{t-1},Y_{t-2})^\top$,
+
+$$
+A=\begin{pmatrix}1&0.6\\0.6&1\end{pmatrix},\quad
+ v=\begin{pmatrix}0.6\\0.36\end{pmatrix},\quad
+ Jv=\begin{pmatrix}0.36\\0.6\end{pmatrix}.
+$$
+
+Since $A^{-1}=\frac{1}{0.64}\begin{pmatrix}1&-0.6\\-0.6&1\end{pmatrix}$, the two projection coefficient vectors are
+
+$$
+A^{-1}v=\begin{pmatrix}0.6\\0\end{pmatrix},\qquad
+ A^{-1}Jv=\begin{pmatrix}0\\0.6\end{pmatrix}.
+$$
+
+Thus $R_t=Y_t-0.6Y_{t-1}$ and $R_{t-3}=Y_{t-3}-0.6Y_{t-2}$. Both residual variances equal $1-0.6^2=0.64$. Their covariance is
+
+$$
+\begin{aligned}\operatorname{Cov}(R_t,R_{t-3})&=\gamma(3)-2(0.6)\gamma(2)+0.36\gamma(1)\\
+ &=0.216-0.432+0.216=0.\end{aligned}
+$$
+
+Hence $\alpha(3)=0/0.64=0$. Equivalently, the full population regression on three lags has coefficients $(0.6,0,0)^\top$: the oldest lag adds no linear predictive information once the intervening lags are included.
+
+:::
+
+### 16.7.3 AR($p$) and the Yule–Walker equations
+
+::: {.semantic-box .qf-definition #def-ch16-arp}
+
+**Definition 16.7.4 — Autoregression of order $p$.**
+
+An autoregressive model of order $p$, abbreviated AR($p$), is
+
+$$
+X_t=c+\sum_{j=1}^p\phi_jX_{t-j}+\varepsilon_t.
+$$
+
+The order $p\ge1$ is an integer; the autoregressive coefficients $\phi_1,\ldots,\phi_p$ and intercept $c$ are *scalar constants*, not functions. The standard causal model takes innovations $\varepsilon_t$ to have zero mean and to be orthogonal to, often independent of, past states. AR(1) is the special case $p=1$; AR(2) uses $X_{t-1}$ and $X_{t-2}$.
+
+:::
+
+If a stationary mean $\mu$ exists, then
+
+$$
+\mu=c+\mu\sum_{j=1}^p\phi_j,
+ \qquad
+ \boxed{\mu=\frac{c}{1-\sum_{j=1}^p\phi_j}}
+$$
+
+when the denominator is nonzero. Centring $Y_t=X_t-\mu$ gives
+
+$$
+\boxed{Y_t=\sum_{j=1}^p\phi_jY_{t-j}+\varepsilon_t.}
+$$
+
+This mean equation is *necessary* if a stationary solution exists; existence requires additional root conditions on the autoregressive polynomial, to be developed in Chapter 17. In particular, requiring each $|\phi_j|<1$ is not the general criterion for AR($p$) stationarity.
+
+::: {.semantic-box .qf-result #res-ch16-yw}
+
+**Proposition 16.7.5 — Yule–Walker equations.**
+
+Let $Y_t=X_t-\mu$ be a centred weakly stationary AR($p$) satisfying $Y_t=\sum_{j=1}^p\phi_jY_{t-j}+\varepsilon_t$, with centred innovations orthogonal to all past states. Define the lag vector $Z_t=(Y_{t-1},\ldots,Y_{t-p})^\top$ and, as in Proposition [16.3.3](#res-ch16-psd),
+
+$$
+\Gamma_p=\mathbb{E}[Z_t Z_t^\top]=(\gamma(i-j))_{i,j=1}^p,
+$$
+
+$$
+\boldsymbol\gamma_p=(\gamma(1),\ldots,\gamma(p))^\top,
+ \qquad \boldsymbol\phi=(\phi_1,\ldots,\phi_p)^\top.
+$$
+
+Then $\gamma(k)=\sum_{j=1}^p\phi_j\gamma(k-j)$ for every $k\ge1$, and
+
+$$
+\Gamma_p\boldsymbol\phi=\boldsymbol\gamma_p.
+$$
+
+If $\Gamma_p$ is nonsingular, the unique coefficient vector is $\boldsymbol\phi=\Gamma_p^{-1}\boldsymbol\gamma_p$.
+
+:::
+
+**Proof.** 
+Under the stated assumptions, multiply
+
+$$
+Y_t=\sum_{j=1}^p\phi_jY_{t-j}+\varepsilon_t
+$$
+
+by $Y_{t-k}$ and take expectations for an integer $k\ge1$:
+
+$$
+\begin{aligned}\mathbb{E}[Y_tY_{t-k}]
+ &=\sum_{j=1}^p\phi_j\mathbb{E}[Y_{t-j}Y_{t-k}]
+   +\mathbb{E}[\varepsilon_tY_{t-k}].\end{aligned}
+$$
+
+The innovation is orthogonal to the past, so the last term vanishes. Centring and stationarity give $\mathbb{E}[Y_tY_{t-k}]=\gamma(k)$ and
+
+$$
+\mathbb{E}[Y_{t-j}Y_{t-k}]=\gamma((t-j)-(t-k))=\gamma(k-j).
+$$
+
+Therefore,
+
+<span id="eq-ts-yw-recurrence"></span>
+
+$$
+\boxed{\gamma(k)=\sum_{j=1}^p\phi_j\gamma(k-j),\qquad k\ge1.}\tag{16.17}
+$$
+
+In particular, taking $k=1,\ldots,p$ produces the *Yule–Walker equations*:
+
+<span id="eq-ts-yule-walker"></span>
+
+$$
+\boxed{\Gamma_p\boldsymbol\phi
+ =\begin{pmatrix}\gamma(1)\\\vdots\\\gamma(p)\end{pmatrix},\qquad
+ (\Gamma_p)_{ij}=\gamma(i-j).}\tag{16.18}
+$$
+
+For AR(2), the first two equations are explicitly
+
+$$
+\gamma(1)=\phi_1\gamma(0)+\phi_2\gamma(1),\qquad
+ \gamma(2)=\phi_1\gamma(1)+\phi_2\gamma(0),
+$$
+
+so
+
+$$
+\begin{pmatrix}\gamma(0)&\gamma(1)\\\gamma(1)&\gamma(0)\end{pmatrix}
+ \begin{pmatrix}\phi_1\\\phi_2\end{pmatrix}
+ =\begin{pmatrix}\gamma(1)\\\gamma(2)\end{pmatrix}.
+$$
+
+Nonsingularity is needed for uniqueness, not for validity of the equations. If $\Gamma_p$ is singular, choose $a\ne0$ with $\Gamma_pa=0$. Then every $\boldsymbol\phi+ca$ ($c\in\mathbb{R}$) satisfies the same equations. Indeed, $\operatorname{Var}(a^\top Z_t)=a^\top\Gamma_pa=0$ and $\mathbb{E}[a^\top Z_t]=0$, so $a^\top Z_t=0$ almost surely. The coefficients are not separately identifiable, even though the linear prediction is unchanged.
+
+At lag zero, multiplying the centred AR equation by $\varepsilon_t$ and using orthogonality to the past gives $\mathbb{E}[\varepsilon_tY_t]=\mathbb{E}[\varepsilon_t^2]=\sigma^2$, where $\sigma^2$ is the innovation variance. Consequently,
+
+$$
+\boxed{\gamma(0)=\sum_{j=1}^p\phi_j\gamma(j)+\sigma^2.}
+$$
+
+This gives the lag-zero variance identity.
+
+∎
+
+The same orthogonality principle generates the population Yule–Walker equations and the usual OLS normal equations. The covariance matrix plays the role of the population Gram matrix; singularity corresponds to perfect multicollinearity.
+
+::: {.semantic-box .qf-example #ex-ch16-singular-yw}
+
+**Example 16.7.2 — Singular lag covariance and non-identification.**
+
+Let $Y_t=Z$ for all $t$, where $\mathbb{E} Z=0$ and $\operatorname{Var}(Z)=1$. This degenerate stationary process has $\gamma(k)=1$ for every lag. For two lags the Yule–Walker system is
+
+$$
+\begin{pmatrix}1&1\\1&1\end{pmatrix}\begin{pmatrix}\phi_1\\\phi_2\end{pmatrix}=\begin{pmatrix}1\\1\end{pmatrix}.
+$$
+
+Every pair satisfying $\phi_1+\phi_2=1$ produces the same prediction $Z$. The matrix is singular because the two lagged variables are identical. This is not a nondegenerate causal AR model: the prediction innovation is zero.
+
+:::
+
+For a standard autoregression, each innovation contributes new variation that cannot be cancelled by a linear combination of older observations. This yields a useful sufficient condition for invertibility.
+
+::: {.semantic-box .qf-result #res-ch16-yw-pd}
+
+**Corollary 16.7.6 — Positive definiteness under nondegenerate innovations.**
+
+Under the assumptions of Proposition [16.7.5](#res-ch16-yw), suppose also that $\operatorname{Var}(\varepsilon_t)=\sigma^2>0$. Then every finite lag covariance matrix $\Gamma_h$ is positive definite. In particular, $\Gamma_p$ is nonsingular, and the Yule–Walker equations uniquely identify the autoregressive coefficients.
+
+:::
+
+**Proof.** 
+For arbitrary $h\ge1$, take any nonzero $a=(a_1,\ldots,a_h)^\top$ and let $m=\min\{j:a_j\ne0\}$, the most recent lag with a nonzero coefficient. Write
+
+$$
+\begin{aligned}V=\sum_{j=1}^h a_jY_{t-j}
+ &=a_mY_{t-m}+\sum_{j=m+1}^h a_jY_{t-j}\\
+ &=a_m\varepsilon_{t-m}+W_{\mathrm{past}},\end{aligned}
+$$
+
+where substitution of the AR($p$) equation gives
+
+$$
+W_{\mathrm{past}}=a_m\sum_{k=1}^p\phi_kY_{t-m-k}+\sum_{j=m+1}^h a_jY_{t-j}.
+$$
+
+Every observation in $W_{\mathrm{past}}$ precedes time $t-m$. Orthogonality of the innovation to the past gives $\operatorname{Cov}(\varepsilon_{t-m},W_{\mathrm{past}})=0$. Therefore
+
+$$
+\begin{aligned}a^\top\Gamma_ha=\operatorname{Var}(V)&=a_m^2\sigma^2+\operatorname{Var}(W_{\mathrm{past}})\\
+ &\ge a_m^2\sigma^2>0.\end{aligned}
+$$
+
+This proves positive definiteness for every finite lag order $h$, and hence the asserted uniqueness. No Gaussianity or independence is required.
+
+∎
+
+## 16.8 Sample autocovariance, ACF inference and ergodicity {#sec-ts-sampleacf}
+
+So far the ACF has been a population object. In practice only one finite trajectory is observed; the following estimators and null distributions explain how to interpret its empirical correlations.
+
+### 16.8.1 Finite-sample estimators and positive semidefiniteness
+
+::: {.semantic-box .qf-definition #def-ch16-sample-acf}
+
+**Definition 16.8.1 — Sample autocovariance and ACF.**
+
+For a sample of length $T$, let $\bar X=T^{-1}\sum_{t=1}^T X_t$. For $0\le h<T$ define
+
+<span id="eq-ts-sample-acf"></span>
+
+$$
+\widehat\gamma(h)=\frac1T\sum_{t=h+1}^T(X_t-\bar X)(X_{t-h}-\bar X),\qquad
+ \widehat\rho(h)=\frac{\widehat\gamma(h)}{\widehat\gamma(0)}.\tag{16.19}
+$$
+
+The ACF is defined when $\widehat\gamma(0)>0$; extend the autocovariance symmetrically to negative lags and by zero for $|h|\ge T$.
+
+:::
+
+::: {.semantic-box .qf-result #res-ch16-sample-psd}
+
+**Proposition 16.8.2 — Positive semidefiniteness of the sample autocovariance.**
+
+The common denominator $T$ ensures that every estimated autocovariance Toeplitz matrix is positive semidefinite.
+
+:::
+
+**Proof.** 
+
+Put $Y_t=X_t-\bar X$ for $1\le t\le T$ and set $Y_t=0$ for all other integer $t$. Then
+
+$$
+\widehat\gamma(h)=\frac1T\sum_{t\in\mathbb Z}Y_tY_{t-h}.
+$$
+
+For arbitrary indices $i,j$, make the change of variable $u=t-j$:
+
+$$
+\begin{aligned}\widehat\gamma(i-j)
+ &=\frac1T\sum_{u\in\mathbb Z}Y_uY_{u-(i-j)}\\
+ &=\frac1T\sum_{t\in\mathbb Z}Y_{t-j}Y_{t-i}.\end{aligned}
+$$
+
+Therefore, for any real $a_1,\ldots,a_m$,
+
+$$
+\begin{aligned}\sum_{i,j=1}^m a_ia_j\widehat\gamma(i-j)
+ &=\frac1T\sum_{t\in\mathbb Z}\sum_{i,j=1}^m
+ a_ia_jY_{t-i}Y_{t-j}\\
+ &=\boxed{\frac1T\sum_{t\in\mathbb Z}
+ \left(\sum_{i=1}^m a_iY_{t-i}\right)^2\ge0.}\end{aligned}
+$$
+
+This is a sum of squares, hence the estimated Toeplitz covariance matrix is positive semidefinite. The zero extension means every apparently infinite sum above is actually finite.
+
+∎
+
+The alternative estimator
+
+$$
+\widetilde\gamma(h)=\frac1{T-h}\sum_{t=h+1}^T
+ (X_t-\bar X)(X_{t-h}-\bar X)
+$$
+
+is sometimes used to reduce finite-sample bias. But its normalisation depends on $h$. In a covariance-matrix quadratic form, different pairs $(i,j)$ receive different denominators $T-|i-j|$, preventing the common-factor sum-of-squares argument. More strongly, the resulting Toeplitz matrix can be indefinite.
+
+::: {.semantic-box .qf-example #ex-ch16-sample-indefinite}
+
+**Example 16.8.1 — Lag-dependent denominators can destroy positive semidefiniteness.**
+
+For example, take $T=3$ and $x=(1,-2,1)$, whose sample mean is zero. Direct calculation gives
+
+$$
+\widetilde\gamma(0)=\frac{1+4+1}{3}=2,\qquad
+ \widetilde\gamma(1)=\frac{-2-2}{2}=-2,\qquad
+ \widetilde\gamma(2)=1.
+$$
+
+The corresponding matrix is
+
+$$
+\widetilde\Gamma_3=
+ \begin{pmatrix}2&-2&1\\-2&2&-2\\1&-2&2\end{pmatrix}.
+$$
+
+With $a=(1,2,1)^\top$,
+
+$$
+a^\top\widetilde\Gamma_3a=-2<0.
+$$
+
+Thus $\widetilde\Gamma_3$ is *not* positive semidefinite. The common denominator $T$ is not arbitrary: it guarantees a valid finite-sample covariance-matrix structure.
+
+:::
+
+::: {.semantic-box .qf-example #ex-ch16-sample-acf}
+
+**Example 16.8.2 — Calculating the sample ACF.**
+
+For $x=(1,2,3,2,4)$, the mean is $\bar x=2.4$ and centred values are $(-1.4,-0.4,0.6,-0.4,1.6)$. Thus
+
+$$
+\widehat\gamma(0)=\frac{1.96+0.16+0.36+0.16+2.56}{5}=1.04
+$$
+
+and
+
+$$
+\widehat\gamma(1)=\frac{0.56-0.24-0.24-0.64}{5}=-0.112,
+ \qquad\widehat\rho(1)=-0.112/1.04\approx-0.108.
+$$
+
+A short sample's small estimated correlation is not compelling evidence of nonzero population autocorrelation.
+
+:::
+
+### 16.8.2 Asymptotic normality of sample ACF under an IID null
+
+Reference bands require a distributional limit, not just a variance estimate. We use the fixed-range dependence extension of the central limit theorem (quoted here), and the convergence results of Appendix [C](../appendices/appendix-c.qmd#app-asymptotics).
+
+::: {.semantic-box .qf-result #thm-ch16-acf-clt}
+
+**Theorem 16.8.3 — Fixed-lag sample ACF under the IID null.**
+
+For IID centred observations with positive finite variance and finite fourth moment, the sample ACF at any fixed positive lag $h$ satisfies $\sqrt T\,\widehat\rho(h)\xrightarrow{d}N(0,1)$.
+
+:::
+
+**Proof.** 
+Suppose $X_t=\varepsilon_t$ is IID with $\mathbb{E}\varepsilon_t=0$, $\mathbb{E}\varepsilon_t^2=\sigma^2>0$, and finite fourth moment. Fix $h\ge1$ while $T\to\infty$. First suppose the population mean zero is known and define
+
+$$
+\widetilde\gamma_0(h)=\frac1T\sum_{t=h+1}^T
+ \varepsilon_t\varepsilon_{t-h},\qquad
+ W_t=\varepsilon_t\varepsilon_{t-h}.
+$$
+
+Independence and centring imply $\mathbb{E} W_t=0$ and
+
+$$
+\operatorname{Var}(W_t)
+ =\mathbb{E}[\varepsilon_t^2]\mathbb{E}[\varepsilon_{t-h}^2]=\sigma^4.
+$$
+
+The products $W_t$ are generally *not* mutually independent: $W_t$ and $W_{t+h}$ share the innovation $\varepsilon_t$. Nevertheless, for every distinct $s,t$,
+
+$$
+\operatorname{Cov}(W_s,W_t)=0.
+$$
+
+For instance, $\mathbb{E}[W_tW_{t+h}]=\mathbb{E}[\varepsilon_t^2]\mathbb{E}[\varepsilon_{t-h}]\mathbb{E}[\varepsilon_{t+h}]=0$; the other cases are similar. Hence
+
+$$
+\operatorname{Var}(\widetilde\gamma_0(h))
+ =\frac{T-h}{T^2}\sigma^4\sim\frac{\sigma^4}{T}.
+$$
+
+This variance calculation suggests the $T^{-1/2}$ rate but *does not by itself establish normality*.
+
+For fixed $h$, $(W_t)$ is a stationary *$h$-dependent* sequence: blocks separated by more than $h$ indices are independent. The central limit theorem for finite-dependent sequences applies, with asymptotic variance equal to the sum of all lag covariances of $W_t$. Since the nonzero-lag covariances above vanish,
+
+<span id="eq-ts-acf-rawclt"></span>
+
+$$
+\boxed{\sqrt T\,\widetilde\gamma_0(h)
+ \xrightarrow{d}N(0,\sigma^4).}\tag{16.20}
+$$
+
+This finite-dependent CLT is the substantive theorem used here; ordinary variance calculations are not enough.
+
+Next account for the fact that $\mu$ is estimated. The usual estimator obeys
+
+$$
+\begin{aligned}\widehat\gamma(h)
+ &=\widetilde\gamma_0(h)
+ -\bar\varepsilon\frac1T\sum_{t=h+1}^T
+ (\varepsilon_t+\varepsilon_{t-h})
+ +\frac{T-h}{T}\bar\varepsilon^2.\end{aligned}
+$$
+
+For IID finite-variance innovations, $\bar\varepsilon=O_{\mathbb P}(T^{-1/2})$; for fixed $h$, both truncated innovation averages are also $O_{\mathbb P}(T^{-1/2})$. Consequently
+
+$$
+\widehat\gamma(h)-\widetilde\gamma_0(h)
+ =O_{\mathbb P}(T^{-1})=o_{\mathbb P}(T^{-1/2}).
+$$
+
+Thus mean estimation has no effect on the fixed-lag first-order limit. At lag zero, the law of large numbers yields
+
+$$
+\widehat\gamma(0)
+ =\frac1T\sum_{t=1}^T\varepsilon_t^2-\bar\varepsilon^2
+ \xrightarrow{\mathbb P}\sigma^2.
+$$
+
+Finally, $\widehat\rho(h)=\widehat\gamma(h)/\widehat\gamma(0)$, so Slutsky's theorem (Theorem [7.5.7](../unit-02/chapter-07.qmd#thm-ch7-slutsky)) gives
+
+<span id="eq-ts-acf-clt"></span>
+
+$$
+\boxed{\sqrt T\,\widehat\rho(h)
+ =\frac{\sqrt T\,\widehat\gamma(h)}{\widehat\gamma(0)}
+ \xrightarrow{d}N(0,1),\qquad h\ge1\text{ fixed}.}\tag{16.21}
+$$
+
+∎
+
+Hence an approximate two-sided 95% *pointwise* reference band under the IID null is $\pm1.96/\sqrt T$; for $T=400$, this is $\pm0.098$. The conclusion is not automatically valid for dependent-but-uncorrelated white noise, conditional heteroskedasticity, or arbitrary increasing lags. Inspecting many lags also creates a multiple-testing problem.
+
+### 16.8.3 Ljung–Box test
+
+Individual lag bands address one autocorrelation at a time. To assess whether several lags jointly exhibit serial dependence, we combine their squared estimates in a single portmanteau statistic.
+
+::: {.semantic-box .qf-definition #def-ch16-ljung-box}
+
+**Definition 16.8.4 — Ljung–Box statistic.**
+
+For $T$ observations and a fixed number of tested lags $1\le m<T$, consider the hypotheses
+
+$$
+\begin{aligned}
+ H_0&:\rho(1)=\cdots=\rho(m)=0,\\
+ H_1&:\rho(h)\ne0\text{ for at least one }h\in\{1,\ldots,m\}.
+ \end{aligned}
+$$
+
+The Ljung–Box statistic is
+
+<span id="eq-ts-ljungbox"></span>
+
+$$
+Q_{\mathrm{LB}}=T(T+2)\sum_{h=1}^m\frac{\widehat\rho(h)^2}{T-h}.\tag{16.22}
+$$
+
+:::
+
+The null describes linear correlation restrictions. To obtain the standard reference distribution, we need a joint limit for the estimated autocorrelations, not merely the marginal normal limits of Theorem [16.8.3](#thm-ch16-acf-clt).
+
+::: {.semantic-box .qf-result #res-ch16-ljungbox-null}
+
+**Proposition 16.8.5 — Ljung–Box null distribution.**
+
+Under the IID null and moment assumptions of Theorem [16.8.3](#thm-ch16-acf-clt), for fixed $m$ as $T\to\infty$,
+
+$$
+\sqrt T\,\widehat{\boldsymbol\rho}_m\xrightarrow{d}N_m(0,I_m),
+ \qquad Q_{\mathrm{LB}}\xrightarrow{d}\chi_m^2,
+$$
+
+where $\widehat{\boldsymbol\rho}_m=(\widehat\rho(1),\ldots,\widehat\rho(m))^\top$.
+
+:::
+
+**Proof.** 
+With the centred IID innovations of Theorem [16.8.3](#thm-ch16-acf-clt), form the vector
+
+$$
+W_t=(\varepsilon_t\varepsilon_{t-1},\ldots,\varepsilon_t\varepsilon_{t-m})^\top.
+$$
+
+It is centred, stationary and $m$-dependent. For positive lags $h,k$, the expectation of $\varepsilon_t\varepsilon_{t-h}\varepsilon_s\varepsilon_{s-k}$ is zero unless both innovation indices match in pairs: otherwise at least one independent centred factor appears just once. Because both lags are positive, the only possible matching is $t=s$ and $h=k$. In that case the expectation is $\sigma^4$. Thus the sum of the lag covariance matrices of $W_t$ is $\sigma^4 I_m$.
+
+Applying the finite-dependent CLT to each fixed linear combination of $W_t$ and using the Cram\'er–Wold device gives joint convergence of the scaled raw autocovariances to $N_m(0,\sigma^4 I_m)$. Starting each sum at $t=m+1$ instead of $t=h+1$ omits only finitely many terms, negligible after scaling by $T^{-1/2}$. The mean-estimation correction in the preceding proof is negligible at every fixed lag, hence jointly for fixed $m$. Division by the consistent sample variance and Slutsky's theorem (Theorem [7.5.7](../unit-02/chapter-07.qmd#thm-ch7-slutsky)) give the stated joint ACF limit.
+
+The limiting Gaussian vector has independent $N(0,1)$ components $Z_1,\ldots,Z_m$. By the continuous mapping theorem (Theorem [7.5.6](../unit-02/chapter-07.qmd#thm-ch7-cmt)),
+
+$$
+T\sum_{h=1}^m\widehat\rho(h)^2
+ \xrightarrow{d}\sum_{h=1}^m Z_h^2\sim\chi_m^2.
+$$
+
+Finally, write $Q_{\mathrm{LB}}=\sum_{h=1}^m w_{T,h}(\sqrt T\,\widehat\rho(h))^2$, where $w_{T,h}=(T+2)/(T-h)\to1$. Applying Slutsky's theorem jointly to these deterministic weights and the scaled ACF vector gives the same $\chi_m^2$ limit for $Q_{\mathrm{LB}}$.
+
+∎
+
+**Decision rule.** Large values of $Q_{\mathrm{LB}}$ indicate large aggregate squared autocorrelation, irrespective of sign. At significance level $\alpha$, reject $H_0$ if $Q_{\mathrm{LB}}>\chi^2_{m,1-\alpha}$, where the latter denotes the $(1-\alpha)$ quantile of $\chi_m^2$. The approximate $p$-value is $1-F_{\chi_m^2}(Q_{\mathrm{LB}})$. The reference law is asymptotic, not an exact finite-sample distribution.
+
+::: {.semantic-box .qf-example #ex-ch16-ljungbox}
+
+**Example 16.8.3 — Joint testing of five autocorrelations.**
+
+Suppose $T=100$, $m=5$, and the sample autocorrelations at lags one to five are $0.15,-0.20,0.18,0.10,-0.12$. Then
+
+$$
+\begin{aligned}Q_{\mathrm{LB}}&=100(102)\left(\frac{0.15^2}{99}+\frac{(-0.20)^2}{98}+\frac{0.18^2}{97}\right.\\
+ &\qquad\left.+\frac{0.10^2}{96}+\frac{(-0.12)^2}{95}\right)\\
+ &\approx12.497.\end{aligned}
+$$
+
+The 5% upper-tail critical value for $\chi_5^2$ is approximately $11.070$, and the approximate $p$-value is $0.0286$. We reject the joint null at the 5% level. Only one estimate lies outside the individual pointwise 95% reference bands $\pm1.96/\sqrt{100}=\pm0.196$. The joint test can therefore reveal evidence that is less apparent when inspecting the lags separately. Figure [16.5](#fig-ch16-ljungbox-tail) illustrates the rejection region.
+
+:::
+
+<span id="fig-ch16-ljungbox-tail"></span>
+
+![](figures/figure_16.5_ljungbox_tail.png){fig-alt="Figure 16.5 — ljungbox tail"}
+
+**Figure 16.5.** Asymptotic $\chi_5^2$ reference distribution for the five-lag example. The statistic exceeds the 5% critical value; the shaded rejection region continues beyond the plotted range.
+
+::: {.semantic-box .qf-warning}
+
+**Interpretation and limitations.** Ljung–Box tests zero autocorrelations at the selected lags; it is not a test of Gaussianity, stationarity, constant variance or the absence of nonlinear dependence. Failure to reject is not evidence that independence has been established. The standard reference law above is justified under the IID null; zero autocorrelation alone does not ensure it, especially under conditional heteroskedasticity. For residuals of a fitted ARMA($p,q$) model, the commonly used adjustment is $\chi^2_{m-p-q}$ for $m>p+q$, under the appropriate model and regularity assumptions (Chapter 17).
+
+:::
+
+### 16.8.4 Stationarity and ergodicity
+
+The finite-state ergodic theorem in Chapter 12 established when time averages recover population quantities. Outside that setting, stationarity by itself is not sufficient.
+
+::: {.semantic-box .qf-example #ex-ch16-nonergodic}
+
+**Example 16.8.4 — A stationary but nonergodic Gaussian series.**
+
+Consider $X_t=Z+\varepsilon_t$, with $Z\sim N(0,4)$ and $\varepsilon_t\overset{\mathrm{iid}}\sim N(0,1)$, all independent. This is a strictly stationary Gaussian process with
+
+$$
+\gamma(0)=5,\quad\gamma(h)=4\ (h\ne0),\qquad
+ \rho(h)=4/5=0.8\ (h\ne0).
+$$
+
+Its finite-dimensional covariance matrix is $4\mathbf1\mathbf1^\top+I$. Nevertheless,
+
+$$
+\bar X=Z+\bar\varepsilon\xrightarrow{\mathrm{a.s.}}Z\ne\mathbb{E} X_t=0
+$$
+
+with probability one. Subtracting the sample mean gives $X_t-\bar X=\varepsilon_t-\bar\varepsilon$. For fixed positive $h$, partitioning the product sequence $\varepsilon_t\varepsilon_{t-h}$ into $h+1$ residue classes gives IID subsequences within each class. The strong law gives a zero time average for each class. Together with $\bar\varepsilon\to0$ and the strong law for squares, the usual sample autocovariance then converges to zero and the sample variance to one; hence the sample ACF tends to zero, not $0.8$. The shared $Z$ is never averaged away within a single long realisation. *Ergodicity* is the additional principle ensuring that time averages recover appropriate population averages; strict stationarity alone is insufficient.
+
+:::
+
+## 16.9 Practical diagnostics and point-in-time validation {#sec-ts-practical}
+
+The diagnostics must be applied to correctly ordered data and evaluated using information available at the forecast origin (Chapter [6](../unit-02/chapter-06.qmd#chap-model-validation)).
+
+### 16.9.1 Diagnostic transformations and research sequence
+
+For prices $P_t>0$, compare levels, differences and log returns $r_t=\log P_t-\log P_{t-1}$. Returns may have more stable means than price levels, but neither stationarity nor IID innovations should be assumed. Differencing a mean-reverting spread can erase its equilibrium relationship. Examine rolling means, variances, ACFs and squared-return ACFs together.
+
+A practical diagnostic sequence is:
+
+ 
+
+1.  Check timestamps, calendars, gaps, duplicates and feature/label availability.
+ 
+
+2.  Inspect levels and transforms for trend, seasonality, breaks and changing volatility.
+ 
+
+3.  Use ACF/PACF and benchmarks; state stationarity and innovation assumptions.
+ 
+
+4.  Fit parsimoniously; check residual dependence, outliers, variance and stability.
+ 
+
+5.  Validate rolling/expanding forecasts; refit preprocessing on available data only.
+ 
+
+6.  Compare relevant objectives, allowing for uncertainty, multiple testing, costs and risk.
+
+### 16.9.2 Stationarity tests and point-in-time validation
+
+The augmented Dickey–Fuller test typically has a unit-root null; KPSS has a level- or trend-stationarity null. Neither proves stationarity: results depend on deterministic terms, lag choice, sample size, breaks and dependence. Chapter 17 develops the statistics and assumptions.
+
+Statistical diagnostics must be accompanied by honest forecast evaluation. Random splits can train on future observations. Leakage also arises through full-sample standardisation, forward-filled revisions, target overlap, ex-post features or tuning on the test set. Splits must respect the available-information filtration. Statistical significance does not ensure persistent out-of-sample accuracy or profitability after costs.
+
+::: {.semantic-box .qf-example #ex-ch16-diagnostics}
+
+**Example 16.9.1 — Interpreting an apparent AR(1) pattern.**
+
+Suppose a stationary candidate series has estimated correlations
+
+$$
+\widehat\rho(1)=0.72,\qquad
+ \widehat\rho(2)=0.51,\qquad
+ \widehat\rho(3)=0.37,
+$$
+
+while its sample PACF shows one pronounced spike at lag one and small subsequent values. For an AR(1) with $\phi\approx0.72$, the theoretical ACF predicts $\rho(2)\approx0.72^2=0.5184$ and $\rho(3)\approx0.72^3=0.3732$. The geometric decay and PACF cutoff suggest AR(1) as a *first candidate*, not a proven data-generating mechanism. Estimate parameters, inspect residual ACF and stability, and test chronological out-of-sample improvement over a simple forecast. Other processes can generate similar finite-sample patterns.
+
+:::
+
+::: {.semantic-box .qf-reminder}
+
+**Chapter synthesis.** Stationarity stabilises distributions or moments; the ACF measures linear dependence and the PACF isolates direct linear lag effects. Innovations and lag filters connect models to covariance and prediction. These foundations lead to ARMA/ARIMA in Chapter 17, chronological validation in Chapter 18 and volatility and state-space models in Chapter 19.
+
+:::
